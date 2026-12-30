@@ -1,0 +1,83 @@
+import { Link, useParams } from 'react-router-dom'
+import { useProjectData } from '../api/client.ts'
+import type { ProjectView, UnitView } from '../api/types.ts'
+import { InquiryForm } from '../components/InquiryForm.tsx'
+import { Layout } from '../components/Layout.tsx'
+import { PageStatus } from '../components/Status.tsx'
+import { StatusTag } from '../components/StatusTag.tsx'
+import { useLanguage } from '../i18n/language.ts'
+
+export function UnitPage() {
+  const { slug = '', building = '', unit = '' } = useParams()
+  const { t, text, money, number, dateTime, floorName } = useLanguage()
+  const project = useProjectData<ProjectView>(slug)
+  const result = useProjectData<UnitView>(slug, 'buildings', building, 'units', unit)
+  if (project.state !== 'ready') return <PageStatus result={project} />
+  if (result.state !== 'ready') return <PageStatus result={result} />
+  const v = result.data
+  const u = v.unit
+  const isHouse = u.floor === null
+  const title = isHouse ? text(v.buildingName) : `${t.unit} ${u.number}`
+  const projectCrumb = { label: text(project.data.name), to: `/p/${slug}` }
+  const buildingUrl = `/p/${slug}/${v.buildingCode}`
+
+  return (
+    <Layout title={title} crumbs={isHouse ? [projectCrumb] : [projectCrumb, { label: text(v.buildingName), to: buildingUrl }]}>
+      <div className="intro">
+        <h1>{title} <StatusTag status={u.status} /></h1>
+        {u.status === 'available' && <p className="price">{u.price === null ? t.priceOnRequest : money(u.price, v.currency)}</p>}
+        <p className="muted">{t.updated} <time dateTime={v.updatedAt}>{dateTime(v.updatedAt)}</time></p>
+      </div>
+      <div className="split unit">
+        <div>
+          <dl className="facts">
+            <div><dt>{t.area}</dt><dd>{number(u.area)} {t.sqm}</dd></div>
+            <div><dt>{t.bedrooms}</dt><dd>{u.bedrooms}</dd></div>
+            <div><dt>{t.bathrooms}</dt><dd>{u.bathrooms}</dd></div>
+            {u.floor !== null && <div><dt>{t.floor}</dt><dd>{u.floor === 0 ? t.groundFloor : u.floor < 0 ? floorName(u.floor) : u.floor}</dd></div>}
+          </dl>
+          <section>
+            <h2>{t.floorPlan}</h2>
+            <p>{text(u.type)}</p>
+            {v.floorPlanUrl ? (
+              <figure>
+                <img src={v.floorPlanUrl} alt={`${t.floorPlan}: ${text(u.type)}`} />
+                <figcaption className="muted small">{t.floorPlanNote}</figcaption>
+              </figure>
+            ) : <p className="muted">{t.noFloorPlan}</p>}
+          </section>
+          {v.paymentOptions.length > 0 && (
+            <section>
+              <h2>{t.paymentPlans}</h2>
+              <ul className="plans">
+                {v.paymentOptions.map((o) => (
+                  <li key={`${o.downPaymentPercent}-${o.years}`}>
+                    <strong>{t.planTitle(o.downPaymentPercent, o.years)}</strong>
+                    <b>{money(o.downPayment, v.currency)}</b>
+                    <span>{t.instalments(o.installmentCount)} <b>{money(o.installment, v.currency)}</b></span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">{t.paymentNote}</p>
+            </section>
+          )}
+        </div>
+        <div>
+          {u.status === 'sold' ? (
+            <section className="inquiry">
+              <p>{t.soldNote}</p>
+              <Link className="button" to={isHouse ? `/p/${slug}` : `${buildingUrl}?available=1`}>{isHouse ? t.buildings : t.seeOthers}</Link>
+            </section>
+          ) : (
+            <>
+              {u.status === 'reserved' && <p className="note">{t.reservedNote}</p>}
+              <InquiryForm key={`${v.buildingCode}/${u.number}`} slug={slug} title={t.inquire}
+                subject={[text(project.data.name), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')}
+                buildingCode={v.buildingCode} unitNumber={u.number} />
+            </>
+          )}
+        </div>
+      </div>
+    </Layout>
+  )
+}

@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Application.Common;
+using PropSelect.Domain.Common;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inquiries;
+
+namespace PropSelect.Application.Inquiries;
+
+public sealed record InquiryItem(
+    Guid Id, InquiryType Type, InquiryStatus Status, string FullName, string Phone, string? Message, string Language,
+    LocalizedText ProjectName, string? BuildingCode, string? UnitNumber, DateTime CreatedAt);
+
+public sealed record InquiryPage(IReadOnlyList<InquiryItem> Items, int Total, int Page, int PageSize);
+
+public sealed class InquiryInbox(IAppDb db, ITenantContext context)
+{
+    private const int PageSize = 25;
+
+    public async Task<InquiryPage> ListAsync(InquiryStatus? status, int page, CancellationToken ct)
+    {
+        context.Demand(Permission.HandleInquiries);
+        page = Math.Clamp(page, 1, 100_000);
+        var query = db.Inquiries.AsNoTracking().Where(i => status == null || i.Status == status);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(i => i.CreatedAt).ThenBy(i => i.Id)
+            .Skip((page - 1) * PageSize).Take(PageSize)
+            .Select(i => new InquiryItem(i.Id, i.Type, i.Status, i.FullName, i.Phone, i.Message, i.Language,
+                db.Projects.Single(p => p.Id == i.ProjectId).Name,
+                db.Buildings.Where(b => b.Id == i.BuildingId).Select(b => b.Code).SingleOrDefault(),
+                db.Units.Where(u => u.Id == i.UnitId).Select(u => u.Number).SingleOrDefault(),
+                i.CreatedAt))
+            .ToListAsync(ct);
+        return new(items, total, page, PageSize);
+    }
+
+    public async Task ChangeStatusAsync(Guid id, InquiryStatus status, CancellationToken ct)
+    {
+        context.Demand(Permission.HandleInquiries);
+        var inquiry = await db.Inquiries.SingleOrDefaultAsync(i => i.Id == id, ct) ?? throw new NotFoundException();
+        inquiry.ChangeStatus(status);
+        await db.SaveAsync(ct);
+    }
+}

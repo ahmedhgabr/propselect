@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inquiries;
+using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Projects;
+
+namespace PropSelect.Application.Common;
+
+/// <summary>Data of the current workspace. Records of other workspaces are filtered out.</summary>
+public interface IAppDb
+{
+    DbSet<Project> Projects { get; }
+    DbSet<PaymentPlan> PaymentPlans { get; }
+    DbSet<Building> Buildings { get; }
+    DbSet<Floor> Floors { get; }
+    DbSet<UnitType> UnitTypes { get; }
+    DbSet<Unit> Units { get; }
+    DbSet<Inquiry> Inquiries { get; }
+    DbSet<Membership> Memberships { get; }
+    DbSet<Invitation> Invitations { get; }
+    DbSet<AuditEntry> AuditEntries { get; }
+
+    /// <summary>Makes the next save fail if someone else changed the record since this version was read.</summary>
+    void ExpectVersion(object entity, string? version);
+
+    /// <summary>Saves, turning database refusals into <see cref="ConflictException"/> or <see cref="InvalidInputException"/>.</summary>
+    Task SaveAsync(CancellationToken ct);
+}
+
+public interface IUserDirectory
+{
+    Task<IReadOnlyDictionary<Guid, UserInfo>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+}
+
+public sealed record UserInfo(string FullName, string Email);

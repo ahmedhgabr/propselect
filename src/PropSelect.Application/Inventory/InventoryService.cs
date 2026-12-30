@@ -1,0 +1,193 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Application.Common;
+using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Common;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inventory;
+
+namespace PropSelect.Application.Inventory;
+
+/// <summary>Leave both floors empty for a villa.</summary>
+public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor);
+
+public sealed record UnitTypeInput(string? NameEn, string? NameAr);
+public sealed record UnitTypeItem(Guid Id, LocalizedText Name);
+
+public sealed record UnitInput(
+    string? Number, int? Floor, Guid? UnitTypeId, decimal? Area, int? Bedrooms, int? Bathrooms,
+    decimal? Price, UnitStatus? Status, string? Version);
+
+public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version);
+
+public sealed record UnitItem(
+    Guid Id, string Number, int? Floor, Guid UnitTypeId, decimal Area, int Bedrooms, int Bathrooms,
+    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version);
+
+public sealed record BuildingInventory(
+    Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units);
+
+public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProvider clock)
+{
+    private const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    public async Task<Guid> CreateBuildingAsync(Guid projectId, BuildingInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        Validate(input);
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
+        var order = input.SortOrder ?? (await db.Buildings.Where(b => b.ProjectId == projectId).MaxAsync(b => (int?)b.SortOrder, ct) ?? 0) + 1;
+        var building = new Building(tenantId, projectId, input.Code!, new(input.NameEn!, input.NameAr!), order);
+        db.Buildings.Add(building);
+        foreach (var number in FloorRange(input)) db.Floors.Add(new Floor(tenantId, building.Id, number));
+        await db.SaveAsync(ct);
+        return building.Id;
+    }
+
+    /// <summary>Floors outside the new range are removed, unless they still hold units.</summary>
+    public async Task UpdateBuildingAsync(Guid id, BuildingInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        Validate(input);
+        var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
+        building.Update(input.Code!, new(input.NameEn!, input.NameAr!), input.SortOrder ?? building.SortOrder);
+
+        var wanted = FloorRange(input).ToHashSet();
+        var existing = await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct);
+        var removed = existing.Where(f => !wanted.Contains(f.Number)).ToList();
+        var removedIds = removed.Select(f => (Guid?)f.Id).ToList();
+        if (await db.Units.AnyAsync(u => removedIds.Contains(u.FloorId), ct)) throw new ConflictException("floorInUse");
+        db.Floors.RemoveRange(removed);
+        foreach (var number in wanted.Except(existing.Select(f => f.Number))) db.Floors.Add(new Floor(tenantId, id, number));
+        await db.SaveAsync(ct);
+    }
+
+    public async Task DeleteBuildingAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
+        if (await db.Units.AnyAsync(u => u.BuildingId == id, ct)) throw new ConflictException("inUse");
+        db.Floors.RemoveRange(await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct));
+        db.Buildings.Remove(building);
+        await db.SaveAsync(ct); // Inquiries or masterplan shapes that point here also block it.
+    }
+
+    public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(CancellationToken ct)
+    {
+        context.Demand(Permission.View);
+        return await db.UnitTypes.AsNoTracking().OrderBy(t => t.Name.En).Select(t => new UnitTypeItem(t.Id, t.Name)).ToListAsync(ct);
+    }
+
+    public async Task<Guid> CreateUnitTypeAsync(UnitTypeInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        Validate(input);
+        var type = new UnitType(tenantId, new(input.NameEn!, input.NameAr!), null);
+        db.UnitTypes.Add(type);
+        await db.SaveAsync(ct);
+        return type.Id;
+    }
+
+    public async Task UpdateUnitTypeAsync(Guid id, UnitTypeInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        Validate(input);
+        var type = await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException();
+        type.Rename(new(input.NameEn!, input.NameAr!));
+        await db.SaveAsync(ct);
+    }
+
+    public async Task DeleteUnitTypeAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        db.UnitTypes.Remove(await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException());
+        await db.SaveAsync(ct);
+    }
+
+    public async Task<BuildingInventory> GetBuildingAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.View);
+        var building = await db.Buildings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
+        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == building.ProjectId, ct);
+        var floors = await db.Floors.AsNoTracking().Where(f => f.BuildingId == id).ToDictionaryAsync(f => f.Id, f => f.Number, ct);
+        var units = await db.Units.AsNoTracking().Where(u => u.BuildingId == id).ToListAsync(ct);
+        return new(building.Id, building.ProjectId, building.Code, building.Name, project.Name, project.CurrencyCode,
+            [.. floors.Values.Order()],
+            [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
+                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion)))
+                .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)]);
+    }
+
+    public async Task<Guid> CreateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        if (!await db.Buildings.AnyAsync(b => b.Id == buildingId, ct)) throw new NotFoundException();
+        var floorId = await ValidateUnitAsync(buildingId, input, ct);
+        var unit = new Unit(tenantId, buildingId, floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value,
+            input.Bedrooms!.Value, input.Bathrooms!.Value, input.Price, input.Status!.Value, Now);
+        db.Units.Add(unit);
+        await db.SaveAsync(ct);
+        return unit.Id;
+    }
+
+    public async Task UpdateUnitAsync(Guid id, UnitInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
+        var floorId = await ValidateUnitAsync(unit.BuildingId, input, ct);
+        db.ExpectVersion(unit, input.Version);
+        unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
+        unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.SaveAsync(ct);
+    }
+
+    public async Task ChangeOfferAsync(Guid id, OfferInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ChangeOffers);
+        new Check().That("price", ValidPrice(input.Price)).That("status", input.Status is not null, "required").Throw();
+        var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
+        db.ExpectVersion(unit, input.Version);
+        unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.SaveAsync(ct);
+    }
+
+    public async Task DeleteUnitAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        db.Units.Remove(await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException());
+        await db.SaveAsync(ct);
+    }
+
+    /// <summary>Returns the floor's ID, or null for a home that is not on a floor.</summary>
+    private async Task<Guid?> ValidateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
+    {
+        var floors = await db.Floors.Where(f => f.BuildingId == buildingId).ToDictionaryAsync(f => f.Number, f => f.Id, ct);
+        Guid? floorId = input.Floor is { } n && floors.TryGetValue(n, out var found) ? found : null;
+        var typeExists = await db.UnitTypes.AnyAsync(t => t.Id == input.UnitTypeId, ct);
+        new Check()
+            .Code("number", input.Number)
+            .That("floor", floors.Count == 0 ? input.Floor is null : floorId is not null)
+            .That("unitTypeId", typeExists, "required")
+            .That("area", input.Area is > 0 and <= 100_000)
+            .That("bedrooms", input.Bedrooms is >= 0 and <= 50)
+            .That("bathrooms", input.Bathrooms is >= 0 and <= 50)
+            .That("price", ValidPrice(input.Price))
+            .That("status", input.Status is not null, "required")
+            .Throw();
+        return floorId;
+    }
+
+    private static bool ValidPrice(decimal? price) => price is null or > 0 and <= 1_000_000_000_000m;
+
+    private static IEnumerable<int> FloorRange(BuildingInput input) =>
+        input is { LowestFloor: { } low, HighestFloor: { } high } ? Enumerable.Range(low, high - low + 1) : [];
+
+    private static void Validate(BuildingInput input) => new Check()
+        .Code("code", input.Code).Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)
+        .That("lowestFloor", input.LowestFloor is null == input.HighestFloor is null && input.LowestFloor is null or >= LowestAllowedFloor and <= HighestAllowedFloor)
+        .That("highestFloor", input.HighestFloor is null || input.HighestFloor <= HighestAllowedFloor && input.HighestFloor >= input.LowestFloor)
+        .Throw();
+
+    private static void Validate(UnitTypeInput input) => new Check().Text("nameEn", input.NameEn).Text("nameAr", input.NameAr).Throw();
+}

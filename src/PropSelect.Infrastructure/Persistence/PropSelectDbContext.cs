@@ -1,0 +1,143 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using PropSelect.Application.Common;
+using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Common;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inquiries;
+using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Projects;
+using PropSelect.Infrastructure.Identity;
+
+namespace PropSelect.Infrastructure.Persistence;
+
+public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> options, ITenantContext tenant)
+    : IdentityUserContext<AppUser, Guid>(options), IAppDb
+{
+    public const string TenantFilter = "Tenant";
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
+    public DbSet<Building> Buildings => Set<Building>();
+    public DbSet<Floor> Floors => Set<Floor>();
+    public DbSet<UnitType> UnitTypes => Set<UnitType>();
+    public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<Masterplan> Masterplans => Set<Masterplan>();
+    public DbSet<MasterplanShape> MasterplanShapes => Set<MasterplanShape>();
+    public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    /// <summary>Read by the query filters. Empty matches nothing, so forgetting to enter a workspace returns no rows.</summary>
+    private Guid? CurrentTenantId => tenant.TenantId;
+
+    /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in and setup, which apply their own rules.</summary>
+    internal IQueryable<T> AcrossTenants<T>() where T : class, ITenantOwned => Set<T>().IgnoreQueryFilters([TenantFilter]);
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(PropSelectDbContext).Assembly);
+
+        var addFilter = typeof(PropSelectDbContext).GetMethod(nameof(AddTenantFilter), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        foreach (var type in builder.Model.GetEntityTypes().Select(t => t.ClrType).Where(typeof(ITenantOwned).IsAssignableFrom).ToList())
+            addFilter.MakeGenericMethod(type).Invoke(this, [builder]);
+    }
+
+    private void AddTenantFilter<T>(ModelBuilder builder) where T : class, ITenantOwned =>
+        builder.Entity<T>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder conventions) =>
+        conventions.Properties<DateTime>().HaveConversion<UtcConverter>();
+
+    /// <summary>datetime2 has no time zone; mark values read back as UTC so JSON carries it.</summary>
+    private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    void IAppDb.ExpectVersion(object entity, string? version)
+    {
+        var bytes = new byte[8];
+        if (version is null || !Convert.TryFromBase64String(version, bytes, out var length) || length != bytes.Length)
+            throw new InvalidInputException("version", "required");
+        Entry(entity).Property("RowVersion").OriginalValue = bytes;
+    }
+
+    async Task IAppDb.SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("changed");
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 } sql)
+        {
+            throw UniqueFields.FirstOrDefault(x => sql.Message.Contains(x.Index)) is (not null, var field)
+                ? new InvalidInputException(field, "taken")
+                : new ConflictException("changed");
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 547 })
+        {
+            throw new ConflictException("inUse");
+        }
+    }
+
+    private static readonly (string Index, string Field)[] UniqueFields =
+    [
+        ("IX_Projects_Slug", "slug"),
+        ("IX_Projects_TenantId_Code", "code"),
+        ("IX_Buildings_ProjectId_Code", "code"),
+        ("IX_Units_BuildingId_Number", "number"),
+    ];
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+    {
+        ChangeTracker.DetectChanges();
+        if (tenant.TenantId is { } tenantId)
+        {
+            var changes = ChangeTracker.Entries<ITenantOwned>()
+                .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+            if (changes.Any(e => e.Entity.TenantId != tenantId))
+                throw new InvalidOperationException("Refused to save a record of another workspace.");
+            if (tenant.UserId is { } userId)
+                AuditEntries.AddRange(changes.Where(e => e.Entity is IAudited).Select(e => Describe(e, tenantId, userId)).OfType<AuditEntry>().ToList());
+        }
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+    }
+
+    private static AuditEntry? Describe(EntityEntry<ITenantOwned> entry, Guid tenantId, Guid userId)
+    {
+        string? changes = null;
+        if (entry.State == EntityState.Modified)
+        {
+            var changed = entry.Properties.Select(p => (p.Metadata.Name, Property: p))
+                .Concat(entry.ComplexProperties.SelectMany(c => c.Properties.Select(p => (Name: c.Metadata.Name + p.Metadata.Name, Property: p))))
+                .Where(x => x.Property.IsModified && x.Name is not ("RowVersion" or "UpdatedAt") && !Equals(x.Property.OriginalValue, x.Property.CurrentValue))
+                .ToDictionary(x => x.Name, x => new[] { Format(x.Property.OriginalValue), Format(x.Property.CurrentValue) });
+            if (changed.Count == 0) return null;
+            changes = JsonSerializer.Serialize(changed);
+        }
+        var action = entry.State switch
+        {
+            EntityState.Added => AuditAction.Created,
+            EntityState.Deleted => AuditAction.Deleted,
+            _ => AuditAction.Updated,
+        };
+        return new AuditEntry(tenantId, userId, action, entry.Metadata.ClrType.Name, entry.Entity.Id, ((IAudited)entry.Entity).AuditLabel, changes, DateTime.UtcNow);
+    }
+
+    private static string? Format(object? value) => value is decimal d
+        ? d.ToString("0.##", CultureInfo.InvariantCulture)
+        : Convert.ToString(value, CultureInfo.InvariantCulture);
+}

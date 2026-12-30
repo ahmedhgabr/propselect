@@ -1,0 +1,45 @@
+# API
+
+In development, the full description is at `/openapi/v1.json`.
+
+## Workspace API
+
+- Account: `/api/v1/account`. Workspace: `/api/v1/workspaces/{workspace}`.
+- Changes need the header `X-PropSelect: 1`.
+- Editing a project or unit needs the `version` you read. If it has changed since, you get `409` with code `changed`.
+- Errors: `400` with a code per field, `401` signed out, `403` role not allowed, `404` missing or not yours, `409` with a code.
+- Account requests are limited to 20 a minute per address (`RateLimits:AccountRequestsPerMinute`). Five wrong passwords lock an account for 15 minutes.
+
+## Public API
+
+Base: `/api/v1/public/projects/{slug}`.
+
+| Request | Returns |
+|---|---|
+| `GET /` | Project, masterplan with shapes, buildings with availability |
+| `GET /buildings/{code}` | Floors and units |
+| `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
+| `POST /inquiries` | `202` when accepted |
+
+- Unpublished projects, unknown codes and units not for sale all return `404`.
+- `price` is `null` when prices are hidden, not set, or the unit is not available.
+- Internal IDs are never returned.
+
+## Sending an inquiry
+
+```json
+{
+  "submissionId": "a new GUID, reused when retrying",
+  "type": "callback | siteVisit | information",
+  "fullName": "…",
+  "phone": "01012345678",
+  "message": "optional",
+  "language": "ar | en",
+  "buildingCode": "optional",
+  "unitNumber": "optional, needs buildingCode"
+}
+```
+
+- Invalid fields return `400` with codes: `required`, `invalid` or `tooLong`.
+- More than 10 requests a minute from one address return `429`. Change it with `RateLimits:InquiriesPerMinute`.
+- A filled `website` field marks a bot: it gets `202`, and nothing is saved.

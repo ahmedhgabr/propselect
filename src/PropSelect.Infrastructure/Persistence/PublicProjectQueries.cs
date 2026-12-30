@@ -1,0 +1,124 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Application.Projects;
+using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Projects;
+
+namespace PropSelect.Infrastructure.Persistence;
+
+internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProjectQueries
+{
+    public async Task<ProjectView?> GetProjectAsync(string slug, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+
+        var buildings = await db.AcrossTenants<Building>().AsNoTracking()
+            .Where(b => b.ProjectId == project.Id)
+            .OrderBy(b => b.SortOrder).ThenBy(b => b.Code)
+            .Select(b => new { b.Id, b.Code, b.Name })
+            .ToListAsync(ct);
+
+        var stats = await (
+            from u in db.AcrossTenants<Unit>()
+            join b in db.AcrossTenants<Building>() on u.BuildingId equals b.Id
+            where b.ProjectId == project.Id && u.Status != UnitStatus.NotForSale
+            group u by u.BuildingId into g
+            select new
+            {
+                BuildingId = g.Key,
+                Total = g.Count(),
+                Available = g.Count(u => u.Status == UnitStatus.Available),
+                PriceFrom = g.Min(u => u.Status == UnitStatus.Available ? u.Price : null),
+                UpdatedAt = g.Max(u => u.UpdatedAt),
+            }).ToDictionaryAsync(x => x.BuildingId, ct);
+
+        var plan = await db.AcrossTenants<Masterplan>().AsNoTracking().SingleOrDefaultAsync(m => m.ProjectId == project.Id && m.IsCurrent, ct);
+        MasterplanView? masterplan = null;
+        if (plan is not null)
+        {
+            var codes = buildings.ToDictionary(b => b.Id, b => b.Code);
+            var shapes = await db.AcrossTenants<MasterplanShape>().AsNoTracking().Where(s => s.MasterplanId == plan.Id).ToListAsync(ct);
+            masterplan = new(plan.ImageUrl, plan.Width, plan.Height,
+                [.. shapes.Select(s => new ShapeView(codes[s.BuildingId], s.Points)).OrderBy(s => s.BuildingCode)]);
+        }
+
+        return new ProjectView(
+            project.Slug, project.Name, project.Location, project.CurrencyCode, project.ShowPrices,
+            stats.Count == 0 ? null : stats.Values.Max(s => s.UpdatedAt),
+            masterplan,
+            [.. buildings.Select(b =>
+            {
+                var s = stats.GetValueOrDefault(b.Id);
+                return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
+            })]);
+    }
+
+    public async Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        var building = await db.AcrossTenants<Building>().AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == project.Id && b.Code == buildingCode, ct);
+        if (building is null) return null;
+
+        var units = (await PublicUnits().Where(x => x.Unit.BuildingId == building.Id).ToListAsync(ct))
+            .Select(x => Summarize(x, project))
+            .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal).ToList();
+
+        return new BuildingView(building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
+            [.. units.Where(u => u.Floor is not null).Select(u => u.Floor!.Value).Distinct().Order()], units);
+    }
+
+    public async Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        var building = await db.AcrossTenants<Building>().AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == project.Id && b.Code == buildingCode, ct);
+        if (building is null) return null;
+        var row = await PublicUnits().SingleOrDefaultAsync(x => x.Unit.BuildingId == building.Id && x.Unit.Number == unitNumber, ct);
+        if (row is null) return null;
+
+        var summary = Summarize(row, project);
+        IReadOnlyList<PaymentOption> options = [];
+        if (summary.Price is { } price)
+        {
+            var plans = await db.AcrossTenants<PaymentPlan>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ToListAsync(ct);
+            options = [.. plans.Select(p =>
+            {
+                var q = p.Quote(price);
+                return new PaymentOption(p.DownPaymentPercent, p.Years, q.DownPayment, q.InstallmentCount, q.Installment);
+            })];
+        }
+
+        return new UnitView(summary, building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
+            row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options);
+    }
+
+    private sealed class UnitRow
+    {
+        public required Unit Unit { get; init; }
+        public required UnitType Type { get; init; }
+        public required int? Floor { get; init; }
+    }
+
+    private IQueryable<UnitRow> PublicUnits() =>
+        from u in db.AcrossTenants<Unit>().AsNoTracking()
+        join t in db.AcrossTenants<UnitType>().AsNoTracking() on u.UnitTypeId equals t.Id
+        join f in db.AcrossTenants<Floor>().AsNoTracking() on u.FloorId equals f.Id into floors
+        from f in floors.DefaultIfEmpty()
+        where u.Status != UnitStatus.NotForSale
+        select new UnitRow { Unit = u, Type = t, Floor = (int?)f.Number };
+
+    private static UnitSummary Summarize(UnitRow x, Project project) => new(
+        x.Unit.Number, x.Floor, x.Type.Name, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status,
+        project.ShowPrices && x.Unit.Status == UnitStatus.Available ? x.Unit.Price : null);
+}
+
+internal static class PublishedProjectFilter
+{
+    /// <summary>The only way anonymous requests may reach a project.</summary>
+    public static IQueryable<Project> PublishedProjects(this PropSelectDbContext db) =>
+        db.AcrossTenants<Project>().AsNoTracking().Where(p =>
+            p.Status == ProjectStatus.Published && db.Tenants.Any(t => t.Id == p.TenantId && t.IsActive));
+}

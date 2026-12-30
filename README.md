@@ -1,1 +1,68 @@
-# propselect
+# PropSelect
+
+Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
+
+**Status: Milestone 2 of 6.** Buyer pages and workspace management work. There is no Excel import, masterplan upload or Odoo connection yet. **Not ready for real customers or real buyer data.**
+
+## Run it
+
+Needs the .NET 10 SDK, Node.js 22 and Docker.
+
+1. Copy `.env.example` to `.env` and set a password. Then start SQL Server:
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. In the same folder, start the API. The first run creates the database and sample project. If it cannot connect, SQL Server is still starting: wait a few seconds and repeat.
+
+   ```bash
+   set -a; . ./.env; set +a
+   export ConnectionStrings__PropSelect="Server=127.0.0.1,14333;Database=PropSelect;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+   export DemoOwner__Email=demo@example.test
+   export DemoOwner__Password='choose at least 10 characters'
+   dotnet run --project src/PropSelect.Api --launch-profile http
+   ```
+
+   The two `DemoOwner` lines are optional. They create an account that can manage the sample project, in development only.
+
+   In PowerShell, set each variable with `$env:ConnectionStrings__PropSelect = "..."` instead.
+
+3. In a second terminal, start the web app:
+
+   ```bash
+   cd web
+   npm ci
+   npm run dev
+   ```
+
+4. Open:
+   - <http://localhost:5173> to sign in or create a workspace
+   - <http://localhost:5173/p/sample-gardens> for the sample buyer page. Add `?lang=ar` or `?lang=en` to choose the language
+
+## Test it
+
+API tests need a real SQL Server. They create a temporary database and delete it afterwards.
+
+```bash
+export PROPSELECT_TEST_SQL="Server=127.0.0.1,14333;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+dotnet test
+```
+
+## Known limits
+
+- **No password reset and no email checks.** Both need an email service, planned for Milestone 6.
+- **Invitations are links you send yourself**, for the same reason.
+- **Forms are for small numbers of units.** Excel import is Milestone 3.
+- **New projects show a building list instead of a plan** until Milestone 4.
+
+## Layout
+
+| Folder | Contents |
+|---|---|
+| `src/PropSelect.Domain` | Business rules, no dependencies |
+| `src/PropSelect.Application` | Use cases, public view models, interfaces |
+| `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data |
+| `src/PropSelect.Api` | HTTP endpoints |
+| `web` | React buyer pages, and management screens in `web/src/admin` |
+| `docs` | Decisions, database, API and roadmap |

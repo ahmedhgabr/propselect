@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { send, useLoad } from './api.ts'
+import { Dialog, type Field } from './Form.tsx'
+import { useAdmin } from './messages.ts'
+import { useSession, useWorkspace } from './session.ts'
+import { PageHead, Pending } from './Shell.tsx'
+import { roles, type ActivityItem, type Role, type Team } from './types.ts'
+import { useFormDialog } from './useFormDialog.tsx'
+
+export function TeamAdmin() {
+  const { a, dateTime } = useAdmin()
+  const w = useWorkspace()
+  const session = useSession()
+  const load = useLoad<Team>(`${w.api}/team`)
+  const form = useFormDialog(load.reload)
+  const [link, setLink] = useState('')
+  const [copied, setCopied] = useState(false)
+  const team = load.data
+  if (!team) return <Pending load={load} />
+  const allowed = roles.filter((r) => r !== 'owner' || w.role === 'owner')
+  const roleField = (value: Role): Field => ({ name: 'role', label: a.role, type: 'select', value, options: allowed.map((r) => ({ value: r, label: `${a.roles[r]}: ${a.roleHints[r]}` })) })
+
+  return (
+    <>
+      <PageHead title={a.team}>
+        <button className="button" onClick={() => form.open({
+          title: a.invite, submitLabel: a.inviteMake,
+          fields: [{ name: 'email', label: a.email, type: 'email', dir: 'ltr' }, roleField('viewer')],
+          submit: (v) => send('POST', `${w.api}/team/invitations`, v),
+          done: (d) => {
+            setCopied(false)
+            setLink(`${location.origin}/join#${(d as { token: string }).token}`)
+          },
+        })}>{a.invite}</button>
+      </PageHead>
+      <ul className="rows">
+        {team.members.map((m) => (
+          <li key={m.id}>
+            <span><strong>{m.fullName}</strong>{m.isYou && ` (${a.you})`}<br /><bdi className="muted">{m.email}</bdi></span>
+            <span>{a.roles[m.role]}</span>
+            <span className="row-actions">
+              {allowed.includes(m.role) && <>
+                <button className="link" onClick={() => form.open({
+                  title: m.fullName, fields: [roleField(m.role)], submit: (v) => send('PUT', `${w.api}/team/members/${m.id}/role`, v),
+                  done: () => m.isYou && session.refresh(), // Your own menu may have to change.
+                })}>{a.changeRole}<span className="hidden"> {m.fullName}</span></button>
+                <button className="link danger" onClick={() => form.open({
+                  title: a.removeAsk(m.fullName), fields: [], submitLabel: a.remove, submit: () => send('DELETE', `${w.api}/team/members/${m.id}`),
+                  done: () => m.isYou && session.refresh(),
+                })}>{a.remove}<span className="hidden"> {m.fullName}</span></button>
+              </>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {team.invitations.length > 0 && (
+        <section>
+          <h2>{a.pending}</h2>
+          <ul className="rows">
+            {team.invitations.map((i) => (
+              <li key={i.id}>
+                <bdi>{i.email}</bdi>
+                <span className="muted">{a.roles[i.role]} · {a.expires} {dateTime(i.expiresAt)}</span>
+                <button className="link danger" onClick={() => form.open({ title: a.revokeAsk(i.email), fields: [], submitLabel: a.revoke, submit: () => send('DELETE', `${w.api}/team/invitations/${i.id}`) })}>{a.revoke}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {form.dialog}
+      {link && (
+        <Dialog title={a.linkTitle} onClose={() => setLink('')}>
+          <p>{a.linkText}</p>
+          <input className="copy" readOnly dir="ltr" value={link} aria-label={a.linkTitle} onFocus={(e) => e.target.select()} />
+          <div className="form-actions">
+            {/* The clipboard is only available over https; the field above can always be copied by hand. */}
+            {navigator.clipboard && <button className="button" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true), () => {})}>{copied ? a.copied : a.copy}</button>}
+            <button className="button plain" onClick={() => setLink('')}>{a.close}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+export function ActivityAdmin() {
+  const { a, dateTime, number } = useAdmin()
+  const w = useWorkspace()
+  const load = useLoad<ActivityItem[]>(`${w.api}/activity`)
+  const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, draft: a.draft, published: a.published }
+  const show = (field: string, value: string | null) => {
+    if (!value) return a.emptyValue
+    if (field === 'Price') return number(Number(value))
+    return names[value[0].toLowerCase() + value.slice(1)] ?? value
+  }
+  return (
+    <>
+      <PageHead title={a.activity} />
+      {!load.data ? <Pending load={load} /> : load.data.length === 0 ? <p>{a.noActivity}</p> : (
+        <>
+          <p className="muted">{a.last100}</p>
+          <ul className="rows history">
+            {load.data.map((x) => (
+              <li key={x.id}>
+                <span>
+                  <strong>{x.userName}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
+                  {x.changes && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).map(([field, [from, to]]) => (
+                    // Floor and type are stored as internal IDs, which mean nothing to people.
+                    <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
+                  ))}
+                </span>
+                <time className="muted small" dateTime={x.at}>{dateTime(x.at)}</time>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  )
+}

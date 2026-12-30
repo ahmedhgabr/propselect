@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PropSelect.Api/PropSelect.Api.csproj" />
+    <Project Path="src/PropSelect.Application/PropSelect.Application.csproj" />
+    <Project Path="src/PropSelect.Domain/PropSelect.Domain.csproj" />
+    <Project Path="src/PropSelect.Infrastructure/PropSelect.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PropSelect.Api.Integration.Tests/PropSelect.Api.Integration.Tests.csproj" />
+    <Project Path="tests/PropSelect.Domain.Tests/PropSelect.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

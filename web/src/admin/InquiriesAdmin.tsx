@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { send, useLoad } from './api.ts'
+import { failureText, useAdmin } from './messages.ts'
+import { useWorkspace } from './session.ts'
+import { PageHead, Pending } from './Shell.tsx'
+import { inquiryStatuses, type InquiryPage } from './types.ts'
+
+export function InquiriesAdmin() {
+  const { a, t, text, dateTime } = useAdmin()
+  const w = useWorkspace()
+  const [params, setParams] = useSearchParams()
+  const [problem, setProblem] = useState('')
+  const status = inquiryStatuses.find((s) => s === params.get('status'))
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const load = useLoad<InquiryPage>(`${w.api}/inquiries?page=${page}${status ? `&status=${status}` : ''}`)
+  const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
+
+  async function change(id: string, next: string) {
+    const r = await send('PUT', `${w.api}/inquiries/${id}/status`, { status: next })
+    setProblem(r.ok ? '' : failureText(r, a))
+    load.reload()
+  }
+
+  const d = load.data
+  const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1
+  return (
+    <>
+      <PageHead title={a.inquiries} />
+      <div className="segments" role="group" aria-label={a.status}>
+        {[undefined, ...inquiryStatuses].map((s) => <button key={s ?? 'all'} aria-pressed={s === status} onClick={() => go(s)}>{s ? a.inquiryStatus[s] : a.allStatuses}</button>)}
+      </div>
+      {problem && <p className="error" role="alert">{problem}</p>}
+      {!d ? <Pending load={load} /> : d.items.length === 0 ? <p>{a.noInquiries}</p> : (
+        <ul className="inbox">
+          {d.items.map((i) => (
+            <li key={i.id}>
+              <div>
+                <strong>{i.fullName}</strong>
+                <a href={`tel:${i.phone}`} dir="ltr">{i.phone}</a>
+              </div>
+              <div>
+                <span>{a.inquiryType[i.type]} · {[text(i.projectName), i.buildingCode, i.unitNumber && `${t.unit} ${i.unitNumber}`].filter(Boolean).join(' · ')}</span>
+                <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
+              </div>
+              <select aria-label={`${a.status}: ${i.fullName}`} value={i.status} onChange={(e) => void change(i.id, e.target.value)}>
+                {inquiryStatuses.map((s) => <option key={s} value={s}>{a.inquiryStatus[s]}</option>)}
+              </select>
+              {i.message && <p dir="auto">{i.message}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {d && pages > 1 && (
+        <div className="pager">
+          <button className="button plain" disabled={page <= 1} onClick={() => go(status, page - 1)}>{a.previous}</button>
+          <span>{a.pageOf(page, pages)}</span>
+          <button className="button plain" disabled={page >= pages} onClick={() => go(status, page + 1)}>{a.next}</button>
+        </div>
+      )}
+    </>
+  )
+}

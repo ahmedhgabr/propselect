@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import type { Failure, Load } from './api.ts'
+import { useAdmin } from './messages.ts'
+import { useSession, useTitle, useWorkspace } from './session.ts'
+import type { Permission } from './types.ts'
+
+export function TopBar({ children }: { children?: ReactNode }) {
+  const { t, lang, setLang } = useAdmin()
+  const other = lang === 'en' ? 'ar' : 'en'
+  return (
+    <header className="top">
+      <div className="top-start">{children ?? <strong>PropSelect</strong>}</div>
+      <button lang={other} onClick={() => setLang(other)}>{t.otherLanguage}</button>
+    </header>
+  )
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const { a } = useAdmin()
+  const session = useSession()
+  const w = useWorkspace()
+  const links: [string, string, Permission][] = [
+    ['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries'], ['unit-types', a.unitTypes, 'view'],
+    ['team', a.team, 'manageTeam'], ['activity', a.activity, 'manageTeam'],
+  ]
+  return (
+    <>
+      <TopBar>
+        <strong>{w.name}</strong>
+        {session.account!.workspaces.length > 1 && <Link to="/w">{a.switchWorkspace}</Link>}
+        <button onClick={session.signOut}>{a.signOut}</button>
+      </TopBar>
+      <nav className="tabs" aria-label={a.menu}>
+        {links.filter(([, , p]) => w.can(p)).map(([path, label]) => <NavLink key={path} to={`${w.home}/${path}`}>{label}</NavLink>)}
+      </nav>
+      <main className="admin">{children}</main>
+    </>
+  )
+}
+
+export function PageHead({ title, back, tag, children }: { title: string; back?: { to: string; label: string }; tag?: ReactNode; children?: ReactNode }) {
+  useTitle(title)
+  return (
+    <div className="page-head">
+      <div>
+        {back && <Link to={back.to}>{back.label}</Link>}
+        <h1>{title} {tag}</h1>
+      </div>
+      <div className="head-actions">{children}</div>
+    </div>
+  )
+}
+
+/** Shown until a page's data has arrived. */
+export function Pending({ load }: { load: Load<unknown> }) {
+  const { t, a } = useAdmin()
+  const failure: Failure | null = load.failure
+  if (!failure) return <p role="status" className="muted">{t.loading}</p>
+  if (failure.status === 403) return <Notice title={a.forbidden} text={a.forbiddenText} />
+  if (failure.status === 404 || failure.status === 400) return <Notice title={t.notFoundTitle} text={a.errors.gone} />
+  return (
+    <div role="alert" className="notice-inline">
+      <h1>{t.errorTitle}</h1>
+      <p>{t.errorText}</p>
+      <button className="button" onClick={load.reload}>{t.retry}</button>
+    </div>
+  )
+}
+
+export function Notice({ title, text }: { title: string; text: string }) {
+  return <div role="alert" className="notice-inline"><h1>{title}</h1><p>{text}</p></div>
+}

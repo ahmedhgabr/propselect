@@ -1,0 +1,123 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Application.Common;
+using PropSelect.Domain.Common;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Projects;
+
+namespace PropSelect.Application.Projects;
+
+public sealed record ProjectInput(
+    string? Code, string? Slug, string? NameEn, string? NameAr, string? LocationEn, string? LocationAr,
+    string? Currency, bool ShowPrices, string? Version);
+
+public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available);
+
+public sealed record ProjectDetails(
+    Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
+    bool ShowPrices, ProjectStatus Status, string Version,
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans);
+
+public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available);
+public sealed record PaymentPlanItem(Guid Id, decimal DownPaymentPercent, int Years);
+public sealed record PaymentPlanInput(decimal? DownPaymentPercent, int? Years);
+
+public sealed class ProjectService(IAppDb db, ITenantContext context)
+{
+    public static readonly string[] Currencies = ["EGP", "USD", "EUR", "SAR", "AED"];
+
+    public async Task<IReadOnlyList<ProjectListItem>> ListAsync(CancellationToken ct)
+    {
+        context.Demand(Permission.View);
+        return await db.Projects.AsNoTracking().OrderBy(p => p.Code)
+            .Select(p => new ProjectListItem(p.Id, p.Code, p.Name, p.Status,
+                db.Units.Count(u => db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == p.Id)),
+                db.Units.Count(u => u.Status == UnitStatus.Available && db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == p.Id))))
+            .ToListAsync(ct);
+    }
+
+    public async Task<ProjectDetails> GetAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.View);
+        var p = await db.Projects.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException();
+        var buildings = await db.Buildings.AsNoTracking().Where(b => b.ProjectId == id)
+            .OrderBy(b => b.SortOrder).ThenBy(b => b.Code)
+            .Select(b => new BuildingItem(b.Id, b.Code, b.Name, b.SortOrder,
+                db.Floors.Where(f => f.BuildingId == b.Id).Min(f => (int?)f.Number),
+                db.Floors.Where(f => f.BuildingId == b.Id).Max(f => (int?)f.Number),
+                db.Units.Count(u => u.BuildingId == b.Id),
+                db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available)))
+            .ToListAsync(ct);
+        var plans = await db.PaymentPlans.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder)
+            .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years)).ToListAsync(ct);
+        return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.Status,
+            Convert.ToBase64String(p.RowVersion), buildings, plans);
+    }
+
+    public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        Validate(input);
+        var project = new Project(tenantId, input.Code!, input.Slug!, new(input.NameEn!, input.NameAr!),
+            new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
+        db.Projects.Add(project);
+        await db.SaveAsync(ct);
+        return project.Id;
+    }
+
+    public async Task UpdateAsync(Guid id, ProjectInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        Validate(input);
+        var project = await FindAsync(id, ct);
+        db.ExpectVersion(project, input.Version);
+        project.Update(input.Code!, input.Slug!, new(input.NameEn!, input.NameAr!),
+            new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
+        await db.SaveAsync(ct);
+    }
+
+    public async Task SetPublishedAsync(Guid id, bool published, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        var project = await FindAsync(id, ct);
+        if (published)
+        {
+            var hasUnits = await db.Units.AnyAsync(u => u.Status != UnitStatus.NotForSale
+                && db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == id), ct);
+            if (!hasUnits) throw new ConflictException("noUnits");
+            project.Publish();
+        }
+        else project.Unpublish();
+        await db.SaveAsync(ct);
+    }
+
+    public async Task AddPaymentPlanAsync(Guid projectId, PaymentPlanInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageProjects);
+        new Check()
+            .That("downPaymentPercent", input.DownPaymentPercent is >= 0 and < 100)
+            .That("years", input.Years is >= 1 and <= 30)
+            .Throw();
+        await FindAsync(projectId, ct);
+        var last = await db.PaymentPlans.Where(p => p.ProjectId == projectId).MaxAsync(p => (int?)p.SortOrder, ct) ?? 0;
+        db.PaymentPlans.Add(new PaymentPlan(tenantId, projectId, input.DownPaymentPercent!.Value, input.Years!.Value, last + 1));
+        await db.SaveAsync(ct);
+    }
+
+    public async Task DeletePaymentPlanAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        db.PaymentPlans.Remove(await db.PaymentPlans.SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw new NotFoundException());
+        await db.SaveAsync(ct);
+    }
+
+    private async Task<Project> FindAsync(Guid id, CancellationToken ct) =>
+        await db.Projects.SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw new NotFoundException();
+
+    private static void Validate(ProjectInput input) => new Check()
+        .Code("code", input.Code).Code("slug", input.Slug)
+        .Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)
+        .Text("locationEn", input.LocationEn).Text("locationAr", input.LocationAr)
+        .That("currency", Currencies.Contains(input.Currency))
+        .Throw();
+}

@@ -1,0 +1,102 @@
+using Microsoft.EntityFrameworkCore;
+using PropSelect.Application.Common;
+using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Identity;
+
+namespace PropSelect.Application.Team;
+
+public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, DateTime JoinedAt, bool IsYou);
+public sealed record InvitationItem(Guid Id, string Email, MemberRole Role, DateTime ExpiresAt);
+public sealed record TeamView(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations);
+public sealed record InvitationInput(string? Email, MemberRole? Role);
+
+public sealed record ActivityItem(Guid Id, DateTime At, string UserName, AuditAction Action, string EntityType, string Label, string? Changes);
+
+public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
+{
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    public async Task<TeamView> GetAsync(CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        var now = Now;
+        var members = await db.Memberships.AsNoTracking().OrderBy(m => m.JoinedAt).ToListAsync(ct);
+        var names = await users.FindAsync([.. members.Select(m => m.UserId)], ct);
+        var invitations = await db.Invitations.AsNoTracking().Where(i => i.ExpiresAt > now).OrderBy(i => i.Email)
+            .Select(i => new InvitationItem(i.Id, i.Email, i.Role, i.ExpiresAt)).ToListAsync(ct);
+        return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.JoinedAt, m.UserId == context.UserId))],
+            invitations);
+    }
+
+    /// <summary>Returns the secret for the link. It cannot be read again later.</summary>
+    public async Task<string> InviteAsync(InvitationInput input, CancellationToken ct)
+    {
+        var tenantId = context.Demand(Permission.ManageTeam);
+        var email = input.Email?.Trim().ToLowerInvariant() ?? "";
+        new Check()
+            .Text("email", email, 256)
+            .That("email", System.Net.Mail.MailAddress.TryCreate(email, out var parsed) && parsed.Address == email)
+            .That("role", input.Role is not null, "required")
+            .Throw();
+        DemandAuthorityOver(input.Role!.Value);
+
+        var memberIds = await db.Memberships.Select(m => m.UserId).ToListAsync(ct);
+        if ((await users.FindAsync(memberIds, ct)).Values.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidInputException("email", "alreadyMember");
+
+        // A new link replaces any earlier one for the same person.
+        db.Invitations.RemoveRange(await db.Invitations.Where(i => i.Email == email).ToListAsync(ct));
+        var token = Invitation.NewToken();
+        db.Invitations.Add(new Invitation(tenantId, email, input.Role.Value, token, Now));
+        await db.SaveAsync(ct);
+        return token;
+    }
+
+    public async Task RevokeInvitationAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        db.Invitations.Remove(await db.Invitations.SingleOrDefaultAsync(i => i.Id == id, ct) ?? throw new NotFoundException());
+        await db.SaveAsync(ct);
+    }
+
+    public async Task ChangeRoleAsync(Guid memberId, MemberRole role, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
+        DemandAuthorityOver(member.Role);
+        DemandAuthorityOver(role);
+        if (role != MemberRole.Owner) await KeepAnOwnerAsync(member, ct);
+        member.ChangeRole(role);
+        await db.SaveAsync(ct);
+    }
+
+    public async Task RemoveAsync(Guid memberId, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
+        DemandAuthorityOver(member.Role);
+        await KeepAnOwnerAsync(member, ct);
+        db.Memberships.Remove(member);
+        await db.SaveAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ActivityItem>> GetActivityAsync(CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        var entries = await db.AuditEntries.AsNoTracking().OrderByDescending(a => a.At).Take(100).ToListAsync(ct);
+        var names = await users.FindAsync([.. entries.Select(e => e.UserId).Distinct()], ct);
+        return [.. entries.Select(e => new ActivityItem(e.Id, e.At, names[e.UserId].FullName, e.Action, e.EntityType, e.Label, e.Changes))];
+    }
+
+    /// <summary>Administrators manage the team but cannot create, change or remove owners.</summary>
+    private void DemandAuthorityOver(MemberRole role)
+    {
+        if (role == MemberRole.Owner && context.Role != MemberRole.Owner) throw new ForbiddenException();
+    }
+
+    private async Task KeepAnOwnerAsync(Membership member, CancellationToken ct)
+    {
+        if (member.Role == MemberRole.Owner && !await db.Memberships.AnyAsync(m => m.Role == MemberRole.Owner && m.Id != member.Id, ct))
+            throw new ConflictException("lastOwner");
+    }
+}

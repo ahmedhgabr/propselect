@@ -1,0 +1,41 @@
+import type { Text } from '../api/types.ts'
+
+export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
+export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam'
+export type Status = 'available' | 'reserved' | 'sold' | 'notForSale'
+export type InquiryStatus = 'new' | 'contacted' | 'closed'
+
+export const roles: Role[] = ['owner', 'administrator', 'projectManager', 'salesManager', 'viewer']
+export const statuses: Status[] = ['available', 'reserved', 'sold', 'notForSale']
+export const inquiryStatuses: InquiryStatus[] = ['new', 'contacted', 'closed']
+export const currencies = ['EGP', 'USD', 'EUR', 'SAR', 'AED']
+
+export type WorkspaceItem = { slug: string; name: string; role: Role; permissions: Permission[] }
+export type Account = { fullName: string; email: string; workspaces: WorkspaceItem[] }
+
+export type ProjectListItem = { id: string; code: string; name: Text; status: 'draft' | 'published'; units: number; available: number }
+export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number }
+export type ProjectDetails = {
+  id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean
+  status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
+  paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
+}
+
+export type UnitType = { id: string; name: Text }
+export type UnitItem = {
+  id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
+  price: number | null; status: Status; updatedAt: string; version: string
+}
+export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[] }
+
+export type InquiryItem = {
+  id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
+  language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; createdAt: string
+}
+export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
+
+export type Team = {
+  members: { id: string; fullName: string; email: string; role: Role; joinedAt: string; isYou: boolean }[]
+  invitations: { id: string; email: string; role: Role; expiresAt: string }[]
+}
+export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }

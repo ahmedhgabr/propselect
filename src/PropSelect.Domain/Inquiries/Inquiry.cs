@@ -1,0 +1,50 @@
+using PropSelect.Domain.Common;
+
+namespace PropSelect.Domain.Inquiries;
+
+public enum InquiryType { Information, Callback, SiteVisit }
+public enum InquiryStatus { New, Contacted, Closed }
+
+/// <summary>A buyer's request. Several inquiries may share a phone number.</summary>
+public sealed class Inquiry : IAudited
+{
+    private Inquiry() { }
+
+    public Inquiry(Guid tenantId, Guid projectId, Guid? buildingId, Guid? unitId, Guid submissionId,
+        InquiryType type, string fullName, string normalizedPhone, string? message, string language, DateTime createdAtUtc)
+    {
+        if (unitId is not null && buildingId is null) throw new DomainException("A unit inquiry needs its building.");
+        if (submissionId == Guid.Empty) throw new DomainException("Submission ID is required.");
+        TenantId = tenantId;
+        ProjectId = projectId;
+        BuildingId = buildingId;
+        UnitId = unitId;
+        SubmissionId = submissionId;
+        Type = type;
+        FullName = Guard.Text(fullName, "Name", 150);
+        Phone = Guard.Text(normalizedPhone, "Phone", 16);
+        Message = string.IsNullOrWhiteSpace(message) ? null : Guard.Text(message, "Message", 1000);
+        Language = Guard.Text(language, "Language", 2);
+        CreatedAt = createdAtUtc;
+    }
+
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; private set; }
+    public Guid ProjectId { get; private set; }
+    public Guid? BuildingId { get; private set; }
+    public Guid? UnitId { get; private set; }
+    /// <summary>Created by the buyer's page, so a repeated submission is stored once.</summary>
+    public Guid SubmissionId { get; private set; }
+    public InquiryType Type { get; private set; }
+    public InquiryStatus Status { get; private set; } = InquiryStatus.New;
+    public string FullName { get; private set; } = null!;
+    public string Phone { get; private set; } = null!;
+    public string? Message { get; private set; }
+    public string Language { get; private set; } = null!;
+    public DateTime CreatedAt { get; private set; }
+
+    /// <summary>Left empty so buyers' details never enter the change history.</summary>
+    public string AuditLabel => "";
+
+    public void ChangeStatus(InquiryStatus status) => Status = status;
+}

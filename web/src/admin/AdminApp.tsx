@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { NotFound } from '../components/Status.tsx'
+import { send, signedOutEvent } from './api.ts'
+import './admin.css'
+import { JoinPage, LoginPage, RegisterPage } from './AccountPages.tsx'
+import { BuildingAdmin } from './BuildingAdmin.tsx'
+import { InquiriesAdmin } from './InquiriesAdmin.tsx'
+import { useAdmin } from './messages.ts'
+import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
+import { SessionContext, useSession, useTitle, WorkspaceContext } from './session.ts'
+import { Notice, Shell, TopBar } from './Shell.tsx'
+import { ActivityAdmin, TeamAdmin } from './TeamAdmin.tsx'
+import type { Account } from './types.ts'
+import { UnitTypesAdmin } from './UnitTypesAdmin.tsx'
+
+type State = { account: Account | null; loading: boolean; failed: boolean }
+
+export default function AdminApp() {
+  const { t } = useAdmin()
+  const [state, setState] = useState<State>({ account: null, loading: true, failed: false })
+  const [attempt, setAttempt] = useState(0)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let current = true
+    void send<Account>('GET', '/api/v1/account').then((r) => {
+      if (current) setState({ account: r.ok ? r.data : null, loading: false, failed: !r.ok && r.status !== 401 })
+    })
+    return () => {
+      current = false
+    }
+  }, [attempt])
+
+  useEffect(() => {
+    const signedOut = () => setState({ account: null, loading: false, failed: false })
+    window.addEventListener(signedOutEvent, signedOut)
+    return () => window.removeEventListener(signedOutEvent, signedOut)
+  }, [])
+
+  const refresh = () => {
+    setState((s) => ({ ...s, loading: true }))
+    setAttempt((n) => n + 1)
+  }
+  const signOut = async () => {
+    const r = await send('POST', '/api/v1/account/logout')
+    if (!r.ok && r.status !== 401) return refresh()
+    setState({ account: null, loading: false, failed: false })
+    void navigate('/login')
+  }
+
+  if (state.loading) return <main className="notice" role="status">{t.loading}</main>
+  if (state.failed)
+    return (
+      <main className="notice" role="alert">
+        <h1>{t.errorTitle}</h1>
+        <p>{t.errorText}</p>
+        <button className="button" onClick={refresh}>{t.retry}</button>
+      </main>
+    )
+  return (
+    <SessionContext value={{ account: state.account, loading: state.loading, refresh, signOut }}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/join" element={<JoinPage />} />
+        <Route path="/w" element={<ChooseWorkspace />} />
+        <Route path="/w/:workspace/*" element={<WorkspaceRoutes />} />
+      </Routes>
+    </SessionContext>
+  )
+}
+
+function SignInFirst() {
+  const { pathname } = useLocation()
+  return <Navigate to={pathname === '/w' ? '/login' : `/login?next=${encodeURIComponent(pathname)}`} replace />
+}
+
+function ChooseWorkspace() {
+  const { a } = useAdmin()
+  const { account, signOut } = useSession()
+  useTitle(a.chooseWorkspace)
+  if (!account) return <SignInFirst />
+  if (account.workspaces.length === 1) return <Navigate to={`/w/${account.workspaces[0].slug}`} replace />
+  return (
+    <>
+      <TopBar><strong>PropSelect</strong><button onClick={signOut}>{a.signOut}</button></TopBar>
+      <main className="card">
+        <h1>{a.chooseWorkspace}</h1>
+        {account.workspaces.length === 0 && <p>{a.noWorkspaces}</p>}
+        <ul className="rows">
+          {account.workspaces.map((w) => <li key={w.slug}><Link to={`/w/${w.slug}`}><strong>{w.name}</strong></Link><span className="muted">{a.roles[w.role]}</span></li>)}
+        </ul>
+      </main>
+    </>
+  )
+}
+
+function WorkspaceRoutes() {
+  const { a, t } = useAdmin()
+  const { account } = useSession()
+  const { workspace } = useParams()
+  if (!account) return <SignInFirst />
+  const current = account.workspaces.find((w) => w.slug === workspace)
+  if (!current) return <NotFound />
+  return (
+    <WorkspaceContext value={current}>
+      <Shell>
+        <Routes>
+          <Route path="/" element={<Navigate to="projects" replace />} />
+          <Route path="projects" element={<ProjectsAdmin />} />
+          <Route path="projects/:id" element={<ProjectAdmin />} />
+          <Route path="buildings/:id" element={<BuildingAdmin />} />
+          <Route path="unit-types" element={<UnitTypesAdmin />} />
+          <Route path="inquiries" element={<InquiriesAdmin />} />
+          <Route path="team" element={<TeamAdmin />} />
+          <Route path="activity" element={<ActivityAdmin />} />
+          <Route path="*" element={<Notice title={t.notFoundTitle} text={a.errors.gone} />} />
+        </Routes>
+      </Shell>
+    </WorkspaceContext>
+  )
+}

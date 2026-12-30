@@ -1,0 +1,81 @@
+using PropSelect.Application.Common;
+using PropSelect.Application.Inquiries;
+using PropSelect.Application.Inventory;
+using PropSelect.Application.Projects;
+using PropSelect.Application.Team;
+using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inquiries;
+using PropSelect.Infrastructure.Identity;
+
+namespace PropSelect.Api.Endpoints;
+
+public sealed record StatusInput(InquiryStatus Status);
+public sealed record RoleInput(MemberRole Role);
+public sealed record CreatedId(Guid Id);
+public sealed record InvitationToken(string Token);
+
+/// <summary>Signed-in API. Permissions are checked in the use cases, not here.</summary>
+public static class WorkspaceEndpoints
+{
+    public static void MapWorkspaces(this IEndpointRouteBuilder app)
+    {
+        var w = app.MapGroup("/api/v1/workspaces/{workspace}").WithTags("Workspace")
+            .RequireAuthorization().AddEndpointFilter<BrowserRequestFilter>().AddEndpointFilter<WorkspaceFilter>();
+
+        w.MapGet("/projects", (ProjectService s, CancellationToken ct) => s.ListAsync(ct));
+        w.MapPost("/projects", async (ProjectInput input, ProjectService s, CancellationToken ct) => new CreatedId(await s.CreateAsync(input, ct)));
+        w.MapGet("/projects/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.GetAsync(id, ct));
+        w.MapPut("/projects/{id:guid}", (Guid id, ProjectInput input, ProjectService s, CancellationToken ct) => s.UpdateAsync(id, input, ct));
+        w.MapPost("/projects/{id:guid}/publish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, true, ct));
+        w.MapPost("/projects/{id:guid}/unpublish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, false, ct));
+        w.MapPost("/projects/{id:guid}/payment-plans", (Guid id, PaymentPlanInput input, ProjectService s, CancellationToken ct) => s.AddPaymentPlanAsync(id, input, ct));
+        w.MapDelete("/payment-plans/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.DeletePaymentPlanAsync(id, ct));
+
+        w.MapPost("/projects/{id:guid}/buildings", async (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateBuildingAsync(id, input, ct)));
+        w.MapGet("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.GetBuildingAsync(id, ct));
+        w.MapPut("/buildings/{id:guid}", (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => s.UpdateBuildingAsync(id, input, ct));
+        w.MapDelete("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteBuildingAsync(id, ct));
+
+        w.MapGet("/unit-types", (InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(ct));
+        w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));
+        w.MapPut("/unit-types/{id:guid}", (Guid id, UnitTypeInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitTypeAsync(id, input, ct));
+        w.MapDelete("/unit-types/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitTypeAsync(id, ct));
+
+        w.MapPost("/buildings/{id:guid}/units", async (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitAsync(id, input, ct)));
+        w.MapPut("/units/{id:guid}", (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitAsync(id, input, ct));
+        w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
+        w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
+
+        w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) =>
+        {
+            // Query values are matched exactly by default, but the API writes statuses in lower case.
+            if (status is null) return s.ListAsync(null, page ?? 1, ct);
+            return Enum.TryParse<InquiryStatus>(status, ignoreCase: true, out var wanted) && Enum.IsDefined(wanted)
+                ? s.ListAsync(wanted, page ?? 1, ct)
+                : throw new InvalidInputException("status", "invalid");
+        });
+        w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
+
+        w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
+        w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)));
+        w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
+        w.MapPut("/team/members/{id:guid}/role", (Guid id, RoleInput input, TeamService s, CancellationToken ct) => s.ChangeRoleAsync(id, input.Role, ct));
+        w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
+        w.MapGet("/activity", (TeamService s, CancellationToken ct) => s.GetActivityAsync(ct));
+    }
+
+    /// <summary>Checks membership in the database on every request. Outsiders get the same 404 as for a missing workspace.</summary>
+    private sealed class WorkspaceFilter : IEndpointFilter
+    {
+        public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+        {
+            var http = context.HttpContext;
+            var accounts = http.RequestServices.GetRequiredService<AccountService>();
+            var tenant = http.RequestServices.GetRequiredService<TenantContext>();
+            var slug = (string)http.GetRouteValue("workspace")!;
+            return await accounts.EnterWorkspaceAsync(tenant, slug, http.User.Id(), http.RequestAborted)
+                ? await next(context)
+                : Results.Problem(statusCode: 404);
+        }
+    }
+}
