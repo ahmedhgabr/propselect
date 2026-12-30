@@ -6,12 +6,13 @@ export type Result<T> = { ok: true; data: T } | Failure
 export const signedOutEvent = 'propselect:signed-out'
 
 export async function send<T = unknown>(method: string, url: string, body?: unknown): Promise<Result<T>> {
+  const isForm = body instanceof FormData
   try {
     const r = await fetch(url, {
       method,
       // The custom header proves the request came from our own page.
-      headers: { 'X-PropSelect': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'X-PropSelect': '1', ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
     const text = await r.text()
     const data = text && r.headers.get('Content-Type')?.includes('json') ? JSON.parse(text) : undefined

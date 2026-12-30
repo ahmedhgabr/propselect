@@ -55,7 +55,18 @@ dialog::backdrop { background: #15242e80; }
 .inbox p { padding: .6rem .9rem; background: var(--ground); overflow-wrap: anywhere; }
 .pager { display: flex; align-items: center; gap: 1rem; margin-top: 1.25rem; }
 .history .change { display: block; color: var(--muted); }
-[dir='rtl'] .history .change span[aria-hidden] { display: inline-block; transform: scaleX(-1); }
+[dir='rtl'] :is(.history .change span[aria-hidden], .arrow) { display: inline-block; transform: scaleX(-1); }
+
+.import-start { display: grid; gap: 1rem; max-width: 46rem; }
+.bullets { list-style: disc; padding-inline-start: 1.25rem; display: grid; gap: .3rem; }
+.file { position: relative; cursor: pointer; }
+.file.busy { opacity: .6; cursor: default; }
+.file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
+.file input::file-selector-button { cursor: inherit; }
+.file:has(:focus-visible) { outline: 3px solid #2b7fd4; outline-offset: 2px; }
+.import-run { margin: 1rem 0; }
+.table td.wrap { white-space: normal; min-width: 11rem; overflow-wrap: anywhere; }
+.fact { display: inline-block; margin-inline-end: 1.25rem; }
 @media (min-width: 700px) {
   .inbox li { grid-template-columns: 14rem 1fr 11rem; align-items: center; }
   .inbox p { grid-column: 1 / -1; }

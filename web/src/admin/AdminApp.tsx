@@ -5,6 +5,7 @@ import { send, signedOutEvent } from './api.ts'
 import './admin.css'
 import { JoinPage, LoginPage, RegisterPage } from './AccountPages.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
+import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
@@ -110,6 +111,7 @@ function WorkspaceRoutes() {
           <Route path="/" element={<Navigate to="projects" replace />} />
           <Route path="projects" element={<ProjectsAdmin />} />
           <Route path="projects/:id" element={<ProjectAdmin />} />
+          <Route path="projects/:id/import" element={<ImportAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />
           <Route path="unit-types" element={<UnitTypesAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />

@@ -2,10 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Api;
 using PropSelect.Api.Endpoints;
 using PropSelect.Application.Inquiries;
+using PropSelect.Application.Imports;
 using PropSelect.Application.Inventory;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
@@ -25,6 +27,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<UnitImportService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 
@@ -62,6 +65,8 @@ builder.Services.AddRateLimiter(o =>
         }));
     Limit(PublicProjectEndpoints.InquiryRateLimit, "InquiriesPerMinute", 10);
     Limit(AccountEndpoints.AccountRateLimit, "AccountRequestsPerMinute", 20);
+    // Reading a workbook uses a lot of memory, so only a few run at once and the rest wait.
+    o.AddConcurrencyLimiter(WorkspaceEndpoints.ImportLimit, x => (x.PermitLimit, x.QueueLimit) = (2, 20));
 });
 
 var app = builder.Build();

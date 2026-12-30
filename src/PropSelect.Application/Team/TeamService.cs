@@ -12,6 +12,8 @@ public sealed record InvitationInput(string? Email, MemberRole? Role);
 
 public sealed record ActivityItem(Guid Id, DateTime At, string UserName, AuditAction Action, string EntityType, string Label, string? Changes);
 
+public sealed record ActivityPage(IReadOnlyList<ActivityItem> Items, bool HasMore);
+
 public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -80,12 +82,14 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         await db.SaveAsync(ct);
     }
 
-    public async Task<IReadOnlyList<ActivityItem>> GetActivityAsync(CancellationToken ct)
+    public async Task<ActivityPage> GetActivityAsync(int page, CancellationToken ct)
     {
         context.Demand(Permission.ManageTeam);
-        var entries = await db.AuditEntries.AsNoTracking().OrderByDescending(a => a.At).Take(100).ToListAsync(ct);
+        const int size = 100;
+        var entries = await db.AuditEntries.AsNoTracking().OrderByDescending(a => a.At).ThenBy(a => a.Id)
+            .Skip((Math.Clamp(page, 1, 100_000) - 1) * size).Take(size + 1).ToListAsync(ct);
         var names = await users.FindAsync([.. entries.Select(e => e.UserId).Distinct()], ct);
-        return [.. entries.Select(e => new ActivityItem(e.Id, e.At, names[e.UserId].FullName, e.Action, e.EntityType, e.Label, e.Changes))];
+        return new([.. entries.Take(size).Select(e => new ActivityItem(e.Id, e.At, names[e.UserId].FullName, e.Action, e.EntityType, e.Label, e.Changes))], entries.Count > size);
     }
 
     /// <summary>Administrators manage the team but cannot create, change or remove owners.</summary>

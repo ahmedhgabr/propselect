@@ -33,6 +33,8 @@ internal sealed partial class Check
         return this;
     }
 
+    public static bool IsCode(string value) => CodePattern().IsMatch(value);
+
     [GeneratedRegex("^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$")]
     private static partial Regex CodePattern();
 }

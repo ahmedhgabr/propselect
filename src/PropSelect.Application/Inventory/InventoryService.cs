@@ -145,7 +145,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     public async Task ChangeOfferAsync(Guid id, OfferInput input, CancellationToken ct)
     {
         context.Demand(Permission.ChangeOffers);
-        new Check().That("price", ValidPrice(input.Price)).That("status", input.Status is not null, "required").Throw();
+        new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").Throw();
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         db.ExpectVersion(unit, input.Version);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
@@ -169,16 +169,14 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
             .Code("number", input.Number)
             .That("floor", floors.Count == 0 ? input.Floor is null : floorId is not null)
             .That("unitTypeId", typeExists, "required")
-            .That("area", input.Area is > 0 and <= 100_000)
-            .That("bedrooms", input.Bedrooms is >= 0 and <= 50)
-            .That("bathrooms", input.Bathrooms is >= 0 and <= 50)
-            .That("price", ValidPrice(input.Price))
+            .That("area", UnitRules.ValidArea(input.Area))
+            .That("bedrooms", UnitRules.ValidRooms(input.Bedrooms))
+            .That("bathrooms", UnitRules.ValidRooms(input.Bathrooms))
+            .That("price", UnitRules.ValidPrice(input.Price))
             .That("status", input.Status is not null, "required")
             .Throw();
         return floorId;
     }
-
-    private static bool ValidPrice(decimal? price) => price is null or > 0 and <= 1_000_000_000_000m;
 
     private static IEnumerable<int> FloorRange(BuildingInput input) =>
         input is { LowestFloor: { } low, HighestFloor: { } high } ? Enumerable.Range(low, high - low + 1) : [];

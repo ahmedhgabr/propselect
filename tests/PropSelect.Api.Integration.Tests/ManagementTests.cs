@@ -127,7 +127,7 @@ public class ManagementTests(ApiFixture api)
         (await a.SendAsync("PUT", $"/inquiries/{x.Inquiry}/status", new { status = "contacted" })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, await a.StatusAsync("PUT", $"/units/{x.Unit}/offer", new { price = 9, status = "sold", version }));
 
-        var history = (await a.GetAsync("/activity")).EnumerateArray().ToList();
+        var history = (await a.GetAsync("/activity")).GetProperty("items").EnumerateArray().ToList();
         Assert.All(history, h => Assert.Equal("Test Owner", h.GetProperty("userName").GetString()));
         var unit = Assert.Single(history, h => h.GetProperty("entityType").GetString() == "Unit" && h.GetProperty("action").GetString() == "updated");
         Assert.Equal("101", unit.GetProperty("label").GetString());

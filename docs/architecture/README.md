@@ -34,6 +34,14 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 | Team and change history | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
 
+## Excel import
+
+`UnitImportService` compares the file with the project and returns every change plus a token. The token is a hash of the outcome and the versions of the units it changes. Importing sends the file and token back, and the service compares again. A different token means the file or the data changed, so nothing is saved. A change that lands between that check and the save is caught by `rowversion` and unique indexes.
+
+`UnitSheet` holds the accepted column names, status names and number formats. Add new ones from real files there.
+
+Files are untrusted. The unpacked size is measured before parsing, saved formula results are read but never calculated, and at most two files are processed at once.
+
 ## Change history
 
 Entries are saved in the same transaction as the change. They never contain buyers' details. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
@@ -45,8 +53,8 @@ The drawing is a plain image loaded with `<img>`, so scripts in an SVG do not ru
 ## Roadmap
 
 1. Buyer journey on a sample project (done)
-2. **Sign-in, workspaces, roles, project, unit and inquiry management (done)**
-3. Excel import with a preview of changes
+2. Sign-in, workspaces, roles, project, unit and inquiry management (done)
+3. **Excel import with a preview of changes (done)**
 4. Masterplan upload, shape editor, preview and publishing
 5. Odoo connection with reliable delivery
 6. Pilot readiness: threat model, email service with password reset, shared key storage for sign-in cookies, forwarded headers behind a proxy, backups, monitoring, deployment, privacy review

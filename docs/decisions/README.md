@@ -24,3 +24,10 @@
 | 18 | Project managers and viewers cannot see inquiries | Chosen | They hold buyers' personal details. **Confirm with developers** |
 | 19 | Unit types are shared by all projects in a workspace | Chosen | **Confirm with real unit lists** |
 | 20 | Anyone can create a workspace | Chosen | Fine for development. **Decide before the pilot** whether to restrict it |
+| 21 | ClosedXML for reading and writing Excel | Chosen | MIT licence, handles both directions |
+| 22 | Importing repeats the comparison and must match the preview | Chosen | No uploaded file or half-finished import is stored, and nothing unseen is saved |
+| 23 | One problem stops the whole import | Chosen | Avoids a project left half updated |
+| 24 | Import never deletes units | Chosen | A filtered or partial file must not remove inventory. The preview counts missing units |
+| 25 | Import does not create buildings, floors or unit types | Chosen | A typing mistake would create a wrong building. **Confirm with real unit lists** |
+| 26 | Only roles that manage projects can import | Chosen | **Confirm with developers** whether sales managers should import price lists |
+| 27 | A number like `120,5` is refused | Chosen | It could mean 120.5 or 1205 |

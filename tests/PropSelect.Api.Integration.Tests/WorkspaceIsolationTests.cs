@@ -21,7 +21,8 @@ public class WorkspaceIsolationTests(ApiFixture api)
         select (m, e.RoutePattern.RawText!.Replace("{workspace}", slug).Replace("{id:guid}", Guid.NewGuid().ToString()));
 
     private static Task<HttpResponseMessage> Send(HttpClient http, string method, string path) =>
-        http.SendAsync(new(new(method), path) { Content = method is "POST" or "PUT" ? JsonContent.Create(new { }) : null });
+        http.SendAsync(new(new(method), path) { Content = path.Contains("/import") ? new MultipartFormDataContent { { new ByteArrayContent([1]), "file", "units.xlsx" } }
+            : method is "POST" or "PUT" ? JsonContent.Create(new { }) : null });
 
     [Fact]
     public async Task Every_route_refuses_anonymous_visitors_and_outsiders()

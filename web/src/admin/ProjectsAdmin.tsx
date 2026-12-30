@@ -55,7 +55,7 @@ export function ProjectsAdmin() {
 
 export function ProjectAdmin() {
   const { id } = useParams()
-  const { a, t, text, number } = useAdmin()
+  const { a, t, lang, text, number } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
   const form = useFormDialog(load.reload)
@@ -90,7 +90,11 @@ export function ProjectAdmin() {
       <section>
         <div className="section-head">
           <h2>{a.buildings}</h2>
-          {manage && <button className="button plain" onClick={() => form.open({ title: a.newBuilding, fields: buildingFields(), submit: (v) => send('POST', `${url}/buildings`, v) })}>{a.newBuilding}</button>}
+          <div className="head-actions">
+            {manage && p.buildings.length > 0 && <Link className="button plain" to="import">{a.importTitle}</Link>}
+            {!manage && <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>}
+            {manage && <button className="button plain" onClick={() => form.open({ title: a.newBuilding, fields: buildingFields(), submit: (v) => send('POST', `${url}/buildings`, v) })}>{a.newBuilding}</button>}
+          </div>
         </div>
         {p.buildings.length === 0 ? <p>{a.noBuildings}</p> : (
           <div className="table">

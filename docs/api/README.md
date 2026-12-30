@@ -10,6 +10,14 @@ In development, the full description is at `/openapi/v1.json`.
 - Errors: `400` with a code per field, `401` signed out, `403` role not allowed, `404` missing or not yours, `409` with a code.
 - Account requests are limited to 20 a minute per address (`RateLimits:AccountRequestsPerMinute`). Five wrong passwords lock an account for 15 minutes.
 
+### Excel
+
+| Request, under `/projects/{id}` | Result |
+|---|---|
+| `GET /units.xlsx?lang=ar` | Current units, ready to edit and import |
+| `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
+| `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
+
 ## Public API
 
 Base: `/api/v1/public/projects/{slug}`.

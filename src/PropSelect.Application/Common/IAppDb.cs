@@ -25,6 +25,9 @@ public interface IAppDb
     /// <summary>Makes the next save fail if someone else changed the record since this version was read.</summary>
     void ExpectVersion(object entity, string? version);
 
+    /// <summary>Adds a summary line to the change history when the next save succeeds.</summary>
+    void AddHistoryNote(string entityType, Guid entityId, string label, Dictionary<string, string?[]> details);
+
     /// <summary>Saves, turning database refusals into <see cref="ConflictException"/> or <see cref="InvalidInputException"/>.</summary>
     Task SaveAsync(CancellationToken ct);
 }

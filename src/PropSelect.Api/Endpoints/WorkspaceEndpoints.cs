@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Mvc;
 using PropSelect.Application.Common;
+using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
 using PropSelect.Application.Projects;
@@ -17,6 +19,9 @@ public sealed record InvitationToken(string Token);
 /// <summary>Signed-in API. Permissions are checked in the use cases, not here.</summary>
 public static class WorkspaceEndpoints
 {
+    public const string ImportLimit = "imports";
+    private const int MaxImportBytes = 5_000_000;
+
     public static void MapWorkspaces(this IEndpointRouteBuilder app)
     {
         var w = app.MapGroup("/api/v1/workspaces/{workspace}").WithTags("Workspace")
@@ -35,6 +40,25 @@ public static class WorkspaceEndpoints
         w.MapGet("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.GetBuildingAsync(id, ct));
         w.MapPut("/buildings/{id:guid}", (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => s.UpdateBuildingAsync(id, input, ct));
         w.MapDelete("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteBuildingAsync(id, ct));
+
+        w.MapGet("/projects/{id:guid}/units.xlsx", async (Guid id, string? lang, UnitImportService s, CancellationToken ct) =>
+        {
+            var file = await s.ExportAsync(id, lang == "ar", ct);
+            return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+        });
+        // BrowserRequestFilter already blocks forged requests, so the form needs no antiforgery token.
+        var import = w.MapGroup("/projects/{id:guid}/import").DisableAntiforgery().RequireRateLimiting(ImportLimit)
+            .WithMetadata(new RequestSizeLimitAttribute(MaxImportBytes + 100_000));
+        import.MapPost("/preview", async (Guid id, IFormFile file, UnitImportService s, CancellationToken ct) =>
+        {
+            await using var stream = OpenImport(file);
+            return await s.PreviewAsync(id, stream, ct);
+        });
+        import.MapPost("/", async (Guid id, IFormFile file, [FromForm] string? token, UnitImportService s, CancellationToken ct) =>
+        {
+            await using var stream = OpenImport(file);
+            return await s.ImportAsync(id, stream, file.FileName, token, ct);
+        });
 
         w.MapGet("/unit-types", (InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(ct));
         w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));
@@ -61,8 +85,11 @@ public static class WorkspaceEndpoints
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
         w.MapPut("/team/members/{id:guid}/role", (Guid id, RoleInput input, TeamService s, CancellationToken ct) => s.ChangeRoleAsync(id, input.Role, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
-        w.MapGet("/activity", (TeamService s, CancellationToken ct) => s.GetActivityAsync(ct));
+        w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }
+
+    private static Stream OpenImport(IFormFile file) =>
+        file.Length <= MaxImportBytes ? file.OpenReadStream() : throw new InvalidInputException("file", "tooLarge");
 
     /// <summary>Checks membership in the database on every request. Outsiders get the same 404 as for a missing workspace.</summary>
     private sealed class WorkspaceFilter : IEndpointFilter

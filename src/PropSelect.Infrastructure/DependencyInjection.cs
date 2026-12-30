@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PropSelect.Application.Common;
+using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Projects;
 using PropSelect.Infrastructure.Identity;
 using PropSelect.Infrastructure.Persistence;
+using PropSelect.Infrastructure.Spreadsheets;
 
 namespace PropSelect.Infrastructure;
 
@@ -21,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IInquiryStore, InquiryStore>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<AccountService>();
+        services.AddSingleton<ISpreadsheets, ExcelSpreadsheets>();
 
         services.AddIdentityCore<AppUser>(o =>
         {

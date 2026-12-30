@@ -39,3 +39,14 @@ export type Team = {
   invitations: { id: string; email: string; role: Role; expiresAt: string }[]
 }
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
+export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }
+
+export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status'
+export type ImportRow = {
+  row: number; kind: 'added' | 'changed' | 'problem'; building: string; number: string
+  changes: { field: ImportField; from: string | null; to: string | null }[]
+  errors: { field: ImportField; code: string; value: string | null }[]
+}
+export type ImportPreview = {
+  token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; rows: ImportRow[]
+}

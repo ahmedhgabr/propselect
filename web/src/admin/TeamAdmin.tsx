@@ -4,7 +4,7 @@ import { Dialog, type Field } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 import { useSession, useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import { roles, type ActivityItem, type Role, type Team } from './types.ts'
+import { roles, type ActivityPage, type Role, type Team } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function TeamAdmin() {
@@ -86,8 +86,13 @@ export function TeamAdmin() {
 export function ActivityAdmin() {
   const { a, dateTime, number } = useAdmin()
   const w = useWorkspace()
-  const load = useLoad<ActivityItem[]>(`${w.api}/activity`)
+  const [page, setPage] = useState(1)
+  const load = useLoad<ActivityPage>(`${w.api}/activity?page=${page}`)
   const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, draft: a.draft, published: a.published }
+  const importCounts = (changes: string) => {
+    const c = JSON.parse(changes) as { Added: [null, string]; Changed: [null, string] }
+    return `${a.added}: ${number(Number(c.Added[1]))} · ${a.changedCount}: ${number(Number(c.Changed[1]))}`
+  }
   const show = (field: string, value: string | null) => {
     if (!value) return a.emptyValue
     if (field === 'Price') return number(Number(value))
@@ -96,15 +101,15 @@ export function ActivityAdmin() {
   return (
     <>
       <PageHead title={a.activity} />
-      {!load.data ? <Pending load={load} /> : load.data.length === 0 ? <p>{a.noActivity}</p> : (
+      {!load.data ? <Pending load={load} /> : load.data.items.length === 0 && page === 1 ? <p>{a.noActivity}</p> : (
         <>
-          <p className="muted">{a.last100}</p>
           <ul className="rows history">
-            {load.data.map((x) => (
+            {load.data.items.map((x) => (
               <li key={x.id}>
                 <span>
                   <strong>{x.userName}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
-                  {x.changes && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).map(([field, [from, to]]) => (
+                  {x.changes && x.entityType === 'Import' && <span className="change">{importCounts(x.changes)}</span>}
+                  {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).map(([field, [from, to]]) => (
                     // Floor and type are stored as internal IDs, which mean nothing to people.
                     <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
                   ))}
@@ -113,6 +118,12 @@ export function ActivityAdmin() {
               </li>
             ))}
           </ul>
+          {(page > 1 || load.data.hasMore) && (
+            <div className="pager">
+              <button className="button plain" disabled={page === 1} onClick={() => setPage(page - 1)}>{a.newer}</button>
+              <button className="button plain" disabled={!load.data.hasMore} onClick={() => setPage(page + 1)}>{a.older}</button>
+            </div>
+          )}
         </>
       )}
     </>

@@ -71,6 +71,11 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
         Entry(entity).Property("RowVersion").OriginalValue = bytes;
     }
 
+    private readonly List<Func<Guid, Guid, AuditEntry>> _historyNotes = [];
+
+    void IAppDb.AddHistoryNote(string entityType, Guid entityId, string label, Dictionary<string, string?[]> details) =>
+        _historyNotes.Add((tenantId, userId) => new(tenantId, userId, AuditAction.Created, entityType, entityId, label, JsonSerializer.Serialize(details), DateTime.UtcNow));
+
     async Task IAppDb.SaveAsync(CancellationToken ct)
     {
         try
@@ -111,7 +116,11 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
             if (changes.Any(e => e.Entity.TenantId != tenantId))
                 throw new InvalidOperationException("Refused to save a record of another workspace.");
             if (tenant.UserId is { } userId)
+            {
                 AuditEntries.AddRange(changes.Where(e => e.Entity is IAudited).Select(e => Describe(e, tenantId, userId)).OfType<AuditEntry>().ToList());
+                AuditEntries.AddRange(_historyNotes.Select(note => note(tenantId, userId))); // Last, so a summary tops its details.
+                _historyNotes.Clear();
+            }
         }
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
     }
