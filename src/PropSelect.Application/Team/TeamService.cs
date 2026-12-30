@@ -5,7 +5,7 @@ using PropSelect.Domain.Identity;
 
 namespace PropSelect.Application.Team;
 
-public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, DateTime JoinedAt, bool IsYou);
+public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, ImportAccess ImportAccess, DateTime JoinedAt, bool IsYou);
 public sealed record InvitationItem(Guid Id, string Email, MemberRole Role, DateTime ExpiresAt);
 public sealed record TeamView(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations);
 public sealed record InvitationInput(string? Email, MemberRole? Role);
@@ -26,7 +26,7 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         var names = await users.FindAsync([.. members.Select(m => m.UserId)], ct);
         var invitations = await db.Invitations.AsNoTracking().Where(i => i.ExpiresAt > now).OrderBy(i => i.Email)
             .Select(i => new InvitationItem(i.Id, i.Email, i.Role, i.ExpiresAt)).ToListAsync(ct);
-        return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.JoinedAt, m.UserId == context.UserId))],
+        return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.EffectiveImportAccess, m.JoinedAt, m.UserId == context.UserId))],
             invitations);
     }
 
@@ -61,14 +61,14 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         await db.SaveAsync(ct);
     }
 
-    public async Task ChangeRoleAsync(Guid memberId, MemberRole role, CancellationToken ct)
+    public async Task ChangeAccessAsync(Guid memberId, MemberRole role, ImportAccess? importAccess, CancellationToken ct)
     {
         context.Demand(Permission.ManageTeam);
         var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
         DemandAuthorityOver(member.Role);
         DemandAuthorityOver(role);
         if (role != MemberRole.Owner) await KeepAnOwnerAsync(member, ct);
-        member.ChangeRole(role);
+        member.ChangeAccess(role, importAccess);
         await db.SaveAsync(ct);
     }
 

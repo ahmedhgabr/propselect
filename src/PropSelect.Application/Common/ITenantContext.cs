@@ -8,6 +8,7 @@ public interface ITenantContext
     Guid? TenantId { get; }
     Guid? UserId { get; }
     MemberRole? Role { get; }
+    ImportAccess ImportAccess { get; }
 }
 
 public sealed class TenantContext : ITenantContext
@@ -15,9 +16,11 @@ public sealed class TenantContext : ITenantContext
     public Guid? TenantId { get; private set; }
     public Guid? UserId { get; private set; }
     public MemberRole? Role { get; private set; }
+    public ImportAccess ImportAccess { get; private set; }
 
     /// <summary>Call only after the membership has been read from the database.</summary>
-    public void Enter(Guid tenantId, Guid userId, MemberRole role) => (TenantId, UserId, Role) = (tenantId, userId, role);
+    public void Enter(Membership membership) =>
+        (TenantId, UserId, Role, ImportAccess) = (membership.TenantId, membership.UserId, membership.Role, membership.EffectiveImportAccess);
 }
 
 public static class TenantContextExtensions
@@ -27,5 +30,12 @@ public static class TenantContextExtensions
     {
         if (context.TenantId is not { } tenantId || context.Role is not { } role || !role.Allows(permission)) throw new ForbiddenException();
         return tenantId;
+    }
+
+    /// <summary>Starts every import, of any kind. The caller must keep to the returned level.</summary>
+    public static (Guid TenantId, ImportAccess Access) DemandImport(this ITenantContext context)
+    {
+        var tenantId = context.Demand(Permission.View);
+        return context.ImportAccess == ImportAccess.None ? throw new ForbiddenException() : (tenantId, context.ImportAccess);
     }
 }

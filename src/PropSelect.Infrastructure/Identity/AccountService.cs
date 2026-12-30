@@ -11,7 +11,7 @@ public sealed record RegisterInput(string? FullName, string? Email, string? Pass
 public sealed record LoginInput(string? Email, string? Password);
 public sealed record AcceptInvitationInput(string? Token, string? FullName, string? Password);
 public sealed record InvitationPreview(string WorkspaceName, string Email, MemberRole Role, bool HasAccount);
-public sealed record WorkspaceItem(string Slug, string Name, MemberRole Role, IReadOnlyList<Permission> Permissions);
+public sealed record WorkspaceItem(string Slug, string Name, MemberRole Role, IReadOnlyList<Permission> Permissions, ImportAccess ImportAccess);
 public sealed record AccountView(string FullName, string Email, IReadOnlyList<WorkspaceItem> Workspaces);
 
 /// <summary>Accounts, sign-in and joining workspaces. Runs before any workspace has been entered.</summary>
@@ -56,9 +56,9 @@ public sealed partial class AccountService(PropSelectDbContext db, UserManager<A
             join t in db.Tenants on m.TenantId equals t.Id
             where m.UserId == userId && t.IsActive
             orderby t.Name
-            select new { t.Slug, t.Name, m.Role }).ToListAsync(ct);
+            select new { t.Slug, t.Name, Member = m }).AsNoTracking().ToListAsync(ct);
         return new(user.FullName, user.Email!,
-            [.. workspaces.Select(w => new WorkspaceItem(w.Slug, w.Name, w.Role, [.. Enum.GetValues<Permission>().Where(p => w.Role.Allows(p))]))]);
+            [.. workspaces.Select(w => new WorkspaceItem(w.Slug, w.Name, w.Member.Role, [.. Enum.GetValues<Permission>().Where(p => w.Member.Role.Allows(p))], w.Member.EffectiveImportAccess))]);
     }
 
     /// <summary>Fills in the request's workspace if the user belongs to it.</summary>
@@ -70,7 +70,7 @@ public sealed partial class AccountService(PropSelectDbContext db, UserManager<A
             where t.Slug == slug && t.IsActive && m.UserId == userId
             select m).SingleOrDefaultAsync(ct);
         if (membership is null) return false;
-        context.Enter(membership.TenantId, userId, membership.Role);
+        context.Enter(membership);
         return true;
     }
 

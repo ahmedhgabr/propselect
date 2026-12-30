@@ -91,8 +91,8 @@ export function ProjectAdmin() {
         <div className="section-head">
           <h2>{a.buildings}</h2>
           <div className="head-actions">
-            {manage && p.buildings.length > 0 && <Link className="button plain" to="import">{a.importTitle}</Link>}
-            {!manage && <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>}
+            {w.importAccess !== 'none' && p.buildings.length > 0 && <Link className="button plain" to="import">{a.importTitle}</Link>}
+            {w.importAccess === 'none' && <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>}
             {manage && <button className="button plain" onClick={() => form.open({ title: a.newBuilding, fields: buildingFields(), submit: (v) => send('POST', `${url}/buildings`, v) })}>{a.newBuilding}</button>}
           </div>
         </div>

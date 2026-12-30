@@ -11,7 +11,7 @@ public sealed class Membership : IAudited
     {
         TenantId = tenantId;
         UserId = userId;
-        Role = role;
+        ChangeAccess(role, null);
         JoinedAt = joinedAtUtc;
     }
 
@@ -19,9 +19,19 @@ public sealed class Membership : IAudited
     public Guid TenantId { get; private set; }
     public Guid UserId { get; private set; }
     public MemberRole Role { get; private set; }
+    /// <summary>The level chosen for this person. Read <see cref="EffectiveImportAccess"/> to decide what they may do.</summary>
+    public ImportAccess ImportAccess { get; private set; }
     public DateTime JoinedAt { get; private set; }
+
+    public ImportAccess EffectiveImportAccess => Role.AlwaysImports() ? ImportAccess.Everything : ImportAccess;
 
     public string AuditLabel => Role.ToString();
 
-    public void ChangeRole(MemberRole role) => Role = role;
+    /// <summary>Without a level, the role's starting level is used.</summary>
+    public void ChangeAccess(MemberRole role, ImportAccess? importAccess)
+    {
+        Role = role;
+        // Nothing is stored for roles that always import, so a later demotion cannot leave access behind.
+        ImportAccess = role.AlwaysImports() ? ImportAccess.None : importAccess ?? role.StartingImportAccess();
+    }
 }

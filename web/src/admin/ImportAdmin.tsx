@@ -23,7 +23,7 @@ export function ImportAdmin() {
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState<{ added: number; changed: number } | null>(null)
 
-  if (!w.can('manageProjects')) return <Notice title={a.forbidden} text={a.forbiddenText} />
+  if (w.importAccess === 'none') return <Notice title={a.forbidden} text={a.forbiddenText} />
   if (!project.data) return <Pending load={project} />
   if (!types.data) return <Pending load={types} />
   const p = project.data
@@ -110,7 +110,7 @@ export function ImportAdmin() {
       ) : (
         <div className="import-start">
           <p>{a.importIntro}</p>
-          <ul className="bullets">{a.importRules.map((r) => <li key={r}>{r}</li>)}</ul>
+          <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : a.importRules).map((r) => <li key={r}>{r}</li>)}</ul>
           <div className="form-actions">
             <label className={busy ? 'button file busy' : 'button file'}>
               {file ? a.chooseAnother : a.chooseFile}
@@ -129,6 +129,7 @@ export function ImportAdmin() {
           <h2>{a.previewTitle}</h2>
           <p>{a.unchangedText(number(preview.unchanged))}{preview.notInFile > 0 && ` ${a.notInFileText(number(preview.notInFile))}`}</p>
           {preview.ignoredColumns.length > 0 && <p className="muted">{a.ignoredColumns} <bdi>{preview.ignoredColumns.join(lang === 'ar' ? '، ' : ', ')}</bdi></p>}
+          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map((f) => a.importFields[f]).join(lang === 'ar' ? '، ' : ', ')}</p>}
           <div className="import-run">
             {preview.problems > 0 ? <p className="note">{a.fixProblems}</p>
               : total === 0 ? <p className="note">{a.nothingToImport}</p>

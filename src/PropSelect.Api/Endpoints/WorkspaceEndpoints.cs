@@ -12,7 +12,7 @@ using PropSelect.Infrastructure.Identity;
 namespace PropSelect.Api.Endpoints;
 
 public sealed record StatusInput(InquiryStatus Status);
-public sealed record RoleInput(MemberRole Role);
+public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
 public sealed record CreatedId(Guid Id);
 public sealed record InvitationToken(string Token);
 
@@ -83,7 +83,7 @@ public static class WorkspaceEndpoints
         w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)));
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
-        w.MapPut("/team/members/{id:guid}/role", (Guid id, RoleInput input, TeamService s, CancellationToken ct) => s.ChangeRoleAsync(id, input.Role, ct));
+        w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }

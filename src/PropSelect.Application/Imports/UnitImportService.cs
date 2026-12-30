@@ -18,11 +18,12 @@ public sealed record RowError(UnitField Field, string Code, string? Value);
 public sealed record PreviewRow(int Row, RowKind Kind, string Building, string Number, IReadOnlyList<FieldChange> Changes, IReadOnlyList<RowError> Errors);
 
 /// <param name="Token">Identifies exactly this outcome. Importing needs it back.</param>
+/// <param name="RestrictedColumns">Left out because the person may only change prices and availability.</param>
 /// <param name="Rows">Unchanged rows are only counted.</param>
 /// <param name="NotInFile">Units of the project the file does not mention. They are left as they are.</param>
 public sealed record ImportPreview(
     string Token, int Added, int Changed, int Unchanged, int Problems, int NotInFile,
-    IReadOnlyList<UnitField> Columns, IReadOnlyList<string> IgnoredColumns, IReadOnlyList<PreviewRow> Rows);
+    IReadOnlyList<UnitField> Columns, IReadOnlyList<string> IgnoredColumns, IReadOnlyList<UnitField> RestrictedColumns, IReadOnlyList<PreviewRow> Rows);
 
 public sealed record ImportResult(int Added, int Changed);
 public sealed record UnitFile(string FileName, byte[] Content);
@@ -39,14 +40,14 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 
     public async Task<ImportPreview> PreviewAsync(Guid projectId, Stream file, CancellationToken ct)
     {
-        var tenantId = context.Demand(Permission.ManageProjects);
-        return (await PlanAsync(tenantId, projectId, file, ct)).Preview;
+        var (tenantId, access) = context.DemandImport();
+        return (await PlanAsync(tenantId, access, projectId, file, ct)).Preview;
     }
 
     public async Task<ImportResult> ImportAsync(Guid projectId, Stream file, string fileName, string? token, CancellationToken ct)
     {
-        var tenantId = context.Demand(Permission.ManageProjects);
-        var (preview, apply) = await PlanAsync(tenantId, projectId, file, ct);
+        var (tenantId, access) = context.DemandImport();
+        var (preview, apply) = await PlanAsync(tenantId, access, projectId, file, ct);
         if (token != preview.Token) throw new ConflictException("previewOutdated");
         if (preview.Problems > 0) throw new ConflictException("importProblems");
         if (apply.Count == 0) return new(0, 0);
@@ -95,10 +96,14 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         return new($"{project.Code}-units.xlsx", spreadsheets.Write([new(arabic ? "الوحدات" : "Units", rows), new(arabic ? "القيم المقبولة" : "Accepted values", lists)], arabic));
     }
 
-    private async Task<Plan> PlanAsync(Guid tenantId, Guid projectId, Stream file, CancellationToken ct)
+    private async Task<Plan> PlanAsync(Guid tenantId, ImportAccess access, Guid projectId, Stream file, CancellationToken ct)
     {
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
-        var (columns, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20));
+        var offersOnly = access != ImportAccess.Everything;
+        var (found, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20));
+        // Columns the person may not change are never read, so a full exported file still works for them.
+        var columns = found.Where(c => !offersOnly || c.Key is UnitField.Building or UnitField.Number or UnitField.Price or UnitField.Status).ToDictionary();
+        if (offersOnly && !columns.ContainsKey(UnitField.Price) && !columns.ContainsKey(UnitField.Status)) throw new InvalidInputException("file", "noOfferColumns");
         if (rows.Count == 0) throw new InvalidInputException("file", "noRows");
         if (rows.Count > MaxRows) throw new InvalidInputException("file", "tooManyRows");
 
@@ -143,10 +148,11 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 var key = (building.Id, number.ToUpperInvariant());
                 if (!seen.Add(key)) Fail(UnitField.Number, "duplicate");
                 unitsByNumber.TryGetValue(key, out unit);
+                if (offersOnly && unit is null && errors.All(e => e.Field != UnitField.Number)) Fail(UnitField.Number, "newUnit");
             }
 
             // An existing unit keeps the value of any column the file leaves out. A new unit needs them all.
-            bool Given(UnitField f) => columns.ContainsKey(f) || unit is null;
+            bool Given(UnitField f) => columns.ContainsKey(f) || (unit is null && !offersOnly);
 
             var floorId = unit?.FloorId;
             if (building is not null && Given(UnitField.Floor))
@@ -219,7 +225,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         int Count(RowKind kind) => results.Count(r => r.Kind == kind);
         var token = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { projectId, results, versions, unchanged })));
         return new(new(token, Count(RowKind.Added), Count(RowKind.Changed), unchanged, Count(RowKind.Problem),
-            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), [.. columns.Keys.Order()], ignored, results), apply);
+            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), [.. columns.Keys.Order()], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
     }
 
     private static (T? Value, string? Error) Match<T>(SheetCell cell, ILookup<string, T> byName, string unknown) where T : class

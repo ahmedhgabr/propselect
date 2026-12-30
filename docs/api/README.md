@@ -18,6 +18,8 @@ In development, the full description is at `/openapi/v1.json`.
 | `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
 | `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
 
+Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, and `importAccess` as `none`, `offers` or `everything`). Without `importAccess`, the role's starting level is used.
+
 ## Public API
 
 Base: `/api/v1/public/projects/{slug}`.

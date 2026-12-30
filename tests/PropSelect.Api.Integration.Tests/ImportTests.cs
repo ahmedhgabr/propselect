@@ -280,4 +280,103 @@ public class ImportTests(ApiFixture api)
         w.Http.DefaultRequestHeaders.Remove("X-PropSelect");
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(w, x.Project, file)).StatusCode);
     }
+
+    private static async Task<Guid> MemberIdAsync(Workspace owner, string role) =>
+        (await owner.GetAsync("/team")).GetProperty("members").EnumerateArray().Single(m => m.GetProperty("role").GetString() == role).GetProperty("id").GetGuid();
+
+    private static async Task GrantAsync(Workspace owner, Guid member, string role, string? importAccess) =>
+        (await owner.SendAsync("PUT", $"/team/members/{member}/access", new { role, importAccess })).EnsureSuccessStatusCode();
+
+    private static async Task<string?> LevelAsync(Workspace w) =>
+        (await w.Http.GetFromJsonAsync<JsonElement>("/api/v1/account")).GetProperty("workspaces")[0].GetProperty("importAccess").GetString();
+
+    [Theory]
+    [InlineData("owner", "everything")]
+    [InlineData("administrator", "everything")]
+    [InlineData("projectManager", "everything")]
+    [InlineData("salesManager", "none")]
+    [InlineData("viewer", "none")]
+    public async Task Each_role_starts_with_its_own_import_level(string role, string level)
+    {
+        var (w, x) = await NewAsync();
+        var member = await w.JoinAsync(api, role);
+        Assert.Equal(level, await LevelAsync(member));
+        var expected = level == "none" ? HttpStatusCode.Forbidden : HttpStatusCode.OK;
+        var file = Sheet(["Building", "Unit", "Price"], ["B1", 101, 3]);
+        Assert.Equal(expected, (await PostAsync(member, x.Project, file)).StatusCode);
+        if (level == "none") Assert.Equal(expected, (await PostAsync(member, x.Project, file, "token")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Price_access_changes_only_price_and_status_whatever_the_file_holds()
+    {
+        var (w, x) = await NewAsync();
+        var viewer = await w.JoinAsync(api, "viewer");
+        var id = await MemberIdAsync(w, "viewer");
+        await GrantAsync(w, id, "viewer", "offers");
+        Assert.Equal("offers", await LevelAsync(viewer));
+
+        // Floor, type and area differ, and the type does not even exist.
+        var file = Sheet(Header, ["B1", 101, 2, "Castle", 555, 9, 9, 1_250_000, "Reserved"]);
+        var preview = await PreviewAsync(viewer, x.Project, file);
+        AssertCounts(preview, 0, 1, 0, 0);
+        Assert.Equal("""["floor","type","area","bedrooms","bathrooms"]""", preview.GetProperty("restrictedColumns").GetRawText());
+        Assert.Equal(["price", "status"], preview.GetProperty("rows")[0].GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("field").GetString()));
+        (await PostAsync(viewer, x.Project, file, Token(preview))).EnsureSuccessStatusCode();
+        var unit = await w.UnitAsync(x);
+        Assert.Equal((1_250_000m, "reserved", 100m, 2, 1), (unit.GetProperty("price").GetDecimal(), unit.GetProperty("status").GetString(),
+            unit.GetProperty("area").GetDecimal(), unit.GetProperty("bedrooms").GetInt32(), unit.GetProperty("floor").GetInt32()));
+
+        // Import access does not open the normal forms.
+        var version = unit.GetProperty("version").GetString();
+        Assert.Equal(HttpStatusCode.Forbidden, await viewer.StatusAsync("PUT", $"/units/{x.Unit}/offer", new { price = 5, status = "sold", version }));
+        Assert.Equal(HttpStatusCode.Forbidden, await viewer.StatusAsync("PUT", $"/units/{x.Unit}", Workspace.UnitBody(x.Type, version: version)));
+
+        var entry = (await w.GetAsync("/activity")).GetProperty("items").EnumerateArray().Single(e => e.GetProperty("entityType").GetString() == "Membership");
+        Assert.Equal("""{"ImportAccess":["None","Offers"]}""", entry.GetProperty("changes").GetString());
+    }
+
+    [Fact]
+    public async Task Price_access_cannot_add_units_and_needs_a_price_or_status_column()
+    {
+        var (w, x) = await NewAsync();
+        var sales = await w.JoinAsync(api, "salesManager");
+        await GrantAsync(w, await MemberIdAsync(w, "salesManager"), "salesManager", "offers");
+        var file = Sheet(Header, ["B1", 102, 1, "Flat", 100, 2, 1, 5, "Available"], ["B1", 101, 1, "Flat", 100, 2, 1, 5, "Available"]);
+        var preview = await PreviewAsync(sales, x.Project, file);
+        AssertCounts(preview, 0, 1, 0, 1);
+        Assert.Equal("newUnit", Assert.Single(preview.GetProperty("rows")[0].GetProperty("errors").EnumerateArray()).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(sales, x.Project, file, Token(preview))).StatusCode);
+        Assert.Equal("noOfferColumns", await FileErrorAsync(await PostAsync(sales, x.Project, Sheet(["Building", "Unit", "Area"], ["B1", 101, 5]))));
+    }
+
+    [Fact]
+    public async Task Access_taken_away_after_the_preview_stops_the_import()
+    {
+        var (w, x) = await NewAsync();
+        var manager = await w.JoinAsync(api, "projectManager");
+        var id = await MemberIdAsync(w, "projectManager");
+        var file = Sheet(Header, ["B1", 101, 1, "Flat", 90, 2, 1, 7, "Available"]);
+        var token = Token(await PreviewAsync(manager, x.Project, file));
+        await GrantAsync(w, id, "projectManager", "offers");
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(manager, x.Project, file, token)).StatusCode);
+        await GrantAsync(w, id, "projectManager", "none");
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(manager, x.Project, file, token)).StatusCode);
+        Assert.Equal((100m, 1_000_000m), ((await w.UnitAsync(x)).GetProperty("area").GetDecimal(), (await w.UnitAsync(x)).GetProperty("price").GetDecimal()));
+    }
+
+    [Fact]
+    public async Task Only_team_managers_give_access_and_a_demotion_leaves_none_behind()
+    {
+        var w = await Workspace.RegisterAsync(api);
+        var sales = await w.JoinAsync(api, "salesManager");
+        var id = await MemberIdAsync(w, "salesManager");
+        Assert.Equal(HttpStatusCode.Forbidden, await sales.StatusAsync("PUT", $"/team/members/{id}/access", new { role = "salesManager", importAccess = "everything" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("PUT", $"/team/members/{id}/access", new { role = "salesManager", importAccess = "all" }));
+
+        await GrantAsync(w, id, "administrator", "none");
+        Assert.Equal("everything", await LevelAsync(sales)); // Administrators always import.
+        await GrantAsync(w, id, "salesManager", null);
+        Assert.Equal("none", await LevelAsync(sales));
+    }
 }

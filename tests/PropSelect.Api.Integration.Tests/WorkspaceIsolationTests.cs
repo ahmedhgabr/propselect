@@ -78,7 +78,7 @@ public class WorkspaceIsolationTests(ApiFixture api)
         var team = await a.GetAsync("/team");
         var member = team.GetProperty("members")[0].GetProperty("id").GetGuid();
         var invitation = team.GetProperty("invitations")[0].GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.NotFound, await b.StatusAsync("PUT", $"/team/members/{member}/role", new { role = "viewer" }));
+        Assert.Equal(HttpStatusCode.NotFound, await b.StatusAsync("PUT", $"/team/members/{member}/access", new { role = "viewer" }));
         Assert.Equal(HttpStatusCode.NotFound, await b.StatusAsync("DELETE", $"/team/members/{member}"));
         Assert.Equal(HttpStatusCode.NotFound, await b.StatusAsync("DELETE", $"/team/invitations/{invitation}"));
     }
@@ -112,7 +112,7 @@ public class WorkspaceIsolationTests(ApiFixture api)
         TestData other;
         await using (var setup = api.CreateDb()) other = await TestData.CreateAsync(setup);
         var tenant = new TenantContext();
-        tenant.Enter(Guid.NewGuid(), Guid.NewGuid(), MemberRole.Owner);
+        tenant.Enter(new Membership(Guid.NewGuid(), Guid.NewGuid(), MemberRole.Owner, DateTime.UtcNow));
         await using var db = api.CreateDb(tenant);
         db.Add(new UnitType(other.Tenant.Id, TestData.Text, null));
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());

@@ -33,6 +33,9 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 | Inquiries | ✓ | ✓ | | ✓ | |
 | Team and change history | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
+| Import | ✓ | ✓ | Set per person | Set per person | Set per person |
+
+Import access is stored on the membership, apart from the role: `None`, `Offers` (price and status of existing units) or `Everything`. Project managers start with `Everything`, sales managers and viewers with `None`. Every import, of any kind, starts with `context.DemandImport()` and must keep to the level it returns.
 
 ## Excel import
 

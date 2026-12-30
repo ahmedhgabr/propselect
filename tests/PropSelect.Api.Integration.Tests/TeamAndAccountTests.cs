@@ -50,9 +50,9 @@ public class TeamAndAccountTests(ApiFixture api)
         var owner = await Workspace.RegisterAsync(api);
         var admin = await owner.JoinAsync(api, "administrator");
         var (ownerId, adminId) = (await MemberId(owner, "owner"), await MemberId(owner, "administrator"));
-        Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("PUT", $"/team/members/{adminId}/role", new { role = "owner" }));
-        Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("PUT", $"/team/members/{ownerId}/role", new { role = "viewer" }));
-        Assert.Equal(HttpStatusCode.BadRequest, await admin.StatusAsync("PUT", $"/team/members/{adminId}/role", new { role = 0 })); // 0 is Owner's number
+        Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("PUT", $"/team/members/{adminId}/access", new { role = "owner" }));
+        Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("PUT", $"/team/members/{ownerId}/access", new { role = "viewer" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await admin.StatusAsync("PUT", $"/team/members/{adminId}/access", new { role = 0 })); // 0 is Owner's number
         Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("DELETE", $"/team/members/{ownerId}"));
         Assert.Equal(HttpStatusCode.Forbidden, await admin.StatusAsync("POST", "/team/invitations", new { email = Workspace.NewEmail(), role = "owner" }));
     }
@@ -63,7 +63,7 @@ public class TeamAndAccountTests(ApiFixture api)
         var owner = await Workspace.RegisterAsync(api);
         var id = await MemberId(owner, "owner");
         Assert.Equal(HttpStatusCode.Conflict, await owner.StatusAsync("DELETE", $"/team/members/{id}"));
-        Assert.Equal(HttpStatusCode.Conflict, await owner.StatusAsync("PUT", $"/team/members/{id}/role", new { role = "viewer" }));
+        Assert.Equal(HttpStatusCode.Conflict, await owner.StatusAsync("PUT", $"/team/members/{id}/access", new { role = "viewer" }));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class TeamAndAccountTests(ApiFixture api)
         var member = await owner.JoinAsync(api, "salesManager");
         var id = await MemberId(owner, "salesManager");
         Assert.Equal(HttpStatusCode.OK, await member.StatusAsync("GET", "/inquiries"));
-        Assert.Equal(HttpStatusCode.OK, await owner.StatusAsync("PUT", $"/team/members/{id}/role", new { role = "viewer" }));
+        Assert.Equal(HttpStatusCode.OK, await owner.StatusAsync("PUT", $"/team/members/{id}/access", new { role = "viewer" }));
         Assert.Equal(HttpStatusCode.Forbidden, await member.StatusAsync("GET", "/inquiries"));
         Assert.Equal(HttpStatusCode.OK, await owner.StatusAsync("DELETE", $"/team/members/{id}"));
         Assert.Equal(HttpStatusCode.NotFound, await member.StatusAsync("GET", "/projects"));

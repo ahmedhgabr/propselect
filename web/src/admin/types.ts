@@ -10,7 +10,9 @@ export const statuses: Status[] = ['available', 'reserved', 'sold', 'notForSale'
 export const inquiryStatuses: InquiryStatus[] = ['new', 'contacted', 'closed']
 export const currencies = ['EGP', 'USD', 'EUR', 'SAR', 'AED']
 
-export type WorkspaceItem = { slug: string; name: string; role: Role; permissions: Permission[] }
+export type ImportAccess = 'none' | 'offers' | 'everything'
+export const importLevels: ImportAccess[] = ['none', 'offers', 'everything']
+export type WorkspaceItem = { slug: string; name: string; role: Role; permissions: Permission[]; importAccess: ImportAccess }
 export type Account = { fullName: string; email: string; workspaces: WorkspaceItem[] }
 
 export type ProjectListItem = { id: string; code: string; name: Text; status: 'draft' | 'published'; units: number; available: number }
@@ -35,7 +37,7 @@ export type InquiryItem = {
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 
 export type Team = {
-  members: { id: string; fullName: string; email: string; role: Role; joinedAt: string; isYou: boolean }[]
+  members: { id: string; fullName: string; email: string; role: Role; importAccess: ImportAccess; joinedAt: string; isYou: boolean }[]
   invitations: { id: string; email: string; role: Role; expiresAt: string }[]
 }
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
@@ -48,5 +50,5 @@ export type ImportRow = {
   errors: { field: ImportField; code: string; value: string | null }[]
 }
 export type ImportPreview = {
-  token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; rows: ImportRow[]
+  token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]
 }

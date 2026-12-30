@@ -4,7 +4,7 @@ import { Dialog, type Field } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 import { useSession, useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import { roles, type ActivityPage, type Role, type Team } from './types.ts'
+import { importLevels, roles, type ActivityPage, type Role, type Team } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function TeamAdmin() {
@@ -19,6 +19,11 @@ export function TeamAdmin() {
   if (!team) return <Pending load={load} />
   const allowed = roles.filter((r) => r !== 'owner' || w.role === 'owner')
   const roleField = (value: Role): Field => ({ name: 'role', label: a.role, type: 'select', value, options: allowed.map((r) => ({ value: r, label: `${a.roles[r]}: ${a.roleHints[r]}` })) })
+  // Owners and administrators always import. Start from "none" so that changing their role gives nothing by accident.
+  const importField = (m: Team['members'][number]): Field => ({
+    name: 'importAccess', label: a.importAccess, type: 'select', hint: a.importAccessHint, value: m.role === 'owner' || m.role === 'administrator' ? 'none' : m.importAccess,
+    options: importLevels.map((l) => ({ value: l, label: a.importLevels[l] })),
+  })
 
   return (
     <>
@@ -37,13 +42,14 @@ export function TeamAdmin() {
         {team.members.map((m) => (
           <li key={m.id}>
             <span><strong>{m.fullName}</strong>{m.isYou && ` (${a.you})`}<br /><bdi className="muted">{m.email}</bdi></span>
-            <span>{a.roles[m.role]}</span>
+            <span>{a.roles[m.role]}<br /><span className="muted">{a.importAccess}: {a.importLevels[m.importAccess]}</span></span>
             <span className="row-actions">
               {allowed.includes(m.role) && <>
                 <button className="link" onClick={() => form.open({
-                  title: m.fullName, fields: [roleField(m.role)], submit: (v) => send('PUT', `${w.api}/team/members/${m.id}/role`, v),
+                  title: m.fullName, fields: [roleField(m.role), importField(m)],
+                  submit: (v) => send('PUT', `${w.api}/team/members/${m.id}/access`, v),
                   done: () => m.isYou && session.refresh(), // Your own menu may have to change.
-                })}>{a.changeRole}<span className="hidden"> {m.fullName}</span></button>
+                })}>{a.changeAccess}<span className="hidden"> {m.fullName}</span></button>
                 <button className="link danger" onClick={() => form.open({
                   title: a.removeAsk(m.fullName), fields: [], submitLabel: a.remove, submit: () => send('DELETE', `${w.api}/team/members/${m.id}`),
                   done: () => m.isYou && session.refresh(),
@@ -88,7 +94,7 @@ export function ActivityAdmin() {
   const w = useWorkspace()
   const [page, setPage] = useState(1)
   const load = useLoad<ActivityPage>(`${w.api}/activity?page=${page}`)
-  const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, draft: a.draft, published: a.published }
+  const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, draft: a.draft, published: a.published, ...a.importLevels }
   const importCounts = (changes: string) => {
     const c = JSON.parse(changes) as { Added: [null, string]; Changed: [null, string] }
     return `${a.added}: ${number(Number(c.Added[1]))} · ${a.changedCount}: ${number(Number(c.Changed[1]))}`
