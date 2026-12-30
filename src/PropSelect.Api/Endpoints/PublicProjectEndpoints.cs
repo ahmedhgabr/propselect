@@ -14,6 +14,9 @@ public static class PublicProjectEndpoints
         group.MapGet("/", async (string slug, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetProjectAsync(slug, ct))).Produces<ProjectView>();
 
+        group.MapGet("/masterplan/{fileId:guid}", async (string slug, Guid fileId, IPublicProjectQueries queries, CancellationToken ct) =>
+            await queries.GetMasterplanFileAsync(slug, fileId, ct) is { } file ? new DrawingResult(file, isPublic: true) : Results.Problem(statusCode: StatusCodes.Status404NotFound));
+
         group.MapGet("/buildings/{code}", async (string slug, string code, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetBuildingAsync(slug, code, ct))).Produces<BuildingView>();
 

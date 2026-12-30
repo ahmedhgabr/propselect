@@ -1,0 +1,73 @@
+using System.Text;
+using PropSelect.Application.Common;
+using PropSelect.Application.Masterplans;
+using PropSelect.Domain.Masterplans;
+using SkiaSharp;
+
+namespace PropSelect.Infrastructure.Drawings;
+
+/// <summary>
+/// Decides by content, never by file name. Images are decoded and encoded again, which drops hidden data
+/// such as a camera's location and anything appended to the file. SVGs are rebuilt by <see cref="SvgCleaner"/>.
+/// </summary>
+internal sealed class PlanDrawings : IPlanDrawings
+{
+    private const long MaxPixels = 80_000_000;
+    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000;
+
+    public PlanDrawing Read(byte[] file)
+    {
+        var start = Encoding.UTF8.GetString(file, 0, Math.Min(file.Length, 200)).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        if (start.StartsWith("%PDF", StringComparison.Ordinal)) throw Refused("pdf");
+        if (!start.StartsWith('<')) return ReadImage(file);
+        if (file.Length > MaxSvgBytes) throw Refused("svgTooLarge");
+        var (content, width, height, leftOut) = SvgCleaner.Clean(file);
+        return Create(PlanFile.Svg, content, width, height, leftOut);
+    }
+
+    internal static InvalidInputException Refused(string code) => new("file", code);
+
+    private static PlanDrawing Create(string type, byte[] content, double width, double height, bool leftOut)
+    {
+        if (width / height is not (>= 0.2 and <= 5)) throw Refused("tooNarrow");
+        var scale = PlanDrawing.LongSide / Math.Max(width, height);
+        return new(type, content, (int)Math.Round(width * scale), (int)Math.Round(height * scale), leftOut);
+    }
+
+    private static PlanDrawing ReadImage(byte[] file)
+    {
+        using var data = SKData.CreateCopy(file);
+        using var codec = SKCodec.Create(data);
+        if (codec?.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Webp)) throw Refused("notImage");
+        // The size is known before decoding, so a small file cannot unpack into a huge picture.
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels) throw Refused("tooManyPixels");
+
+        using var bitmap = new SKBitmap(new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
+        if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success) throw Refused("notImage");
+
+        // Phones store a photo sideways with a note to turn it. The note is lost, so the turn is applied.
+        float w = bitmap.Width, h = bitmap.Height;
+        var turn = codec.EncodedOrigin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => SKMatrix.Identity,
+        };
+        if (turn.ScaleX == 0) (w, h) = (h, w);
+        var scale = Math.Min(1, MaxSide / Math.Max(w, h));
+        using var surface = SKSurface.Create(new SKImageInfo(Math.Max(1, (int)Math.Round(w * scale)), Math.Max(1, (int)Math.Round(h * scale)), SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
+        surface.Canvas.Clear(SKColors.White); // Transparent drawings are made for white paper.
+        surface.Canvas.Scale(scale);
+        surface.Canvas.Concat(turn);
+        using var image = SKImage.FromPixels(bitmap.PeekPixels());
+        surface.Canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var result = surface.Snapshot();
+        using var encoded = result.Encode(SKEncodedImageFormat.Webp, 88);
+        return Create(PlanFile.WebP, encoded.ToArray(), w, h, false);
+    }
+}

@@ -2,7 +2,7 @@
 
 Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: Milestone 3 of 6.** Buyer pages, workspace management and Excel import work. There is no masterplan upload or Odoo connection yet. **Not ready for real customers or real buyer data.**
+**Status: Milestone 4 of 6.** Buyer pages, workspace management, Excel import and the masterplan editor work. There is no Odoo connection yet. **Not ready for real customers or real buyer data.**
 
 ## Run it
 
@@ -54,7 +54,8 @@ dotnet test
 - **No password reset and no email checks.** Both need an email service, planned for Milestone 6.
 - **Invitations are links you send yourself**, for the same reason.
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
-- **New projects show a building list instead of a plan** until Milestone 4.
+- **Masterplans can be SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB). PDF is not supported. The editor has not been tried with real developer drawings.
+- **Floor plans of unit types cannot be uploaded yet.** Only the sample project has them.
 
 ## Layout
 

@@ -32,7 +32,9 @@ public sealed class TestData
         db.Add(building);
         var floor = new Floor(tenant.Id, building.Id, 0);
         var type = new UnitType(tenant.Id, Text, null);
-        var plan = new Masterplan(tenant.Id, project.Id, 1, "/plan.png", 100, 100, true);
+        var file = new PlanFile(tenant.Id, PlanFile.WebP, [1]);
+        db.Add(file);
+        var plan = new Masterplan(tenant.Id, project.Id, 1, file.Id, 100, 100, DateTime.UtcNow);
         db.AddRange(floor, type, plan, new PaymentPlan(tenant.Id, project.Id, 10, 5, 1));
         await db.SaveChangesAsync();
         return new() { Tenant = tenant, Project = project, Building = building, Floor = floor, Type = type, Plan = plan };

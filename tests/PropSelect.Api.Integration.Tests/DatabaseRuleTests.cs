@@ -93,11 +93,11 @@ public class DatabaseRuleTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Only_one_masterplan_can_be_current()
+    public async Task A_project_has_one_draft_masterplan()
     {
         var data = await NewData();
-        await AssertRejected(new Masterplan(data.Tenant.Id, data.Project.Id, 2, "/v2.png", 100, 100, true),
-            DuplicateIndexKey, "IX_Masterplans_CurrentPerProject");
+        await AssertRejected(new Masterplan(data.Tenant.Id, data.Project.Id, 2, data.Plan.FileId, 100, 100, DateTime.UtcNow),
+            DuplicateIndexKey, "IX_Masterplans_DraftPerProject");
     }
 
     [Fact]

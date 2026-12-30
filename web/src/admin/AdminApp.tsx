@@ -7,6 +7,7 @@ import { JoinPage, LoginPage, RegisterPage } from './AccountPages.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
+import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
 import { SessionContext, useSession, useTitle, WorkspaceContext } from './session.ts'
@@ -112,6 +113,7 @@ function WorkspaceRoutes() {
           <Route path="projects" element={<ProjectsAdmin />} />
           <Route path="projects/:id" element={<ProjectAdmin />} />
           <Route path="projects/:id/import" element={<ImportAdmin />} />
+          <Route path="projects/:id/masterplan" element={<MasterplanAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />
           <Route path="unit-types" element={<UnitTypesAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />

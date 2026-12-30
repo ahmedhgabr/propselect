@@ -9,6 +9,7 @@ using PropSelect.Api.Endpoints;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inventory;
+using PropSelect.Application.Masterplans;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
 using PropSelect.Infrastructure;
@@ -28,6 +29,7 @@ builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<UnitImportService>();
+builder.Services.AddScoped<MasterplanService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 
@@ -48,6 +50,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+// Vector drawings are text and shrink a lot, which matters on phones. Other responses may hold private data and are left alone.
+builder.Services.AddResponseCompression(o => (o.EnableForHttps, o.MimeTypes) = (true, ["image/svg+xml"]));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
@@ -65,12 +69,13 @@ builder.Services.AddRateLimiter(o =>
         }));
     Limit(PublicProjectEndpoints.InquiryRateLimit, "InquiriesPerMinute", 10);
     Limit(AccountEndpoints.AccountRateLimit, "AccountRequestsPerMinute", 20);
-    // Reading a workbook uses a lot of memory, so only a few run at once and the rest wait.
+    // Reading a workbook or a large drawing uses a lot of memory, so only a few run at once and the rest wait.
     o.AddConcurrencyLimiter(WorkspaceEndpoints.ImportLimit, x => (x.PermitLimit, x.QueueLimit) = (2, 20));
 });
 
 var app = builder.Build();
 
+app.UseResponseCompression();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRateLimiter();

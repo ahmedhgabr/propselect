@@ -52,3 +52,9 @@ export type ImportRow = {
 export type ImportPreview = {
   token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]
 }
+
+export type PlanDetails = {
+  version: number; fileId: string; isSvg: boolean; width: number; height: number; publishedAt: string | null; rowVersion: string
+  shapes: { buildingId: string; points: { x: number; y: number }[] }[]
+}
+export type MasterplanView = { draft: PlanDetails | null; published: PlanDetails | null; earlier: { version: number; publishedAt: string }[] }

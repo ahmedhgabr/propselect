@@ -3,6 +3,7 @@ using PropSelect.Application.Common;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
+using PropSelect.Application.Masterplans;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
 using PropSelect.Domain.Identity;
@@ -13,6 +14,9 @@ namespace PropSelect.Api.Endpoints;
 
 public sealed record StatusInput(InquiryStatus Status);
 public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
+public sealed record DraftInput(int Version);
+public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes);
+public sealed record DraftVersion(string? RowVersion);
 public sealed record CreatedId(Guid Id);
 public sealed record InvitationToken(string Token);
 
@@ -20,7 +24,7 @@ public sealed record InvitationToken(string Token);
 public static class WorkspaceEndpoints
 {
     public const string ImportLimit = "imports";
-    private const int MaxImportBytes = 5_000_000;
+    private const int MaxImportBytes = 5_000_000, MaxDrawingBytes = 20_000_000;
 
     public static void MapWorkspaces(this IEndpointRouteBuilder app)
     {
@@ -51,14 +55,29 @@ public static class WorkspaceEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(MaxImportBytes + 100_000));
         import.MapPost("/preview", async (Guid id, IFormFile file, UnitImportService s, CancellationToken ct) =>
         {
-            await using var stream = OpenImport(file);
+            await using var stream = Open(file, MaxImportBytes);
             return await s.PreviewAsync(id, stream, ct);
         });
         import.MapPost("/", async (Guid id, IFormFile file, [FromForm] string? token, UnitImportService s, CancellationToken ct) =>
         {
-            await using var stream = OpenImport(file);
+            await using var stream = Open(file, MaxImportBytes);
             return await s.ImportAsync(id, stream, file.FileName, token, ct);
         });
+
+        var plan = w.MapGroup("/projects/{id:guid}/masterplan");
+        plan.MapGet("/", (Guid id, MasterplanService s, CancellationToken ct) => s.GetAsync(id, ct));
+        plan.MapGet("/files/{fileId:guid}", async (Guid id, Guid fileId, MasterplanService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
+        plan.MapPost("/upload", async (Guid id, IFormFile file, [FromForm] string? rowVersion, MasterplanService s, CancellationToken ct) =>
+        {
+            await using var stream = Open(file, MaxDrawingBytes);
+            var content = new byte[file.Length];
+            await stream.ReadExactlyAsync(content, ct);
+            return await s.UploadAsync(id, content, rowVersion, ct);
+        }).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+        plan.MapPost("/draft", (Guid id, DraftInput input, MasterplanService s, CancellationToken ct) => s.StartDraftAsync(id, input.Version, ct));
+        plan.MapPut("/draft", (Guid id, ShapesInput input, MasterplanService s, CancellationToken ct) => s.SaveShapesAsync(id, input.RowVersion, input.Shapes, ct));
+        plan.MapPost("/draft/publish", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.PublishAsync(id, input.RowVersion, ct));
+        plan.MapPost("/draft/discard", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.DiscardAsync(id, input.RowVersion, ct));
 
         w.MapGet("/unit-types", (InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(ct));
         w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));
@@ -88,8 +107,8 @@ public static class WorkspaceEndpoints
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }
 
-    private static Stream OpenImport(IFormFile file) =>
-        file.Length <= MaxImportBytes ? file.OpenReadStream() : throw new InvalidInputException("file", "tooLarge");
+    private static Stream Open(IFormFile file, int maxBytes) =>
+        file.Length <= maxBytes ? file.OpenReadStream() : throw new InvalidInputException("file", "tooLarge");
 
     /// <summary>Checks membership in the database on every request. Outsiders get the same 404 as for a missing workspace.</summary>
     private sealed class WorkspaceFilter : IEndpointFilter

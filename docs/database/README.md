@@ -17,6 +17,7 @@ erDiagram
   Buildings ||--o{ Units : contains
   Floors |o--o{ Units : "may hold"
   UnitTypes ||--o{ Units : describes
+  PlanFiles ||--o{ Masterplans : "is drawn in"
   Masterplans ||--o{ MasterplanShapes : has
   Buildings ||--o{ MasterplanShapes : "is drawn as"
   Projects ||--o{ Inquiries : receives
@@ -29,9 +30,10 @@ erDiagram
 | A unit's floor is in its building | Key on `TenantId, BuildingId, FloorId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
-| One current masterplan per project | Filtered unique index |
+| One masterplan draft per project | Filtered unique index. A draft has no `PublishedAt` |
+| One shape per building in a masterplan version | Unique `MasterplanId, BuildingId` |
 | A repeated submission is stored once | Unique `ProjectId, SubmissionId` |
-| Concurrent unit and project edits are detected | `rowversion` |
+| Concurrent unit, project and masterplan edits are detected | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 

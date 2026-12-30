@@ -4,6 +4,7 @@ using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Masterplans;
 using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Common;
@@ -17,6 +18,9 @@ public interface IAppDb
     DbSet<Floor> Floors { get; }
     DbSet<UnitType> UnitTypes { get; }
     DbSet<Unit> Units { get; }
+    DbSet<PlanFile> PlanFiles { get; }
+    DbSet<Masterplan> Masterplans { get; }
+    DbSet<MasterplanShape> MasterplanShapes { get; }
     DbSet<Inquiry> Inquiries { get; }
     DbSet<Membership> Memberships { get; }
     DbSet<Invitation> Invitations { get; }

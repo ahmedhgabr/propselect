@@ -51,13 +51,25 @@ Entries are saved in the same transaction as the change. They never contain buye
 
 ## Masterplan
 
-The drawing is a plain image loaded with `<img>`, so scripts in an SVG do not run. Shapes are polygons with coordinates from 0 to 1, drawn over it. Availability comes only from the database.
+Shapes are polygons with coordinates from 0 to 1, drawn over the picture. Availability comes only from the database.
+
+**Versions.** A project has at most one draft. Publishing sets its date, and buyers see the newest published version. Published versions never change: editing one starts a draft that copies it. A new drawing keeps the shapes when its proportions match within 2%, and removes them otherwise.
+
+**Uploaded files are untrusted.** `PlanDrawings` decides the type from the content, never from the name.
+- Pictures are decoded and written again as WebP, at most 4,000 pixels long. Hidden data, such as the place a photo was taken, is lost on the way.
+- `SvgCleaner` copies an SVG through a list of allowed elements, attributes and styles. Scripts, links, outside files and animations are left out, and the person is told. Add to that list with care.
+- Files are sent with a policy that blocks scripts and outside requests, even when opened directly.
+- Buyers can fetch only the drawing of the current published version of a published project.
+
+Files are stored in SQL Server, so one backup covers everything. Only `MasterplanService` and `PublicProjectQueries` read them, so they can move to object storage later.
+
+**Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer.
 
 ## Roadmap
 
 1. Buyer journey on a sample project (done)
 2. Sign-in, workspaces, roles, project, unit and inquiry management (done)
-3. **Excel import with a preview of changes (done)**
-4. Masterplan upload, shape editor, preview and publishing
+3. Excel import with a preview of changes (done)
+4. **Masterplan upload, shape editor, preview and publishing (done)**
 5. Odoo connection with reliable delivery
 6. Pilot readiness: threat model, email service with password reset, shared key storage for sign-in cookies, forwarded headers behind a proxy, backups, monitoring, deployment, privacy review

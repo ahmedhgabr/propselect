@@ -14,7 +14,7 @@ public static class SampleProject
     public const string Slug = "sample-gardens";
     private const double Width = 1600, Height = 1000;
 
-    // Outlines match the buildings drawn in web/public/samples/masterplan.svg.
+    // Outlines match the buildings drawn in sample-masterplan.svg.
     private static readonly (string Code, double[] Outline)[] ApartmentBuildings =
     [
         ("A1", [170, 150, 390, 150, 390, 270, 170, 270]),
@@ -34,7 +34,17 @@ public static class SampleProject
 
     public static async Task EnsureAsync(PropSelectDbContext db, DateTime nowUtc, CancellationToken ct = default)
     {
-        if (await db.AcrossTenants<Project>().AnyAsync(p => p.Slug == Slug, ct)) return;
+        if (await db.AcrossTenants<Project>().SingleOrDefaultAsync(p => p.Slug == Slug, ct) is { } existing)
+        {
+            // Databases from before Milestone 4 lost the sample's drawing in the upgrade.
+            if (await db.AcrossTenants<Masterplan>().AnyAsync(m => m.ProjectId == existing.Id, ct)) return;
+            var restored = AddPlan(db, existing, nowUtc);
+            var ids = await db.AcrossTenants<Building>().Where(b => b.ProjectId == existing.Id).ToDictionaryAsync(b => b.Code, b => b.Id, ct);
+            foreach (var (code, outline) in ApartmentBuildings.Concat(Villas))
+                if (ids.TryGetValue(code, out var id)) db.Add(Shape(restored, id, outline));
+            await db.SaveChangesAsync(ct);
+            return;
+        }
 
         var tenant = new Tenant("Sample Developer (fictional)", "sample-developer");
         db.Add(tenant); // EF assigns the ID here, so later rows can refer to it.
@@ -45,8 +55,7 @@ public static class SampleProject
         db.Add(new PaymentPlan(tenant.Id, project.Id, 10, 8, 1));
         db.Add(new PaymentPlan(tenant.Id, project.Id, 25, 5, 2));
 
-        var plan = new Masterplan(tenant.Id, project.Id, 1, "/samples/masterplan.svg", (int)Width, (int)Height, isCurrent: true);
-        db.Add(plan);
+        var plan = AddPlan(db, project, nowUtc);
 
         UnitType Type(string en, string ar, string file)
         {
@@ -62,8 +71,7 @@ public static class SampleProject
         {
             var building = new Building(tenant.Id, project.Id, code, new($"{en} {code}", $"{ar} {code}"), order);
             db.Add(building);
-            var points = outline.Chunk(2).Select(p => new PlanPoint(p[0] / Width, p[1] / Height)).ToArray();
-            db.Add(new MasterplanShape(tenant.Id, project.Id, plan.Id, building.Id, points));
+            db.Add(Shape(plan, building.Id, outline));
             return building;
         }
 
@@ -97,6 +105,23 @@ public static class SampleProject
 
         await db.SaveChangesAsync(ct);
     }
+
+    private static Masterplan AddPlan(PropSelectDbContext db, Project project, DateTime nowUtc)
+    {
+        using var stream = typeof(SampleProject).Assembly.GetManifestResourceStream("sample-masterplan.svg")!;
+        using var content = new MemoryStream();
+        stream.CopyTo(content);
+        var drawing = new Drawings.PlanDrawings().Read(content.ToArray());
+        var file = new PlanFile(project.TenantId, drawing.ContentType, drawing.Content);
+        db.Add(file);
+        var plan = new Masterplan(project.TenantId, project.Id, 1, file.Id, drawing.Width, drawing.Height, nowUtc);
+        plan.Publish(nowUtc);
+        db.Add(plan);
+        return plan;
+    }
+
+    private static MasterplanShape Shape(Masterplan plan, Guid buildingId, double[] outline) =>
+        new(plan.TenantId, plan.ProjectId, plan.Id, buildingId, [.. outline.Chunk(2).Select(p => new PlanPoint(p[0] / Width, p[1] / Height))]);
 
     // How many of each building's 20 units are available.
     private static readonly int[] AvailablePerBuilding = [8, 4, 11, 2, 6, 14];

@@ -135,14 +135,26 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
     }
 }
 
+internal sealed class PlanFileConfiguration : IEntityTypeConfiguration<PlanFile>
+{
+    public void Configure(EntityTypeBuilder<PlanFile> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.Property(x => x.ContentType).HasMaxLength(50);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class MasterplanConfiguration : IEntityTypeConfiguration<Masterplan>
 {
     public void Configure(EntityTypeBuilder<Masterplan> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
-        b.Property(x => x.ImageUrl).HasMaxLength(500);
+        b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.ProjectId, x.Version }).IsUnique();
-        b.HasIndex(x => x.ProjectId, "IX_Masterplans_CurrentPerProject").IsUnique().HasFilter("[IsCurrent] = 1");
+        b.HasIndex(x => x.ProjectId, "IX_Masterplans_DraftPerProject").IsUnique().HasFilter("[PublishedAt] IS NULL");
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("CK_Masterplans_Size", "[Width] > 0 AND [Height] > 0"));
@@ -160,6 +172,7 @@ internal sealed class MasterplanShapeConfiguration : IEntityTypeConfiguration<Ma
                 (x, y) => x!.SequenceEqual(y!),
                 v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
                 v => v.ToArray()));
+        b.HasIndex(x => new { x.MasterplanId, x.BuildingId }).IsUnique();
         b.HasOne<Masterplan>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.MasterplanId })
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.BuildingId })

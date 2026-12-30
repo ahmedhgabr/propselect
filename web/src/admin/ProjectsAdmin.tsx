@@ -89,6 +89,13 @@ export function ProjectAdmin() {
 
       <section>
         <div className="section-head">
+          <div><h2>{a.masterplan}</h2><p className="muted">{a.planAbout}</p></div>
+          <Link className="button plain" to="masterplan">{manage ? a.planOpen : a.planView}</Link>
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head">
           <h2>{a.buildings}</h2>
           <div className="head-actions">
             {w.importAccess !== 'none' && p.buildings.length > 0 && <Link className="button plain" to="import">{a.importTitle}</Link>}

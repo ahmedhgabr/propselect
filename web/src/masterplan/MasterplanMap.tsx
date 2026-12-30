@@ -1,8 +1,9 @@
-import { useRef, type MouseEvent, type PointerEvent } from 'react'
+import { useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import type { Building, Masterplan } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
+import { labelPoint } from './outline.ts'
 
 type Props = { plan: Masterplan; buildings: Building[]; linkTo: (code: string) => string; highlighted: string | null }
 
@@ -27,17 +28,15 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted }: Props) {
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
             <TransformComponent wrapperClass="map-view" contentClass="map-content">
-              <div className="map-sheet" style={{ aspectRatio: `${plan.width} / ${plan.height}` }}>
+              <div className="map-sheet" style={{ aspectRatio: `${plan.width} / ${plan.height}`, '--ratio': plan.width / plan.height } as CSSProperties}>
                 <img src={plan.imageUrl} alt="" draggable={false} />
                 <svg viewBox={`0 0 ${plan.width} ${plan.height}`} role="group" aria-label={t.masterplan}>
                   {plan.shapes.map((shape) => {
                     const b = byCode.get(shape.buildingCode)
                     if (!b) return null
                     const points = shape.points.map((p) => [p.x * plan.width, p.y * plan.height])
-                    const xs = points.map((p) => p[0])
-                    const ys = points.map((p) => p[1])
-                    const cx = (Math.min(...xs) + Math.max(...xs)) / 2
-                    const cy = (Math.min(...ys) + Math.max(...ys)) / 2
+                    const c = labelPoint(shape.points, plan.width / plan.height)
+                    const [cx, cy] = [c.x * plan.width, c.y * plan.height]
                     const count = b.availableUnits > 0 ? `${b.availableUnits} ${t.available}` : t.noneAvailable
                     const to = linkTo(b.code)
                     return (

@@ -1,3 +1,4 @@
+using PropSelect.Application.Masterplans;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Projects;
 using PropSelect.Domain.Buildings;
@@ -34,13 +35,14 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 UpdatedAt = g.Max(u => u.UpdatedAt),
             }).ToDictionaryAsync(x => x.BuildingId, ct);
 
-        var plan = await db.AcrossTenants<Masterplan>().AsNoTracking().SingleOrDefaultAsync(m => m.ProjectId == project.Id && m.IsCurrent, ct);
+        var plan = await db.AcrossTenants<Masterplan>().AsNoTracking().Where(m => m.ProjectId == project.Id && m.PublishedAt != null)
+            .OrderByDescending(m => m.Version).FirstOrDefaultAsync(ct);
         MasterplanView? masterplan = null;
         if (plan is not null)
         {
             var codes = buildings.ToDictionary(b => b.Id, b => b.Code);
             var shapes = await db.AcrossTenants<MasterplanShape>().AsNoTracking().Where(s => s.MasterplanId == plan.Id).ToListAsync(ct);
-            masterplan = new(plan.ImageUrl, plan.Width, plan.Height,
+            masterplan = new($"/api/v1/public/projects/{project.Slug}/masterplan/{plan.FileId}", plan.Width, plan.Height,
                 [.. shapes.Select(s => new ShapeView(codes[s.BuildingId], s.Points)).OrderBy(s => s.BuildingCode)]);
         }
 
@@ -53,6 +55,17 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 var s = stats.GetValueOrDefault(b.Id);
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
             })]);
+    }
+
+    public async Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        // Only the drawing on the page now. Drafts and earlier versions stay private.
+        var current = await db.AcrossTenants<Masterplan>().Where(m => m.ProjectId == project.Id && m.PublishedAt != null)
+            .OrderByDescending(m => m.Version).Select(m => (Guid?)m.FileId).FirstOrDefaultAsync(ct);
+        return current != fileId ? null
+            : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId).Select(f => new DrawingFile(f.ContentType, f.Content)).SingleAsync(ct);
     }
 
     public async Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct)

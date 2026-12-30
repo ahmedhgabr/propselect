@@ -71,3 +71,40 @@ dialog::backdrop { background: #15242e80; }
   .inbox li { grid-template-columns: 14rem 1fr 11rem; align-items: center; }
   .inbox p { grid-column: 1 / -1; }
 }
+
+.plan-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.button:disabled { opacity: .5; cursor: default; }
+.plan-editor { display: grid; gap: 1.5rem; }
+.plan-list h2 { margin: 0; font-size: 1.125rem; }
+.plan-list ul { list-style: none; margin-top: .5rem; padding: 0; max-height: 13rem; overflow-y: auto; border-block: 1px solid var(--line); }
+.plan-list li + li { border-top: 1px solid var(--line); }
+.plan-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .6rem .75rem; border: 0; background: none; text-align: start; }
+.plan-list button[aria-pressed='true'] { background: var(--ground); box-shadow: inset 3px 0 var(--available); }
+[dir='rtl'] .plan-list button[aria-pressed='true'] { box-shadow: inset -3px 0 var(--available); }
+.plan-list .done { color: var(--available); font-weight: 600; white-space: nowrap; }
+.plan-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1.5rem; min-height: 3rem; margin-bottom: .75rem; }
+.plan-bar p { flex: 1 1 16rem; }
+.plan-bar .segments { margin: 0; }
+.plan-work > .map + p { margin-top: .6rem; }
+.map-sheet iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.map.editing .shape polygon { fill: #2b7fd4; fill-opacity: .22; stroke: #2b7fd4; stroke-width: calc(2px * var(--unit)); }
+.map.editing .shape.on polygon { fill: var(--available); fill-opacity: .3; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
+.map.editing .shape { cursor: pointer; }
+.map.editing .shape text { fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: calc(4px * var(--unit)); }
+.map.editing.adding svg { cursor: crosshair; }
+.map.editing.adding .shape { pointer-events: none; }
+.map.editing .hover { fill: var(--available); fill-opacity: .35; stroke: var(--available); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
+.map.editing .drawing { fill: none; stroke: var(--danger); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
+.map.editing .corner { fill: var(--danger); }
+.map.editing .corner:not(.first) { pointer-events: none; }
+.map.editing .corner.first { cursor: pointer; stroke: #fff; stroke-width: calc(2px * var(--unit)); }
+.map.editing g.handle { cursor: move; touch-action: none; outline: none; }
+.map.editing .touch { fill: transparent; }
+.map.editing .dot { fill: #fff; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
+.map.editing g.handle:focus-visible .dot { fill: #2b7fd4; stroke: #fff; }
+.map.editing .between { fill: var(--available); cursor: copy; }
+@media (min-width: 900px) {
+  .plan-editor { grid-template-columns: 17rem minmax(0, 1fr); }
+  .plan-list ul { max-height: 34rem; }
+}
+.page-error { margin-bottom: 1rem; }

@@ -20,6 +20,22 @@ In development, the full description is at `/openapi/v1.json`.
 
 Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, and `importAccess` as `none`, `offers` or `everything`). Without `importAccess`, the role's starting level is used.
 
+## Masterplan
+
+Base: `/api/v1/workspaces/{workspace}/projects/{id}/masterplan`. Reading needs any role; the rest needs a role that manages projects.
+
+| Request | Does |
+|---|---|
+| `GET /` | The draft, the published version and a list of earlier ones |
+| `GET /files/{fileId}` | A drawing |
+| `POST /upload` | Form fields `file` and, when there is a draft, `rowVersion`. Starts or replaces the draft's drawing. Returns `partsLeftOut` and `shapesRemoved` |
+| `POST /draft` | Starts a draft from a published `version` |
+| `PUT /draft` | Replaces all shapes: `rowVersion` and `shapes` of `buildingId` and `points`. Returns the next `rowVersion` |
+| `POST /draft/publish`, `POST /draft/discard` | Needs `rowVersion` |
+
+- An outdated `rowVersion` returns `409` with code `changed`. Publishing without shapes returns `409` with `noShapes`.
+- An unusable file returns `400` with one code under `errors.file`: `pdf`, `notImage`, `tooLarge`, `tooManyPixels`, `tooNarrow`, `svgTooLarge`, `svgUnreadable`, `svgNoSize` or `svgTooComplex`.
+
 ## Public API
 
 Base: `/api/v1/public/projects/{slug}`.
@@ -27,13 +43,14 @@ Base: `/api/v1/public/projects/{slug}`.
 | Request | Returns |
 |---|---|
 | `GET /` | Project, masterplan with shapes, buildings with availability |
+| `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
 | `POST /inquiries` | `202` when accepted |
 
 - Unpublished projects, unknown codes and units not for sale all return `404`.
 - `price` is `null` when prices are hidden, not set, or the unit is not available.
-- Internal IDs are never returned.
+- Internal IDs are never returned, except the file ID in the drawing's address.
 
 ## Sending an inquiry
 

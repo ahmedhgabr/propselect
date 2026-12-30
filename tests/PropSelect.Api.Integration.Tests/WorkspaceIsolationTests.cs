@@ -18,10 +18,10 @@ public class WorkspaceIsolationTests(ApiFixture api)
         from e in api.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         where e.RoutePattern.RawText!.StartsWith("/api/v1/workspaces/")
         from m in e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
-        select (m, e.RoutePattern.RawText!.Replace("{workspace}", slug).Replace("{id:guid}", Guid.NewGuid().ToString()));
+        select (m, e.RoutePattern.RawText!.Replace("{workspace}", slug).Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{fileId:guid}", Guid.NewGuid().ToString()));
 
     private static Task<HttpResponseMessage> Send(HttpClient http, string method, string path) =>
-        http.SendAsync(new(new(method), path) { Content = path.Contains("/import") ? new MultipartFormDataContent { { new ByteArrayContent([1]), "file", "units.xlsx" } }
+        http.SendAsync(new(new(method), path) { Content = path.Contains("/import") || path.EndsWith("/upload") ? new MultipartFormDataContent { { new ByteArrayContent([1]), "file", "units.xlsx" } }
             : method is "POST" or "PUT" ? JsonContent.Create(new { }) : null });
 
     [Fact]
@@ -32,6 +32,7 @@ public class WorkspaceIsolationTests(ApiFixture api)
         var anonymous = Workspace.Browser(api);
         var routes = AllWorkspaceRoutes(a.Slug).ToList();
         Assert.True(routes.Count >= 25);
+        Assert.DoesNotContain(routes, r => r.Path.Contains('{'));
         foreach (var (method, path) in routes)
         {
             Assert.True((await Send(anonymous, method, path)).StatusCode == HttpStatusCode.Unauthorized, $"anonymous {method} {path}");

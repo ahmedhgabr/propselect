@@ -5,7 +5,7 @@
 | # | Decision | Status | Reason |
 |---|---|---|---|
 | 1 | Buyer pages before sign-in and admin | Approved | Gives something to show developers soonest |
-| 2 | Image-first masterplan with drawn shapes; SVG element picking later | Approved | Works with any file |
+| 2 | Image-first masterplan with drawn shapes; SVG element picking added in Milestone 4 | Approved | Works with any file |
 | 3 | Arabic and English from the start | Approved | Costly to add later |
 | 4 | Modular monolith, .NET 10, SQL Server, React | Approved | Fits the founder's skills and a small team |
 | 5 | No Contracts project, MediatR or FluentValidation | Approved | Little benefit at this size; MediatR has commercial licensing |
@@ -31,3 +31,8 @@
 | 25 | Import does not create buildings, floors or unit types | Chosen | A typing mistake would create a wrong building. **Confirm with real unit lists** |
 | 26 | Each workspace's administrators choose who can import, and how much | Approved | Developers divide this work differently. Import can go further than the person's role on screen |
 | 27 | A number like `120,5` is refused | Chosen | It could mean 120.5 or 1205 |
+| 28 | Uploaded drawings are stored in SQL Server | Chosen | One backup and no extra service. Move to object storage if files grow |
+| 29 | SkiaSharp processes pictures | Chosen | MIT licence. ImageSharp needs a paid licence for many companies |
+| 30 | Our own SVG cleaner with a list of what is allowed | Chosen | A list of what is forbidden always misses something |
+| 31 | People who manage projects edit and publish the plan | Chosen | The plan is part of the project. Excel import access does not affect it. **Confirm** |
+| 32 | PDF drawings are refused for now | Chosen | Good conversion needs a large extra component. **Ask the first customers what files they have** |

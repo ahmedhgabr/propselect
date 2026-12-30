@@ -12,14 +12,11 @@ public sealed class MasterplanShape : ITenantOwned
 
     public MasterplanShape(Guid tenantId, Guid projectId, Guid masterplanId, Guid buildingId, IReadOnlyList<PlanPoint> points)
     {
-        if (points.Count is < 3 or > 200) throw new DomainException("A shape needs 3 to 200 points.");
-        if (points.Any(p => !(p.X is >= 0 and <= 1 && p.Y is >= 0 and <= 1)))
-            throw new DomainException("Shape points must lie inside the drawing.");
         TenantId = tenantId;
         ProjectId = projectId;
         MasterplanId = masterplanId;
         BuildingId = buildingId;
-        Points = [.. points];
+        MoveTo(points);
     }
 
     public Guid Id { get; private set; }
@@ -28,4 +25,13 @@ public sealed class MasterplanShape : ITenantOwned
     public Guid MasterplanId { get; private set; }
     public Guid BuildingId { get; private set; }
     public IReadOnlyList<PlanPoint> Points { get; private set; } = [];
+
+    public static bool AreValid(IReadOnlyList<PlanPoint>? points) =>
+        points?.Count is >= 3 and <= 200 && points.All(p => p.X is >= 0 and <= 1 && p.Y is >= 0 and <= 1);
+
+    public void MoveTo(IReadOnlyList<PlanPoint> points)
+    {
+        if (!AreValid(points)) throw new DomainException("A shape needs 3 to 200 points inside the drawing.");
+        Points = [.. points];
+    }
 }

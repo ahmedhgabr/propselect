@@ -484,22 +484,29 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Height")
                         .HasColumnType("int");
-
-                    b.Property<string>("ImageUrl")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<bool>("IsCurrent")
-                        .HasColumnType("bit");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("Version")
                         .HasColumnType("int");
@@ -512,9 +519,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "Version")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "ProjectId" }, "IX_Masterplans_CurrentPerProject")
+                    b.HasIndex("TenantId", "FileId");
+
+                    b.HasIndex(new[] { "ProjectId" }, "IX_Masterplans_DraftPerProject")
                         .IsUnique()
-                        .HasFilter("[IsCurrent] = 1");
+                        .HasFilter("[PublishedAt] IS NULL");
 
                     b.ToTable("Masterplans", t =>
                         {
@@ -546,11 +555,37 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MasterplanId", "BuildingId")
+                        .IsUnique();
+
                     b.HasIndex("TenantId", "ProjectId", "BuildingId");
 
                     b.HasIndex("TenantId", "ProjectId", "MasterplanId");
 
                     b.ToTable("MasterplanShapes");
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Masterplans.PlanFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PlanFiles");
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Projects.PaymentPlan", b =>
@@ -885,6 +920,13 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PropSelect.Domain.Masterplans.Masterplan", b =>
                 {
+                    b.HasOne("PropSelect.Domain.Masterplans.PlanFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PropSelect.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId")
@@ -906,6 +948,15 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId", "MasterplanId")
                         .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Masterplans.PlanFile", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Identity.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

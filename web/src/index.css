@@ -140,6 +140,8 @@ figure img { width: 100%; border: 1px solid var(--line); margin: .75rem 0 .5rem;
   /* No masterplan yet: the building list stands alone. */
   .explore > section:only-child { grid-column: 1 / -1; border: 0; max-width: 48rem; max-height: none; padding-inline: clamp(1rem, 4vw, 2.5rem); }
   .map .map-content { width: 100%; }
+  /* A tall drawing keeps to the height of the window. */
+  .map-sheet { max-width: max(20rem, 85vh * var(--ratio, 99)); margin-inline: auto; }
   .split { grid-template-columns: 24rem minmax(0, 1fr); gap: 3rem; }
   .split.unit { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
   .split.unit > div:last-child { position: sticky; top: 1.5rem; }

@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
+import { area, labelPoint, outlinesAt, type Point } from '../masterplan/outline.ts'
+import { useAdmin } from './messages.ts'
+import type { BuildingItem, PlanDetails } from './types.ts'
+import { round, type Shapes } from './useAutosave.ts'
+
+const rounded = (outline: Point[]) => outline.map((p) => ({ x: round(p.x), y: round(p.y) }))
+
+type Props = { plan: PlanDetails; fileUrl: string; buildings: BuildingItem[]; shapes: Shapes; change: (next: Shapes) => void; locked: boolean; status: ReactNode }
+
+export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, status }: Props) {
+  const { a, t, text, number } = useAdmin()
+  const [selected, setSelected] = useState<string | null>(() => buildings.find((b) => !shapes[b.id])?.id ?? null)
+  const [tool, setTool] = useState<'pick' | 'draw'>(plan.isSvg ? 'pick' : 'draw')
+  const [corners, setCorners] = useState<Point[]>([])
+  const [hover, setHover] = useState<Point[] | null>(null)
+  const [moving, setMoving] = useState<Point[] | null>(null)
+  const [picked, setPicked] = useState<{ building: BuildingItem; options: Point[][]; index: number } | null>(null)
+  const [notice, setNotice] = useState('')
+  const [past, setPast] = useState<Shapes[]>([])
+  const [unit, setUnit] = useState(2) // Drawing units per screen pixel, so handles stay the same size at any zoom.
+  const svg = useRef<SVGSVGElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const pressedAt = useRef({ x: 0, y: 0 })
+
+  const measure = () => {
+    const width = svg.current?.getBoundingClientRect().width
+    if (width) setUnit(plan.width / width)
+  }
+  useEffect(() => {
+    const observer = new ResizeObserver(measure)
+    if (svg.current) observer.observe(svg.current)
+    return () => observer.disconnect()
+  })
+
+  const building = buildings.find((b) => b.id === selected)
+  const placed = building && shapes[building.id]
+  const adding = !!building && !placed && !locked
+  const points = moving ?? placed
+
+  const update = (next: Shapes) => {
+    setPast((p) => [...p.slice(-49), shapes])
+    change(next)
+  }
+  const choose = (id: string | null) => {
+    setSelected(id)
+    setCorners([])
+    setHover(null)
+    setNotice('')
+    setPicked(null)
+  }
+  const place = (outline: Point[]) => {
+    if (!building) return
+    if (area(outline) < 0.00002) return setNotice(a.planTooSmall)
+    const next = { ...shapes, [building.id]: rounded(outline) }
+    update(next)
+    // Go on to the next building that is not on the plan, so many can be placed in a row.
+    const from = buildings.indexOf(building)
+    choose([...buildings.slice(from + 1), ...buildings.slice(0, from)].find((b) => !next[b.id])?.id ?? building.id)
+  }
+  const tryAnother = () => {
+    if (!picked) return
+    const index = (picked.index + 1) % picked.options.length
+    update({ ...shapes, [picked.building.id]: rounded(picked.options[index]) })
+    setPicked({ ...picked, index })
+  }
+  const undo = () => {
+    setPicked(null)
+    if (corners.length) return setCorners(corners.slice(0, -1))
+    const before = past[past.length - 1]
+    if (!before) return
+    setPast(past.slice(0, -1))
+    change(before)
+  }
+
+  const position = (e: { clientX: number; clientY: number }): Point => {
+    const box = svg.current!.getBoundingClientRect()
+    return { x: round((e.clientX - box.left) / box.width), y: round((e.clientY - box.top) / box.height) }
+  }
+  const find = (at: Point) => (frame.current ? outlinesAt(frame.current, at) : [])
+  const click = (e: MouseEvent) => {
+    if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) > 6) return // The plan was dragged.
+    if (!adding) return
+    const at = position(e)
+    setNotice('')
+    if (tool === 'draw') return setCorners([...corners, at])
+    const options = find(at)
+    if (!options.length) return setNotice(a.planNothingHere)
+    place(options[0])
+    if (options.length > 1) setPicked({ building, options, index: 0 })
+  }
+  const look = (e: PointerEvent) => {
+    if (!adding || tool !== 'pick' || e.pointerType !== 'mouse' || e.buttons) return
+    setHover(find(position(e))[0] ?? null)
+  }
+
+  const saveCorners = (next: Point[]) => building && update({ ...shapes, [building.id]: next })
+  const handleKey = (e: KeyboardEvent, i: number) => {
+    if (!placed || locked) return
+    const step = e.shiftKey ? 0.02 : 0.0025
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
+    if (by) saveCorners(placed.map((p, n) => (n === i ? { x: round(p.x + by[0]), y: round(p.y + by[1]) } : p)))
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && placed.length > 3) saveCorners(placed.filter((_, n) => n !== i))
+    else return
+    e.preventDefault()
+  }
+  const drag = (i: number) => ({
+    onPointerDown: (e: PointerEvent<SVGGElement>) => {
+      if (locked || e.button !== 0 || !placed) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setMoving(placed)
+    },
+    onPointerMove: (e: PointerEvent) => moving && setMoving(moving.map((p, n) => (n === i ? position(e) : p))),
+    onPointerUp: () => {
+      if (moving && placed && moving !== placed && moving.some((p, n) => p.x !== placed[n].x || p.y !== placed[n].y)) saveCorners(moving)
+      setMoving(null)
+    },
+    onPointerCancel: () => setMoving(null),
+  })
+
+  const draw = (list: Point[]) => list.map((p) => `${p.x * plan.width},${p.y * plan.height}`).join(' ')
+  const count = buildings.filter((b) => shapes[b.id]).length
+  const hint = locked ? '' : !building ? a.planChoose : placed ? a.planAdjust : tool === 'pick' ? a.planPickHint : corners.length < 3 ? a.planDrawHint : a.planFinishHint
+  const box = [{ x: 0.45, y: 0.45 }, { x: 0.55, y: 0.45 }, { x: 0.55, y: 0.55 }, { x: 0.45, y: 0.55 }]
+
+  return (
+    <div className="plan-editor">
+      <div className="plan-list">
+        <h2>{a.buildings}</h2>
+        <p className="muted">{a.planCount(number(count), number(buildings.length))}</p>
+        <ul>
+          {buildings.map((b) => (
+            <li key={b.id}>
+              <button aria-pressed={b.id === selected} onClick={() => choose(b.id)}>
+                <span><strong><bdi>{b.code}</bdi></strong> <span className="muted">{text(b.name)}</span></span>
+                <span className={shapes[b.id] ? 'done' : 'muted'}>{shapes[b.id] ? a.planOn : a.planOff}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="plan-work">
+        <div className="plan-bar">
+          <p role="status"><strong><bdi>{building?.code}</bdi></strong> {notice || hint}</p>
+          <div className="head-actions">
+            {adding && plan.isSvg && (
+              <div className="segments" role="group" aria-label={a.planTool}>
+                <button aria-pressed={tool === 'pick'} onClick={() => { setTool('pick'); setCorners([]); setNotice('') }}>{a.planPick}</button>
+                <button aria-pressed={tool === 'draw'} onClick={() => { setTool('draw'); setHover(null); setNotice('') }}>{a.planDraw}</button>
+              </div>
+            )}
+            {adding && corners.length >= 3 && <button className="button" onClick={() => place(corners)}>{a.planFinish}</button>}
+            {adding && corners.length === 0 && <button className="button plain" onClick={() => {
+              place(box)
+              choose(building.id) // A box always needs adjusting, so stay on it.
+            }}>{a.planBox}</button>}
+            {placed && !locked && <button className="button plain" onClick={() => {
+              const { [building.id]: _, ...rest } = shapes
+              update(rest)
+            }}>{a.planRemove}</button>}
+            <button className="button plain" disabled={locked || (corners.length === 0 && past.length === 0)} onClick={undo}>{a.undo}</button>
+          </div>
+        </div>
+        <div className={`map editing${adding ? ' adding' : ''}`} dir="ltr" onPointerDownCapture={(e) => (pressedAt.current = { x: e.clientX, y: e.clientY })}
+          onKeyDown={(e) => e.key === 'Escape' && setCorners([])}>
+          <TransformWrapper maxScale={10} centerOnInit panning={{ excluded: ['handle'] }} doubleClick={{ disabled: true }} onTransform={measure}
+            wheel={{ activationKeys: (keys) => keys.includes('Control') || keys.includes('Meta') }}>
+            {({ zoomIn, zoomOut, resetTransform }) => (
+              <>
+                <TransformComponent wrapperClass="map-view" contentClass="map-content">
+                  <div className="map-sheet" style={{ aspectRatio: `${plan.width} / ${plan.height}`, '--ratio': plan.width / plan.height } as CSSProperties}>
+                    {plan.isSvg
+                      ? <iframe ref={frame} src={fileUrl} sandbox="allow-same-origin" title={a.masterplan} tabIndex={-1} aria-hidden="true" />
+                      : <img src={fileUrl} alt="" draggable={false} />}
+                    <svg ref={svg} viewBox={`0 0 ${plan.width} ${plan.height}`} role="group" aria-label={a.masterplan} style={{ '--unit': unit } as CSSProperties} onClick={click} onPointerMove={look} onPointerLeave={() => setHover(null)}>
+                      {buildings.map((b) => {
+                        const outline = b.id === selected ? points : shapes[b.id]
+                        if (!outline) return null
+                        const c = labelPoint(outline, plan.width / plan.height)
+                        return (
+                          <g key={b.id} className={b.id === selected ? 'shape on' : 'shape'} onClick={() => !adding && choose(b.id)}>
+                            <polygon points={draw(outline)} />
+                            <text x={c.x * plan.width} y={c.y * plan.height} fontSize={Math.min(plan.width / 45, 26 * unit)}>{b.code}</text>
+                          </g>
+                        )
+                      })}
+                      {hover && adding && <polygon className="hover" points={draw(hover)} />}
+                      {corners.length > 0 && <polyline className="drawing" points={draw(corners)} />}
+                      {corners.map((p, i) => (
+                        <circle key={i} className={i === 0 && corners.length >= 3 ? 'corner first' : 'corner'} cx={p.x * plan.width} cy={p.y * plan.height} r={(i === 0 && corners.length >= 3 ? 9 : 5) * unit}
+                          onClick={(e) => {
+                            if (i !== 0 || corners.length < 3) return
+                            e.stopPropagation()
+                            place(corners)
+                          }} />
+                      ))}
+                      {placed && points && !locked && points.map((p, i) => {
+                        const q = points[(i + 1) % points.length]
+                        return !moving && points.length < 200 && (
+                          <circle key={`m${i}`} className="handle between" cx={((p.x + q.x) / 2) * plan.width} cy={((p.y + q.y) / 2) * plan.height} r={5 * unit}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              saveCorners([...placed.slice(0, i + 1), { x: round((p.x + q.x) / 2), y: round((p.y + q.y) / 2) }, ...placed.slice(i + 1)])
+                            }}><title>{a.planAddCorner}</title></circle>
+                        )
+                      })}
+                      {placed && points && !locked && points.map((p, i) => (
+                        <g key={i} className="handle" tabIndex={0} role="button" aria-label={a.planCorner(number(i + 1))} onKeyDown={(e) => handleKey(e, i)} onClick={(e) => e.stopPropagation()} {...drag(i)}>
+                          <circle className="handle touch" cx={p.x * plan.width} cy={p.y * plan.height} r={16 * unit} />
+                          <circle className="handle dot" cx={p.x * plan.width} cy={p.y * plan.height} r={7 * unit} />
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                </TransformComponent>
+                <div className="map-tools">
+                  <button onClick={() => zoomIn()} aria-label={t.zoomIn} title={t.zoomIn}>+</button>
+                  <button onClick={() => zoomOut()} aria-label={t.zoomOut} title={t.zoomOut}>−</button>
+                  <button onClick={() => resetTransform()} aria-label={t.zoomReset} title={t.zoomReset}>⤢</button>
+                </div>
+              </>
+            )}
+          </TransformWrapper>
+        </div>
+        {picked && !locked && <p>{a.planPicked(picked.building.code)} <button className="link" onClick={tryAnother}>{a.planAnother}</button></p>}
+        {status}
+      </div>
+    </div>
+  )
+}

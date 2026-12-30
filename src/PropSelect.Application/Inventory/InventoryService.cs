@@ -69,8 +69,10 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
         if (await db.Units.AnyAsync(u => u.BuildingId == id, ct)) throw new ConflictException("inUse");
         db.Floors.RemoveRange(await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct));
+        // Including earlier versions, which would otherwise keep an unwanted building forever.
+        db.MasterplanShapes.RemoveRange(await db.MasterplanShapes.Where(s => s.BuildingId == id).ToListAsync(ct));
         db.Buildings.Remove(building);
-        await db.SaveAsync(ct); // Inquiries or masterplan shapes that point here also block it.
+        await db.SaveAsync(ct); // Inquiries that point here also block it.
     }
 
     public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(CancellationToken ct)
