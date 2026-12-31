@@ -12,6 +12,8 @@ export type Field = {
   dir?: 'ltr' | 'rtl'
   autoComplete?: string
   min?: number
+  /** Offered while typing; other values are fine too. */
+  suggestions?: string[]
 }
 
 export type Values = Record<string, string | number | boolean | null>
@@ -75,8 +77,9 @@ export function Form<T>({ fields, submitLabel, submit, done, onCancel }: FormPro
               <input {...shared} type="checkbox" defaultChecked={!!f.value} />
             ) : (
               <input {...shared} type={f.type ?? 'text'} dir={f.dir} defaultValue={String(f.value ?? '')} autoComplete={f.autoComplete ?? 'off'}
-                step={f.type === 'number' ? 'any' : undefined} min={f.min} />
+                step={f.type === 'number' ? 'any' : undefined} min={f.min} list={f.suggestions?.length ? `${shared.id}-list` : undefined} />
             )}
+            {!!f.suggestions?.length && <datalist id={`${shared.id}-list`}>{f.suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
             {f.hint && <span className="muted small" id={`${id}-${f.name}-hint`}>{f.hint}</span>}
             {code && <span className="error" id={`${id}-${f.name}-error`}>{a.errors[code] ?? a.errors.invalid}</span>}
           </div>

@@ -83,6 +83,7 @@ export function ImportAdmin() {
     setProblem(reason(r))
   }
 
+  const name = (field: ImportField) => (field === 'zone' && p.zoneWord ? text(p.zoneWord) : a.importFields[field])
   const show = (field: ImportField, value: string | null) => {
     if (value === null) return field === 'price' ? a.onRequest : a.emptyValue
     if (field === 'price') return money(Number(value), p.currency)
@@ -92,6 +93,7 @@ export function ImportAdmin() {
       const type = types.data!.find((x) => x.id === value)
       return type ? text(type.name) : value
     }
+    if (field === 'zone') return value
     return number(Number(value))
   }
 
@@ -110,7 +112,8 @@ export function ImportAdmin() {
       ) : (
         <div className="import-start">
           <p>{a.importIntro}</p>
-          <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : a.importRules).map((r) => <li key={r}>{r}</li>)}</ul>
+          <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : a.importRules).map((r) => <li key={r}>{r}</li>)}
+            {p.zoneWord && w.importAccess === 'everything' && <li>{a.importZones(text(p.zoneWord))}</li>}</ul>
           <div className="form-actions">
             <label className={busy ? 'button file busy' : 'button file'}>
               {file ? a.chooseAnother : a.chooseFile}
@@ -129,7 +132,7 @@ export function ImportAdmin() {
           <h2>{a.previewTitle}</h2>
           <p>{a.unchangedText(number(preview.unchanged))}{preview.notInFile > 0 && ` ${a.notInFileText(number(preview.notInFile))}`}</p>
           {preview.ignoredColumns.length > 0 && <p className="muted">{a.ignoredColumns} <bdi>{preview.ignoredColumns.join(lang === 'ar' ? '، ' : ', ')}</bdi></p>}
-          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map((f) => a.importFields[f]).join(lang === 'ar' ? '، ' : ', ')}</p>}
+          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map(name).join(lang === 'ar' ? '، ' : ', ')}</p>}
           <div className="import-run">
             {preview.problems > 0 ? <p className="note">{a.fixProblems}</p>
               : total === 0 ? <p className="note">{a.nothingToImport}</p>
@@ -149,12 +152,12 @@ export function ImportAdmin() {
                       <td>{number(r.row)}</td>
                       <td className="wrap">
                         {r.errors.map((e) => (
-                          <div key={e.field + e.code}><strong>{a.importFields[e.field]}:</strong> {a.rowErrors[e.code] ?? a.errors.invalid}{e.value && <> (<bdi>{e.value}</bdi>)</>}</div>
+                          <div key={e.field + e.code}><strong>{name(e.field)}:</strong> {a.rowErrors[e.code] ?? a.errors.invalid}{e.value && <> (<bdi>{e.value}</bdi>)</>}</div>
                         ))}
                         {r.kind === 'changed' && r.changes.map((c) => (
-                          <div key={c.field}>{a.importFields[c.field]}: <bdi>{show(c.field, c.from)}</bdi> <span className="arrow" aria-hidden="true">{'→'}</span> <strong><bdi>{show(c.field, c.to)}</bdi></strong></div>
+                          <div key={c.field}>{name(c.field)}: <bdi>{show(c.field, c.from)}</bdi> <span className="arrow" aria-hidden="true">{'→'}</span> <strong><bdi>{show(c.field, c.to)}</bdi></strong></div>
                         ))}
-                        {r.kind === 'added' && r.changes.map((c) => <span className="fact" key={c.field}><span className="muted">{a.importFields[c.field]}</span> <bdi>{show(c.field, c.to)}</bdi></span>)}
+                        {r.kind === 'added' && r.changes.map((c) => <span className="fact" key={c.field}><span className="muted">{name(c.field)}</span> <bdi>{show(c.field, c.to)}</bdi></span>)}
                       </td>
                     </tr>
                   ))}

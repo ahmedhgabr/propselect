@@ -9,7 +9,7 @@ import { PlanEditor } from './PlanEditor.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
 import type { BuildingItem, MasterplanView, PlanDetails, ProjectDetails } from './types.ts'
-import { toShapes, useAutosave, type Shapes } from './useAutosave.ts'
+import { toMarks, useAutosave, type Marks } from './useAutosave.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function MasterplanAdmin() {
@@ -20,12 +20,13 @@ export function MasterplanAdmin() {
   const project = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
   const load = useLoad<MasterplanView>(url)
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null)
-  const [added, setAdded] = useState<BuildingItem[]>([])
+  /** Buildings as changed here. Reloading the project could fail, and that would close the editor. */
+  const [changed, setChanged] = useState<BuildingItem[] | null>(null)
   if (!project.data) return <Pending load={project} />
   if (!load.data) return <Pending load={load} />
-  // Kept here so that starting the editor again doesn't lose them. Reloading the project could fail, and that would close the editor.
   const known = project.data.buildings
-  const p = { ...project.data, buildings: [...known, ...added.filter((b) => !known.some((k) => k.id === b.id))] }
+  const p = { ...project.data, buildings: changed ?? known }
+  const setBuildings = (edit: (list: BuildingItem[]) => BuildingItem[]) => setChanged((list) => edit(list ?? known))
   const { draft, published, earlier } = load.data
   const manage = w.can('manageProjects')
   const say = (text: string, bad = false) => setMessage(text ? { text, bad } : null)
@@ -49,11 +50,11 @@ export function MasterplanAdmin() {
 
       {draft && manage ? (
         // A new drawing or a reload after a conflict starts the editor again from what is saved.
-        <Draft key={draft.fileId + draft.rowVersion} plan={draft} url={url} project={p} live={!!published} reload={load.reload} say={say} added={(b) => setAdded((list) => [...list, b])} />
+        <Draft key={draft.fileId + draft.rowVersion} plan={draft} url={url} project={p} live={!!published} reload={load.reload} say={say} setBuildings={setBuildings} />
       ) : published ? (
         <>
           <p className="muted">{p.status === 'published' ? a.planLive : a.planLiveLater}</p>
-          <Preview plan={published} shapes={toShapes(published)} url={url} project={p} />
+          <Preview plan={published} marks={toMarks(published)} url={url} project={p} />
         </>
       ) : (
         <div className="import-start">
@@ -83,21 +84,37 @@ export function MasterplanAdmin() {
   )
 }
 
-type DraftProps = { plan: PlanDetails; url: string; project: ProjectDetails; live: boolean; reload: () => void; say: (text: string, bad?: boolean) => void; added: (building: BuildingItem) => void }
+type DraftProps = { plan: PlanDetails; url: string; project: ProjectDetails; live: boolean; reload: () => void; say: (text: string, bad?: boolean) => void; setBuildings: (edit: (list: BuildingItem[]) => BuildingItem[]) => void }
 
-function Draft({ plan, url, project, live, reload, say, added }: DraftProps) {
+function Draft({ plan, url, project, live, reload, say, setBuildings }: DraftProps) {
   const { a } = useAdmin()
   const w = useWorkspace()
   const save = useAutosave(url, plan)
   const [preview, setPreview] = useState(false)
   const form = useFormDialog(reload)
   const saved = save.state === 'saved'
-  const any = Object.keys(save.shapes).length > 0
-  const absent = project.buildings.filter((b) => !save.shapes[b.id]).map((b) => b.code)
+  const { shapes } = save.marks
+  const any = Object.keys(shapes).length > 0
+  const absent = project.buildings.filter((b) => !shapes[b.id]).map((b) => b.code)
   const missing = absent.slice(0, 8).join(', ') + (absent.length > 8 ? '…' : '')
   const act = async (action: 'publish' | 'discard') => {
     const r = await send('POST', `${url}/draft/${action}`, { rowVersion: save.rowVersion })
     if (!r.ok && r.code === 'changed') say(a.planChanged, true) // The reload that follows closes the dialog.
+    return r
+  }
+  /** The server keeps one spelling per zone, so "north" becomes the "North" that is already there. */
+  const spell = (zone: Values[string]) => {
+    const name = String(zone ?? '').trim()
+    return project.buildings.find((b) => b.zone?.toLowerCase() === name.toLowerCase())?.zone ?? (name || null)
+  }
+  const assign = async (buildingIds: string[], zone: string | null) => {
+    const r = await send<{ zone: string | null }>('PUT', `${w.api}/projects/${project.id}/zones`, { buildingIds, zone })
+    if (r.ok) setBuildings((list) => list.map((b) => (buildingIds.includes(b.id) ? { ...b, zone: r.data.zone } : b)))
+    return r
+  }
+  const rename = async (from: string, to: Values[string]) => {
+    const r = await send<{ zone: string }>('POST', `${w.api}/projects/${project.id}/zones/rename`, { from, to })
+    if (r.ok) setBuildings((list) => list.map((b) => (b.zone === from ? { ...b, zone: r.data.zone } : b)))
     return r
   }
   const create = async (v: Values): Promise<Result<BuildingItem>> => {
@@ -106,8 +123,8 @@ function Draft({ plan, url, project, live, reload, say, added }: DraftProps) {
     const name = { en: String(v.nameEn ?? (villa ? `Villa ${code}` : `Building ${code}`)), ar: String(v.nameAr ?? (villa ? `فيلا ${code}` : `مبنى ${code}`)) }
     const r = await send<{ id: string }>('POST', `${w.api}/projects/${project.id}/buildings`, { ...v, code, nameEn: name.en, nameAr: name.ar })
     if (!r.ok) return r
-    const building = { id: r.data.id, code, name, sortOrder: 0, lowestFloor: v.lowestFloor as number | null, highestFloor: v.highestFloor as number | null, units: 0, available: 0 }
-    added(building)
+    const building = { id: r.data.id, code, name, sortOrder: 0, lowestFloor: v.lowestFloor as number | null, highestFloor: v.highestFloor as number | null, units: 0, available: 0, zone: spell(v.zone) }
+    setBuildings((list) => [...list, building])
     return { ok: true, data: building }
   }
   return (
@@ -124,8 +141,8 @@ function Draft({ plan, url, project, live, reload, say, added }: DraftProps) {
           })}>{a.publish}</button>
         </div>
       </div>
-      {preview ? <Preview plan={plan} shapes={save.shapes} url={url} project={project} /> : (
-        <PlanEditor plan={plan} fileUrl={`${url}/files/${plan.fileId}`} buildings={project.buildings} shapes={save.shapes} change={save.change} locked={save.state === 'conflict'} live={project.status === 'published'} create={create}
+      {preview ? <Preview plan={plan} marks={save.marks} url={url} project={project} /> : (
+        <PlanEditor plan={plan} fileUrl={`${url}/files/${plan.fileId}`} buildings={project.buildings} marks={save.marks} change={save.change} locked={save.state === 'conflict'} live={project.status === 'published'} create={create} zoneWord={project.zoneWord} assign={assign} rename={rename}
           status={
             <p className={save.state === 'saved' || save.state === 'saving' ? 'muted' : 'error'} role="status">
               {save.state === 'saved' ? a.planSaved : save.state === 'saving' ? a.saving : save.state === 'conflict' ? a.planConflict : save.problem}
@@ -140,15 +157,16 @@ function Draft({ plan, url, project, live, reload, say, added }: DraftProps) {
 }
 
 /** The same map buyers use, with live availability. */
-function Preview({ plan, shapes, url, project }: { plan: PlanDetails; shapes: Shapes; url: string; project: ProjectDetails }) {
+function Preview({ plan, marks, url, project }: { plan: PlanDetails; marks: Marks; url: string; project: ProjectDetails }) {
   const w = useWorkspace()
+  const [zone, setZone] = useState<string | null>(null)
   const codes = new Map(project.buildings.map((b) => [b.id, b.code]))
   const ids = new Map(project.buildings.map((b) => [b.code, b.id]))
   return (
     <div className="plan-preview">
-      <MasterplanMap highlighted={null} linkTo={(code) => `${w.home}/buildings/${ids.get(code)}`}
-        plan={{ imageUrl: `${url}/files/${plan.fileId}`, width: plan.width, height: plan.height, shapes: Object.entries(shapes).flatMap(([id, points]) => (codes.has(id) ? [{ buildingCode: codes.get(id)!, points }] : [])) }}
-        buildings={project.buildings.map((b) => ({ code: b.code, name: b.name, totalUnits: b.units, availableUnits: b.available, priceFrom: null }))} />
+      <MasterplanMap highlighted={null} zone={zone} openZone={setZone} zoneWord={project.zoneWord} linkTo={(code) => `${w.home}/buildings/${ids.get(code)}`}
+        plan={{ imageUrl: `${url}/files/${plan.fileId}`, width: plan.width, height: plan.height, borders: Object.entries(marks.borders).map(([zone, points]) => ({ zone, points })), shapes: Object.entries(marks.shapes).flatMap(([id, points]) => (codes.has(id) ? [{ buildingCode: codes.get(id)!, points }] : [])) }}
+        buildings={project.buildings.map((b) => ({ code: b.code, name: b.name, totalUnits: b.units, availableUnits: b.available, priceFrom: null, zone: b.zone }))} />
     </div>
   )
 }

@@ -10,16 +10,16 @@ namespace PropSelect.Application.Projects;
 
 public sealed record ProjectInput(
     string? Code, string? Slug, string? NameEn, string? NameAr, string? LocationEn, string? LocationAr,
-    string? Currency, bool ShowPrices, string? WhatsApp, string? DescriptionEn, string? DescriptionAr, string? Version);
+    string? Currency, bool ShowPrices, string? WhatsApp, string? DescriptionEn, string? DescriptionAr, string? ZoneWordEn, string? ZoneWordAr, string? Version);
 
 public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available);
 
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
     bool ShowPrices, string? WhatsApp, DescriptionText? Description, ProjectStatus Status, string Version,
-    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos);
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord);
 
-public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available);
+public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone);
 public sealed record PhotoItem(Guid Id, Guid SmallFileId, int Width, int Height);
 public sealed record PaymentPlanItem(Guid Id, decimal DownPaymentPercent, int Years);
 public sealed record PaymentPlanInput(decimal? DownPaymentPercent, int? Years);
@@ -48,14 +48,14 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
                 db.Floors.Where(f => f.BuildingId == b.Id).Min(f => (int?)f.Number),
                 db.Floors.Where(f => f.BuildingId == b.Id).Max(f => (int?)f.Number),
                 db.Units.Count(u => u.BuildingId == b.Id),
-                db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available)))
+                db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available), b.Zone))
             .ToListAsync(ct);
         var plans = await db.PaymentPlans.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder)
             .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years)).ToListAsync(ct);
         var photos = await db.ProjectPhotos.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
             .Select(x => new PhotoItem(x.Id, x.SmallFileId, x.Width, x.Height)).ToListAsync(ct);
         return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, DescriptionText.Of(p), p.Status,
-            Convert.ToBase64String(p.RowVersion), buildings, plans, photos);
+            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p));
     }
 
     public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)
@@ -66,6 +66,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
             new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
         project.SetWhatsApp(input.WhatsApp);
         project.Describe(input.DescriptionEn, input.DescriptionAr);
+        project.NameZones(input.ZoneWordEn, input.ZoneWordAr);
         db.Projects.Add(project);
         await db.SaveAsync(ct);
         return project.Id;
@@ -81,6 +82,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
             new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
         project.SetWhatsApp(input.WhatsApp);
         project.Describe(input.DescriptionEn, input.DescriptionAr);
+        project.NameZones(input.ZoneWordEn, input.ZoneWordAr);
         await db.SaveAsync(ct);
     }
 
@@ -128,6 +130,8 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         // One language alone would leave the other page without a description, unnoticed.
         if (!string.IsNullOrWhiteSpace(input.DescriptionEn) || !string.IsNullOrWhiteSpace(input.DescriptionAr))
             check.Text("descriptionEn", input.DescriptionEn, Project.MaxDescription).Text("descriptionAr", input.DescriptionAr, Project.MaxDescription);
+        if (!string.IsNullOrWhiteSpace(input.ZoneWordEn) || !string.IsNullOrWhiteSpace(input.ZoneWordAr))
+            check.Text("zoneWordEn", input.ZoneWordEn, Project.MaxZoneWord).Text("zoneWordAr", input.ZoneWordAr, Project.MaxZoneWord);
         check
             .Code("code", input.Code).Code("slug", input.Slug)
             .Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)

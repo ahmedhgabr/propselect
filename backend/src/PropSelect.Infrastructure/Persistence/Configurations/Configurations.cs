@@ -31,6 +31,14 @@ internal static class Shared
             p.Property(x => x!.Ar).HasColumnName(prefix + "Ar").HasMaxLength(LocalizedText.MaxLength);
         });
     }
+
+    public static void AsPoints(this PropertyBuilder<IReadOnlyList<PlanPoint>> property) => property.HasConversion(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<PlanPoint[]>(v, JsonSerializerOptions.Default)!,
+        new ValueComparer<IReadOnlyList<PlanPoint>>(
+            (x, y) => x!.SequenceEqual(y!),
+            v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
+            v => v.ToArray()));
 }
 
 internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
@@ -53,6 +61,8 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.DescriptionEn).HasMaxLength(Project.MaxDescription);
         b.Property(x => x.DescriptionAr).HasMaxLength(Project.MaxDescription);
+        b.Property(x => x.ZoneWordEn).HasMaxLength(Project.MaxZoneWord);
+        b.Property(x => x.ZoneWordAr).HasMaxLength(Project.MaxZoneWord);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -100,6 +110,7 @@ internal sealed class BuildingConfiguration : IEntityTypeConfiguration<Building>
         b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.Property(x => x.Code).HasMaxLength(40);
         b.Localized(x => x.Name, "Name");
+        b.Property(x => x.Zone).HasMaxLength(Building.MaxZone);
         b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -186,17 +197,23 @@ internal sealed class MasterplanShapeConfiguration : IEntityTypeConfiguration<Ma
 {
     public void Configure(EntityTypeBuilder<MasterplanShape> b)
     {
-        b.Property(x => x.Points).HasConversion(
-            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
-            v => JsonSerializer.Deserialize<PlanPoint[]>(v, JsonSerializerOptions.Default)!,
-            new ValueComparer<IReadOnlyList<PlanPoint>>(
-                (x, y) => x!.SequenceEqual(y!),
-                v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
-                v => v.ToArray()));
+        b.Property(x => x.Points).AsPoints();
         b.HasIndex(x => new { x.MasterplanId, x.BuildingId }).IsUnique();
         b.HasOne<Masterplan>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.MasterplanId })
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.BuildingId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class MasterplanBorderConfiguration : IEntityTypeConfiguration<MasterplanBorder>
+{
+    public void Configure(EntityTypeBuilder<MasterplanBorder> b)
+    {
+        b.Property(x => x.Points).AsPoints();
+        b.Property(x => x.Zone).HasMaxLength(Building.MaxZone);
+        b.HasIndex(x => new { x.MasterplanId, x.Zone }).IsUnique();
+        b.HasOne<Masterplan>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.MasterplanId })
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

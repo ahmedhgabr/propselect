@@ -2,9 +2,11 @@ export type Text = { en: string; ar: string }
 export type UnitStatus = 'available' | 'reserved' | 'sold'
 export type InquiryType = 'information' | 'callback' | 'siteVisit'
 
-export type Building = { code: string; name: Text; totalUnits: number; availableUnits: number; priceFrom: number | null }
+export type Building = { code: string; name: Text; totalUnits: number; availableUnits: number; priceFrom: number | null; zone: string | null }
 export type Shape = { buildingCode: string; points: { x: number; y: number }[] }
-export type Masterplan = { imageUrl: string; width: number; height: number; shapes: Shape[] }
+export type Masterplan = { imageUrl: string; width: number; height: number; shapes: Shape[]; borders: Border[] }
+/** A zone's border that the developer adjusted. The others are drawn around their buildings. */
+export type Border = { zone: string; points: { x: number; y: number }[] }
 
 export type Photo = { smallUrl: string; largeUrl: string; width: number; height: number }
 
@@ -22,6 +24,8 @@ export type ProjectView = {
   whatsApp: string | null
   description: Text | null
   photos: Photo[]
+  /** What this project calls its zones, such as Zone or Phase. Empty if it has none. */
+  zoneWord: Text | null
 }
 
 /** Who receives a buyer's details, and how their pages look. */
@@ -41,6 +45,7 @@ export type Unit = {
 export type BuildingView = {
   code: string
   name: Text
+  zone: Text | null
   currency: string
   showPrices: boolean
   floors: number[]
@@ -59,6 +64,7 @@ export type UnitView = {
   unit: Unit
   buildingCode: string
   buildingName: Text
+  zone: Text | null
   currency: string
   showPrices: boolean
   floorPlanUrl: string | null

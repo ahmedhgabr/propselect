@@ -9,7 +9,7 @@ using PropSelect.Domain.Inventory;
 namespace PropSelect.Application.Inventory;
 
 /// <summary>Leave both floors empty for a villa.</summary>
-public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor);
+public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor, string? Zone);
 
 public sealed record UnitTypeInput(string? NameEn, string? NameAr);
 public sealed record UnitTypeItem(Guid Id, LocalizedText Name, Guid? FloorPlanFileId, string? FloorPlanUrl);
@@ -40,6 +40,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
         var order = input.SortOrder ?? (await db.Buildings.Where(b => b.ProjectId == projectId).MaxAsync(b => (int?)b.SortOrder, ct) ?? 0) + 1;
         var building = new Building(tenantId, projectId, input.Code!, new(input.NameEn!, input.NameAr!), order);
+        building.SetZone(await db.SpellZoneAsync(projectId, input.Zone, ct));
         db.Buildings.Add(building);
         foreach (var number in FloorRange(input)) db.Floors.Add(new Floor(tenantId, building.Id, number));
         await db.SaveAsync(ct);
@@ -53,6 +54,8 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         Validate(input);
         var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
         building.Update(input.Code!, new(input.NameEn!, input.NameAr!), input.SortOrder ?? building.SortOrder);
+        // The form has no zone while the project doesn't use zones. The names are kept in case it does again.
+        if (await db.Projects.AnyAsync(p => p.Id == building.ProjectId && p.ZoneWordEn != null, ct)) building.SetZone(await db.SpellZoneAsync(building.ProjectId, input.Zone, ct));
 
         var wanted = FloorRange(input).ToHashSet();
         var existing = await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct);
@@ -189,6 +192,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         .Code("code", input.Code).Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)
         .That("lowestFloor", input.LowestFloor is null == input.HighestFloor is null && input.LowestFloor is null or >= LowestAllowedFloor and <= HighestAllowedFloor)
         .That("highestFloor", input.HighestFloor is null || input.HighestFloor <= HighestAllowedFloor && input.HighestFloor >= input.LowestFloor)
+        .That("zone", input.Zone is null || input.Zone.Trim().Length <= Building.MaxZone, "tooLong")
         .Throw();
 
     private static void Validate(UnitTypeInput input) => new Check().Text("nameEn", input.NameEn).Text("nameAr", input.NameAr).Throw();

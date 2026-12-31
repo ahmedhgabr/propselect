@@ -1,20 +1,30 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
-import { area, contains, labelPoint, labelSize, outlinesAt, type Point } from '../masterplan/outline.ts'
+import type { Text } from '../api/types.ts'
+import { allBorders, largest, sortZones } from '../masterplan/borders.ts'
+import { area, contains, labelPoint, labelSize, outlinesAt, simplify, type Point } from '../masterplan/outline.ts'
 import { loadPicture, outlinesIn, type Picture } from '../masterplan/picture.ts'
 import { fits, flip, moveBy, moveTo, turn } from '../masterplan/reshape.ts'
 import type { Result } from './api.ts'
-import type { Values } from './Form.tsx'
+import { Dialog, Form, type Values } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 import { NewBuilding } from './NewBuilding.tsx'
 import type { BuildingItem, PlanDetails } from './types.ts'
-import { round, type Shapes } from './useAutosave.ts'
+import { round, type Marks, type Shapes } from './useAutosave.ts'
 
 const rounded = (outline: Point[]) => outline.map((p) => ({ x: round(p.x), y: round(p.y) }))
 
-type Props = { plan: PlanDetails; fileUrl: string; buildings: BuildingItem[]; shapes: Shapes; change: (next: Shapes) => void; locked: boolean; status: ReactNode; live: boolean; create: (values: Values) => Promise<Result<BuildingItem>> }
+type Props = {
+  plan: PlanDetails; fileUrl: string; buildings: BuildingItem[]; marks: Marks; change: (next: Marks) => void; locked: boolean; status: ReactNode; live: boolean
+  create: (values: Values) => Promise<Result<BuildingItem>>
+  /** What the project calls its zones, or null if it has none. */
+  zoneWord: Text | null
+  assign: (buildingIds: string[], zone: string | null) => Promise<Result<unknown>>
+  rename: (from: string, to: Values[string]) => Promise<Result<{ zone: string }>>
+}
 
-export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, status, live, create }: Props) {
+export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, status, live, create, zoneWord, assign, rename }: Props) {
+  const { shapes, borders } = marks
   const { a, t, text, number } = useAdmin()
   const [selected, setSelected] = useState<string | null>(() => buildings.find((b) => !shapes[b.id])?.id ?? null)
   const [tool, setTool] = useState<'pick' | 'draw' | 'copy'>('pick')
@@ -29,7 +39,14 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
   /** The building whose shape is copied, and how the copy is turned. Follows later changes to that shape. */
   const [copied, setCopied] = useState<{ id: string; degrees: number; flipped: boolean } | null>(null)
   const [notice, setNotice] = useState('')
-  const [past, setPast] = useState<Shapes[]>([])
+  const [past, setPast] = useState<Marks[]>([])
+  const [zone, setZone] = useState<string | null>(null)
+  /** Whether dragging draws a loop around buildings instead of moving the plan. */
+  const [looping, setLooping] = useState(false)
+  const [loop, setLoop] = useState<Point[] | null>(null)
+  /** The buildings inside the last loop, while their zone is asked for. */
+  const [caught, setCaught] = useState<BuildingItem[] | null>(null)
+  const [renaming, setRenaming] = useState(false)
   const [unit, setUnit] = useState(2) // Drawing units per screen pixel, so handles stay the same size at any zoom.
   const svg = useRef<SVGSVGElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -61,8 +78,14 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
   const building = making ? undefined : buildings.find((b) => b.id === selected)
   const placed = building && shapes[building.id]
   const adding = (making || (!!building && !placed)) && !locked
-  const points = moving ?? placed
   const ratio = plan.width / plan.height
+  const zones = useMemo(() => (zoneWord ? sortZones(buildings.map((b) => b.zone)) : []), [zoneWord, buildings])
+  const drawn = useMemo(() => allBorders(zones, zones.length ? buildings.flatMap((b) => (shapes[b.id] ? [{ zone: b.zone, points: shapes[b.id] }] : [])) : [], borders, ratio), [zones, buildings, shapes, borders, ratio])
+  const border = zone !== null && zones.includes(zone) ? borders[zone] : undefined
+  const automatic = zone !== null && !border && drawn.find((d) => d.zone === zone)
+  /** What the corners belong to: the chosen building, or the adjusted border of the chosen zone. */
+  const target = placed || border
+  const points = moving ?? target
   const original = copied && shapes[copied.id]
   const copyFrom = original && buildings.find((b) => b.id === copied.id)
   const copy = original && turn(copied.flipped ? flip(original) : original, copied.degrees, ratio)
@@ -73,13 +96,16 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     return next && fits(next) ? next : null
   }
 
-  const update = (next: Shapes) => {
-    setPast((p) => [...p.slice(-49), shapes])
-    change(next)
+  const update = (next: Partial<Marks>) => {
+    setPast((p) => [...p.slice(-49), marks])
+    change({ ...marks, ...next })
   }
+  const updateShapes = (next: Shapes) => update({ shapes: next })
   const choose = (id: string | null) => {
     setMaking(false)
     setSelected(id)
+    setZone(null)
+    setLooping(false)
     setCorners([])
     setHover(null)
     setNotice('')
@@ -91,7 +117,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     if (making) return setFresh({ outline: rounded(outline), options, adjust })
     if (!building) return
     const next = { ...shapes, [building.id]: rounded(outline) }
-    update(next)
+    updateShapes(next)
     if (using !== 'copy') setCopied({ id: building.id, degrees: 0, flipped: false })
     // Go on to the next building that is not on the plan, so many can be placed in a row.
     const from = buildings.indexOf(building)
@@ -104,7 +130,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
   }
   const created = (made: BuildingItem) => {
     if (!fresh) return
-    update({ ...shapes, [made.id]: fresh.outline })
+    updateShapes({ ...shapes, [made.id]: fresh.outline })
     if (using !== 'copy') setCopied({ id: made.id, degrees: 0, flipped: false })
     // Ready for the next building, unless this shape still has to be adjusted.
     if (fresh.adjust) choose(made.id)
@@ -115,7 +141,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
   const tryAnother = () => {
     if (!picked) return
     const index = (picked.index + 1) % picked.options.length
-    update({ ...shapes, [picked.building.id]: rounded(picked.options[index]) })
+    updateShapes({ ...shapes, [picked.building.id]: rounded(picked.options[index]) })
     setPicked({ ...picked, index })
   }
   const undo = () => {
@@ -126,8 +152,58 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     setPast(past.slice(0, -1))
     change(before)
     // The new building stays in the list without its shape, so the next click should mark it and not make another.
-    const lost = making && buildings.find((b) => shapes[b.id] && !before[b.id])
+    const lost = making && buildings.find((b) => shapes[b.id] && !before.shapes[b.id])
     if (lost) choose(lost.id)
+  }
+
+  const chooseZone = (name: string) => {
+    choose(null)
+    setZone(name)
+  }
+  const startLoop = () => {
+    choose(null)
+    setLooping(true)
+  }
+  const loopDrag = {
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => {
+      if (!looping || locked || e.button !== 0) return
+      if (!e.isPrimary) return setLoop(null) // Two fingers zoom.
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setNotice('')
+      setLoop([position(e)])
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (!loop) return look(e)
+      const at = position(e)
+      const last = loop[loop.length - 1]
+      if (Math.hypot(at.x - last.x, (at.y - last.y) / ratio) > 0.002) setLoop([...loop, at])
+    },
+    onPointerUp: () => {
+      if (!loop) return
+      const inside = loop.length < 3 ? [] : buildings.filter((b) => shapes[b.id] && contains(loop, labelPoint(shapes[b.id], ratio)))
+      if (inside.length) return setCaught(inside) // The loop stays in view until the zone is saved.
+      setLoop(null)
+      setNotice(a.planLoopEmpty)
+    },
+    onPointerCancel: () => setLoop(null),
+  }
+  const endLoop = () => {
+    setCaught(null)
+    setLoop(null)
+  }
+  const adjust = () => {
+    if (zone === null || !automatic) return
+    // Fewer corners than the automatic border has, so they can be moved by hand.
+    const whole = largest(automatic.parts)
+    const start = simplify(whole, 0.004) ?? whole
+    update({ borders: { ...borders, [zone]: rounded(start) } })
+  }
+  const renamed = (from: string, to: string) => {
+    const move = (m: Marks): Marks => ({ ...m, borders: Object.fromEntries(Object.entries(m.borders).map(([name, p]) => [name === from ? to : name, p])) })
+    setPast(past.map(move))
+    if (borders[from]) change(move(marks))
+    setRenaming(false)
+    setZone(to)
   }
 
   const position = (e: { clientX: number; clientY: number }): Point => {
@@ -183,25 +259,28 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     setHover(using === 'copy' ? copyAt(position(e)) : (find(position(e))[0] ?? null))
   }
 
-  const saveCorners = (next: Point[]) => building && update({ ...shapes, [building.id]: next })
+  const saveCorners = (next: Point[]) => {
+    if (building) updateShapes({ ...shapes, [building.id]: next })
+    else if (zone !== null) update({ borders: { ...borders, [zone]: next } })
+  }
   const handleKey = (e: KeyboardEvent, i: number) => {
-    if (!placed || locked) return
+    if (!target || locked) return
     const step = e.shiftKey ? 0.02 : 0.0025
     const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
-    if (by) saveCorners(placed.map((p, n) => (n === i ? { x: round(p.x + by[0]), y: round(p.y + by[1]) } : p)))
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && placed.length > 3) saveCorners(placed.filter((_, n) => n !== i))
+    if (by) saveCorners(target.map((p, n) => (n === i ? { x: round(p.x + by[0]), y: round(p.y + by[1]) } : p)))
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && target.length > 3) saveCorners(target.filter((_, n) => n !== i))
     else return
     e.preventDefault()
   }
   const drag = (i: number) => ({
     onPointerDown: (e: PointerEvent<SVGGElement>) => {
-      if (locked || e.button !== 0 || !placed) return
+      if (locked || e.button !== 0 || !target) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      setMoving(placed)
+      setMoving(target)
     },
     onPointerMove: (e: PointerEvent) => moving && setMoving(moving.map((p, n) => (n === i ? position(e) : p))),
     onPointerUp: () => {
-      if (moving && placed && moving !== placed && moving.some((p, n) => p.x !== placed[n].x || p.y !== placed[n].y)) saveCorners(moving)
+      if (moving && target && moving !== target && moving.some((p, n) => p.x !== target[n].x || p.y !== target[n].y)) saveCorners(moving)
       setMoving(null)
     },
     onPointerCancel: () => setMoving(null),
@@ -237,7 +316,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
 
   const draw = (list: Point[]) => list.map((p) => `${p.x * plan.width},${p.y * plan.height}`).join(' ')
   const count = buildings.filter((b) => shapes[b.id]).length
-  const hint = locked ? '' : making && using === 'pick' ? a.planNewHint : !building && !making ? a.planChoose : placed ? a.planAdjust : using === 'copy' ? a.planCopyHint(copyFrom!.code) : using === 'pick' ? a.planPickHint : corners.length < 3 ? a.planDrawHint : a.planFinishHint
+  const hint = locked ? '' : looping ? a.planLoopHint : zone !== null ? (border ? a.planCorners : automatic ? a.zoneAuto : a.zoneNoShapes) : making && using === 'pick' ? a.planNewHint : !building && !making ? a.planChoose : placed ? a.planAdjust : using === 'copy' ? a.planCopyHint(copyFrom!.code) : using === 'pick' ? a.planPickHint : corners.length < 3 ? a.planDrawHint : a.planFinishHint
   const box = [{ x: 0.45, y: 0.45 }, { x: 0.55, y: 0.45 }, { x: 0.55, y: 0.55 }, { x: 0.45, y: 0.55 }]
 
   return (
@@ -258,10 +337,30 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
             </li>
           ))}
         </ul>
+        {zoneWord && (
+          <>
+            <div className="section-head">
+              <h2>{text(zoneWord)}</h2>
+              {!locked && count > 0 && <button className="button plain" aria-pressed={looping} onClick={() => (looping ? choose(null) : startLoop())}>{a.planLoop}</button>}
+            </div>
+            {zones.length > 0 && (
+              <ul className="zones">
+                {zones.map((z) => (
+                  <li key={z}>
+                    <button aria-pressed={z === zone} onClick={() => chooseZone(z)}>
+                      <span><strong><bdi>{z}</bdi></strong> <span className="muted">{a.zoneCount(number(buildings.filter((b) => b.zone === z).length))}</span></span>
+                      {borders[z] && <span className="muted">{a.zoneAdjusted}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </div>
       <div className="plan-work">
         <div className="plan-bar">
-          <p role="status"><strong><bdi>{making ? a.newBuilding : building?.code}</bdi></strong> {notice || hint}</p>
+          <p role="status"><strong><bdi>{making ? a.newBuilding : zone !== null ? `${text(zoneWord!)} ${zone}` : building?.code}</bdi></strong> {notice || hint}</p>
           <div className="head-actions">
             {adding && (
               <div className="segments" role="group" aria-label={a.planTool}>
@@ -285,14 +384,20 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
             {placed && !locked && count < buildings.length && <button className="button plain" onClick={startCopy}>{a.planCopy}</button>}
             {building && placed && !locked && <button className="button plain" onClick={() => {
               const { [building.id]: _, ...rest } = shapes
-              update(rest)
+              updateShapes(rest)
             }}>{a.planRemove}</button>}
+            {automatic && !locked && <button className="button" onClick={adjust}>{a.zoneAdjust}</button>}
+            {zone !== null && border && !locked && <button className="button plain" onClick={() => {
+              const { [zone]: _, ...rest } = borders
+              update({ borders: rest })
+            }}>{a.zoneAutomatic}</button>}
+            {zone !== null && !locked && <button className="button plain" onClick={() => setRenaming(true)}>{a.zoneRename}</button>}
             <button className="button plain" disabled={locked || (corners.length === 0 && past.length === 0)} onClick={undo}>{a.undo}</button>
           </div>
         </div>
-        <div className={`map editing${adding ? ' adding' : ''}`} dir="ltr" onPointerDownCapture={(e) => (pressedAt.current = { x: e.clientX, y: e.clientY })}
+        <div className={`map editing${adding ? ' adding' : ''}${looping ? ' looping' : ''}`} dir="ltr" onPointerDownCapture={(e) => (pressedAt.current = { x: e.clientX, y: e.clientY })}
           onKeyDown={(e) => e.key === 'Escape' && setCorners([])}>
-          <TransformWrapper maxScale={10} centerOnInit panning={{ excluded: ['handle'] }} doubleClick={{ disabled: true }} onTransform={measure}
+          <TransformWrapper maxScale={10} centerOnInit panning={{ excluded: ['handle'], disabled: looping }} doubleClick={{ disabled: true }} onTransform={measure}
             wheel={{ activationKeys: (keys) => keys.includes('Control') || keys.includes('Meta') }}>
             {({ zoomIn, zoomOut, resetTransform }) => (
               <>
@@ -301,7 +406,17 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
                     {plan.isSvg
                       ? <iframe ref={frame} src={fileUrl} sandbox="allow-same-origin" title={a.masterplan} tabIndex={-1} aria-hidden="true" />
                       : <img src={fileUrl} alt="" draggable={false} />}
-                    <svg ref={svg} viewBox={`0 0 ${plan.width} ${plan.height}`} role="group" aria-label={a.masterplan} style={{ '--unit': unit } as CSSProperties} onClick={click} onPointerMove={look} onPointerLeave={() => setHover(null)}>
+                    <svg ref={svg} viewBox={`0 0 ${plan.width} ${plan.height}`} role="group" aria-label={a.masterplan} style={{ '--unit': unit } as CSSProperties} onClick={click} {...loopDrag} onPointerLeave={() => setHover(null)}>
+                      {drawn.map((d) => {
+                        const parts = d.zone === zone && d.adjusted && points ? [points] : d.parts
+                        const top = largest(parts).reduce((p, q) => (q.y < p.y ? q : p))
+                        return (
+                          <g key={d.zone} className={d.zone === zone ? 'border on' : 'border'}>
+                            {parts.map((p, i) => <polygon key={i} points={draw(p)} />)}
+                            <text x={top.x * plan.width} y={Math.max(top.y * plan.height - 6 * unit, 14 * unit)} fontSize={Math.min(plan.width / 45, 15 * unit)}>{d.zone}</text>
+                          </g>
+                        )
+                      })}
                       {buildings.map((b) => {
                         const outline = b.id === building?.id ? points : shapes[b.id]
                         if (!outline) return null
@@ -317,6 +432,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
                       })}
                       {fresh && <polygon className="hover" points={draw(fresh.outline)} />}
                       {hover && adding && <polygon className="hover" points={draw(hover)} />}
+                      {loop && <polygon className="loop" points={draw(loop)} />}
                       {corners.length > 0 && <polyline className="drawing" points={draw(corners)} />}
                       {corners.map((p, i) => (
                         <circle key={i} className={i === 0 && corners.length >= 3 ? 'corner first' : 'corner'} cx={p.x * plan.width} cy={p.y * plan.height} r={(i === 0 && corners.length >= 3 ? 9 : 5) * unit}
@@ -326,17 +442,17 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
                             place(corners)
                           }} />
                       ))}
-                      {placed && points && !locked && points.map((p, i) => {
+                      {target && points && !locked && points.map((p, i) => {
                         const q = points[(i + 1) % points.length]
                         return !moving && points.length < 200 && (
                           <circle key={`m${i}`} className="handle between" cx={((p.x + q.x) / 2) * plan.width} cy={((p.y + q.y) / 2) * plan.height} r={5 * unit}
                             onClick={(e) => {
                               e.stopPropagation()
-                              saveCorners([...placed.slice(0, i + 1), { x: round((p.x + q.x) / 2), y: round((p.y + q.y) / 2) }, ...placed.slice(i + 1)])
+                              saveCorners([...target.slice(0, i + 1), { x: round((p.x + q.x) / 2), y: round((p.y + q.y) / 2) }, ...target.slice(i + 1)])
                             }}><title>{a.planAddCorner}</title></circle>
                         )
                       })}
-                      {placed && points && !locked && points.map((p, i) => (
+                      {target && points && !locked && points.map((p, i) => (
                         <g key={i} className="handle" tabIndex={0} role="button" aria-label={a.planCorner(number(i + 1))} onKeyDown={(e) => handleKey(e, i)} onClick={(e) => e.stopPropagation()} {...drag(i)}>
                           <circle className="handle touch" cx={p.x * plan.width} cy={p.y * plan.height} r={16 * unit} />
                           <circle className="handle dot" cx={p.x * plan.width} cy={p.y * plan.height} r={7 * unit} />
@@ -356,7 +472,24 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
         </div>
         {picked && !locked && <p>{a.planPicked(picked.building.code)} <button className="link" onClick={tryAnother}>{a.planAnother}</button></p>}
         {status}
-        {fresh && <NewBuilding buildings={buildings} live={live} create={create} done={created} cancel={() => setFresh(null)} />}
+        {fresh && <NewBuilding buildings={buildings} live={live} zoneWord={zoneWord} create={create} done={created} cancel={() => setFresh(null)} />}
+        {caught && zoneWord && (
+          <Dialog title={a.planLoopTitle(number(caught.length))} onClose={endLoop}>
+            <Form
+              fields={[{ name: 'zone', label: text(zoneWord), value: new Set(caught.map((b) => b.zone)).size === 1 ? caught[0].zone : null, suggestions: zones, hint: a.zoneClear }]}
+              submitLabel={a.planLoopSave} onCancel={endLoop} submit={(v) => assign(caught.map((b) => b.id), String(v.zone ?? '').trim() || null)}
+              done={() => {
+                endLoop()
+                setNotice(a.planLoopDone)
+              }} />
+          </Dialog>
+        )}
+        {renaming && zone !== null && (
+          <Dialog title={`${a.zoneRename}: ${text(zoneWord!)} ${zone}`} onClose={() => setRenaming(false)}>
+            <Form fields={[{ name: 'to', label: a.zoneName, value: zone }]} submitLabel={a.save} onCancel={() => setRenaming(false)}
+              submit={(v) => rename(zone, v.to)} done={(r) => renamed(zone, (r as { zone: string }).zone)} />
+          </Dialog>
+        )}
       </div>
     </div>
   )

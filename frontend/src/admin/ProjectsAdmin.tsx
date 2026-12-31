@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { sortZones } from '../masterplan/borders.ts'
 import { send, useLoad } from './api.ts'
 import type { Field } from './Form.tsx'
 import { useAdmin } from './messages.ts'
@@ -21,6 +22,8 @@ function useProjectFields() {
     { name: 'slug', label: a.slug, value: p?.slug, dir: 'ltr', hint: p ? a.slugWarn : a.slugHint },
     { name: 'currency', label: a.currency, type: 'select', value: p?.currency ?? 'EGP', options: currencies.map((c) => ({ value: c, label: c })) },
     { name: 'whatsApp', label: a.whatsApp, value: p?.whatsApp, dir: 'ltr', hint: a.whatsAppHint },
+    { name: 'zoneWordEn', label: a.zoneWordEn, value: p?.zoneWord?.en, dir: 'ltr', suggestions: ['Zone', 'Group', 'Phase'] },
+    { name: 'zoneWordAr', label: a.zoneWordAr, value: p?.zoneWord?.ar, dir: 'rtl', suggestions: ['منطقة', 'مجموعة', 'مرحلة'], hint: a.zoneWordHint },
     { name: 'showPrices', label: a.showPrices, type: 'checkbox', value: p?.showPrices ?? true },
   ]
 }
@@ -74,6 +77,7 @@ export function ProjectAdmin() {
     { name: 'code', label: a.code, value: b?.code, dir: 'ltr' },
     { name: 'nameEn', label: a.nameEn, value: b?.name.en, dir: 'ltr' },
     { name: 'nameAr', label: a.nameAr, value: b?.name.ar, dir: 'rtl' },
+    ...(p.zoneWord ? [{ name: 'zone', label: text(p.zoneWord), value: b ? b.zone : p.buildings[p.buildings.length - 1]?.zone, suggestions: sortZones(p.buildings.map((x) => x.zone)), hint: a.zoneOptional }] : []),
     { name: 'lowestFloor', label: a.lowestFloor, type: 'number', value: b?.lowestFloor },
     { name: 'highestFloor', label: a.highestFloor, type: 'number', value: b?.highestFloor, hint: a.floorsHint },
   ]
@@ -113,12 +117,13 @@ export function ProjectAdmin() {
         {p.buildings.length === 0 ? <p>{a.noBuildings}</p> : (
           <div className="table">
             <table>
-              <thead><tr><th>{a.code}</th><th>{a.name}</th><th>{a.floors}</th><th>{a.available}</th>{manage && <th><span className="hidden">{a.actions}</span></th>}</tr></thead>
+              <thead><tr><th>{a.code}</th><th>{a.name}</th>{p.zoneWord && <th>{text(p.zoneWord)}</th>}<th>{a.floors}</th><th>{a.available}</th>{manage && <th><span className="hidden">{a.actions}</span></th>}</tr></thead>
               <tbody>
                 {p.buildings.map((b) => (
                   <tr key={b.id}>
                     <td><Link to={`${w.home}/buildings/${b.id}`}>{b.code}</Link></td>
                     <td>{text(b.name)}</td>
+                    {p.zoneWord && <td><bdi>{b.zone ?? '–'}</bdi></td>}
                     <td>{b.lowestFloor === null ? a.noFloors : <bdi dir="ltr">{b.lowestFloor} – {b.highestFloor}</bdi>}</td>
                     <td>{number(b.available)} / {number(b.units)}</td>
                     {manage && <td className="row-actions">

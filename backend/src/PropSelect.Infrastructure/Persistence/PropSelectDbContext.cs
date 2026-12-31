@@ -39,6 +39,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<PlanFile> PlanFiles => Set<PlanFile>();
     public DbSet<Masterplan> Masterplans => Set<Masterplan>();
     public DbSet<MasterplanShape> MasterplanShapes => Set<MasterplanShape>();
+    public DbSet<MasterplanBorder> MasterplanBorders => Set<MasterplanBorder>();
     public DbSet<Inquiry> Inquiries => Set<Inquiry>();
     public DbSet<CrmConnection> CrmConnections => Set<CrmConnection>();
     public DbSet<CrmDelivery> CrmDeliveries => Set<CrmDelivery>();

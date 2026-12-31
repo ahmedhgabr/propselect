@@ -80,11 +80,16 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var typeNames = types.ToDictionary(t => t.Id, t => arabic ? t.Name.Ar : t.Name.En);
         var units = (await db.Units.AsNoTracking().Where(u => ids.Contains(u.BuildingId)).ToListAsync(ct)).ToLookup(u => u.BuildingId);
 
-        List<IReadOnlyList<object?>> rows = [[.. Enum.GetValues<UnitField>().Select(f => (object?)UnitSheet.Header(f, arabic))]];
+        // Beside the building, under the project's own word if that is read back as a zone.
+        var word = arabic ? project.ZoneWordAr : project.ZoneWordEn;
+        var zoneHeader = word is null ? null : UnitSheet.FindHeader(word, [word]) == UnitField.Zone ? word : UnitSheet.Header(UnitField.Zone, arabic);
+        IReadOnlyList<object?> WithZone(object? building, object? zone, params object?[] rest) => zoneHeader is null ? [building, .. rest] : [building, zone, .. rest];
+        List<IReadOnlyList<object?>> rows = [WithZone(UnitSheet.Header(UnitField.Building, arabic), zoneHeader,
+            [.. Enum.GetValues<UnitField>().Where(f => f is not (UnitField.Building or UnitField.Zone)).Select(f => (object?)UnitSheet.Header(f, arabic))])];
         foreach (var b in buildings)
             rows.AddRange(units[b.Id].Select(u => (Floor: u.FloorId is { } f ? floors[f] : (int?)null, Unit: u))
                 .OrderBy(x => x.Floor).ThenBy(x => x.Unit.Number, StringComparer.Ordinal)
-                .Select(x => (IReadOnlyList<object?>)[b.Code, x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic)]));
+                .Select(x => WithZone(b.Code, b.Zone, x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic))));
 
         // A second sheet lists the accepted values, which is most of what someone filling an empty file needs.
         var statuses = Enum.GetValues<UnitStatus>().Select(s => UnitSheet.Status(s, arabic)).ToList();
@@ -98,16 +103,21 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 
     private async Task<Plan> PlanAsync(Guid tenantId, ImportAccess access, Guid projectId, Stream file, CancellationToken ct)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
         var offersOnly = access != ImportAccess.Everything;
-        var (found, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20));
+        var (found, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20), [.. new[] { project.ZoneWordEn, project.ZoneWordAr }.OfType<string>()]);
+        if (project.ZoneWordEn is null && found.ContainsKey(UnitField.Zone))
+        {
+            found = found.Where(c => c.Key != UnitField.Zone).ToDictionary();
+            ignored = [.. ignored, "Zone"];
+        }
         // Columns the person may not change are never read, so a full exported file still works for them.
         var columns = found.Where(c => !offersOnly || c.Key is UnitField.Building or UnitField.Number or UnitField.Price or UnitField.Status).ToDictionary();
         if (offersOnly && !columns.ContainsKey(UnitField.Price) && !columns.ContainsKey(UnitField.Status)) throw new InvalidInputException("file", "noOfferColumns");
         if (rows.Count == 0) throw new InvalidInputException("file", "noRows");
         if (rows.Count > MaxRows) throw new InvalidInputException("file", "tooManyRows");
 
-        var buildings = await db.Buildings.AsNoTracking().Where(b => b.ProjectId == projectId).ToListAsync(ct);
+        var buildings = await db.Buildings.Where(b => b.ProjectId == projectId).ToListAsync(ct);
         var buildingIds = buildings.Select(b => b.Id).ToList();
         var floors = (await db.Floors.AsNoTracking().Where(f => buildingIds.Contains(f.BuildingId)).ToListAsync(ct)).ToLookup(f => f.BuildingId);
         var types = await db.UnitTypes.AsNoTracking().ToListAsync(ct);
@@ -123,6 +133,10 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var versions = new List<string>();
         var seen = new HashSet<(Guid, string)>();
         var unchanged = 0;
+        // A zone belongs to the building, so all rows of a building have to agree. The first row shows the change.
+        var spelling = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var zone in buildings.Select(b => b.Zone).OfType<string>()) spelling.TryAdd(zone, zone);
+        var zones = new Dictionary<Guid, string>();
 
         foreach (var row in rows)
         {
@@ -181,6 +195,20 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             var status = unit?.Status;
             if (Given(UnitField.Status)) status = Take(UnitField.Status, UnitSheet.ParseStatus(Cell(UnitField.Status)));
 
+            FieldChange? moved = null;
+            var zoneName = UnitSheet.WesternDigits(Cell(UnitField.Zone).Text).Trim();
+            if (Cell(UnitField.Zone).IsBroken) Fail(UnitField.Zone, "formula");
+            else if (zoneName.Length > Building.MaxZone) Fail(UnitField.Zone, "tooLong");
+            else if (building is not null && zoneName.Length > 0) // Empty leaves the building where it is.
+            {
+                if (!spelling.TryAdd(zoneName, zoneName)) zoneName = spelling[zoneName];
+                if (zones.TryAdd(building.Id, zoneName))
+                {
+                    if (building.Zone != zoneName) moved = new(UnitField.Zone, building.Zone, zoneName);
+                }
+                else if (zones[building.Id] != zoneName) Fail(UnitField.Zone, "otherZone");
+            }
+
             T? Checked<T>(UnitField f, (T? Value, string? Error) parsed, Func<T?, bool> valid) where T : struct =>
                 Take(f, parsed.Error is null && !valid(parsed.Value) ? (parsed.Value, "invalid") : parsed);
 
@@ -203,6 +231,12 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 new(UnitField.Status, Text(unit?.Status), Text(status)),
             ];
             var changes = all.Where(c => c.From != c.To).ToList();
+            var unitChanged = changes.Count > 0;
+            if (moved is not null)
+            {
+                changes.Insert(0, moved);
+                apply.Add(_ => building!.SetZone(moved.To));
+            }
             if (unit is not null && changes.Count == 0)
             {
                 unchanged++;
@@ -214,7 +248,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             var buildingId = building!.Id;
             if (unit is null)
                 apply.Add(now => db.Units.Add(new Unit(tenantId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now)));
-            else
+            else if (unitChanged)
                 apply.Add(now =>
                 {
                     unit.Update(floorId, typeId!.Value, unit.Number, area!.Value, bedrooms!.Value, bathrooms!.Value, now);

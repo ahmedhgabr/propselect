@@ -179,6 +179,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Zone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "PropSelect.Domain.Buildings.Building.Name#LocalizedText", b1 =>
                         {
                             b1.IsRequired();
@@ -713,6 +717,40 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Masterplans.MasterplanBorder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MasterplanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Points")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Zone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MasterplanId", "Zone")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ProjectId", "MasterplanId");
+
+                    b.ToTable("MasterplanBorders");
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Masterplans.MasterplanShape", b =>
                 {
                     b.Property<Guid>("Id")
@@ -880,6 +918,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .IsUnicode(false)
                         .HasColumnType("varchar(16)");
+
+                    b.Property<string>("ZoneWordAr")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ZoneWordEn")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Location", "PropSelect.Domain.Projects.Project.Location#LocalizedText", b1 =>
                         {
@@ -1228,6 +1274,16 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Masterplans.MasterplanBorder", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Masterplans.Masterplan", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "MasterplanId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

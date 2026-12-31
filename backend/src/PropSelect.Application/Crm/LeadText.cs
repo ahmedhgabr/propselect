@@ -8,7 +8,7 @@ namespace PropSelect.Application.Crm;
 
 public sealed record LeadSource(
     Guid InquiryId, InquiryType Type, string FullName, string Phone, string? Message, string BuyerLanguage, DateTime CreatedAt,
-    LocalizedText ProjectName, string? BuildingCode, LocalizedText? BuildingName,
+    LocalizedText ProjectName, string? BuildingCode, LocalizedText? BuildingName, LocalizedText? Zone,
     string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency);
 
 /// <summary>Writes an inquiry as a CRM lead, in the language the sales team chose.</summary>
@@ -36,7 +36,7 @@ public static class LeadText
             if (!string.IsNullOrEmpty(value)) notes.Append($"<li>{WebUtility.HtmlEncode(label)}: {WebUtility.HtmlEncode(value)}</li>");
         }
         Line(Say("Project", "المشروع"), Name(s.ProjectName));
-        Line(Say("Building", "المبنى"), s.BuildingCode is null ? null : $"{s.BuildingCode} ({Name(s.BuildingName!)})");
+        Line(Say("Building", "المبنى"), s.BuildingCode is null ? null : $"{s.BuildingCode} ({Name(s.BuildingName!)}){(s.Zone is null ? "" : $" · {Name(s.Zone)}")}");
         Line(Say("Unit", "الوحدة"), s.UnitNumber);
         Line(Say("Type", "النوع"), s.UnitType is null ? null : Name(s.UnitType));
         Line(Say("Area", "المساحة"), s.Area is { } area ? $"{Number(area)} {Say("m²", "م²")}" : null);

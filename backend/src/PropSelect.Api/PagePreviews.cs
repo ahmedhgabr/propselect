@@ -50,7 +50,11 @@ internal static class PagePreviews
         // A home without floors is a villa, which buyers know by its building's name.
         var parts = new List<string>();
         if (p.Unit is { Floor: not null } u) parts.Add($"{(arabic ? "وحدة" : "Unit")} {u.Number}");
-        if (p.Building is { } b) parts.Add(In(b.Name));
+        if (p.Building is { } b)
+        {
+            parts.Add(In(b.Name));
+            if (b.Zone is { } zone) parts.Add(In(zone));
+        }
         parts.Add(In(p.Name));
         var title = string.Join(" · ", parts);
 

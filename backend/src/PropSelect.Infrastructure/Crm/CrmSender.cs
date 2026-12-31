@@ -129,6 +129,6 @@ internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretSt
         from b in db.AcrossTenants<Building>().Where(b => b.Id == i.BuildingId).DefaultIfEmpty()
         from u in db.AcrossTenants<Unit>().Where(u => u.Id == i.UnitId).DefaultIfEmpty()
         from t in db.AcrossTenants<UnitType>().Where(t => t.Id == u!.UnitTypeId).DefaultIfEmpty()
-        select new LeadSource(i.Id, i.Type, i.FullName, i.Phone, i.Message, i.Language, i.CreatedAt, p.Name, b!.Code, b.Name,
+        select new LeadSource(i.Id, i.Type, i.FullName, i.Phone, i.Message, i.Language, i.CreatedAt, p.Name, b!.Code, b.Name, Project.ZoneName(p.ZoneWordEn, p.ZoneWordAr, b.Zone),
             u!.Number, t!.Name, u.Area, u.Bedrooms, u.Price, p.CurrencyCode)).AsNoTracking().SingleAsync(ct);
 }

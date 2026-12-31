@@ -135,9 +135,19 @@ dialog::backdrop { background: #15242e80; }
 .map.editing .body { cursor: move; touch-action: none; outline: none; }
 .map.editing .body:focus-visible { stroke-dasharray: calc(8px * var(--unit)) calc(4px * var(--unit)); fill-opacity: .5; }
 .map.editing .between { fill: var(--available); cursor: copy; }
+/* Lines of the site plan only: they never catch a click meant for a building. */
+.map.editing .border { pointer-events: none; }
+.map.editing .border polygon { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: calc(1.5px * var(--unit)); stroke-dasharray: calc(7px * var(--unit)) calc(4px * var(--unit)); filter: none; }
+.map.editing .border.on polygon { fill: var(--available); fill-opacity: .12; stroke: var(--available); stroke-opacity: 1; stroke-width: calc(3px * var(--unit)); stroke-dasharray: none; }
+.map.editing .border text { fill: var(--ink); stroke: #fff; stroke-width: calc(4px * var(--unit)); paint-order: stroke; }
+.map.editing.looping svg { cursor: crosshair; touch-action: none; }
+.map.editing.looping .shape { pointer-events: none; }
+.map.editing .loop { fill: var(--danger); fill-opacity: .1; stroke: var(--danger); stroke-width: calc(2.5px * var(--unit)); pointer-events: none; }
+.plan-list ul + .section-head { margin-top: 1.25rem; }
 @media (min-width: 900px) {
   .plan-editor { grid-template-columns: 17rem minmax(0, 1fr); }
   .plan-list ul { max-height: 34rem; }
+  .plan-list:has(.zones) ul { max-height: 19rem; }
 }
 .page-error { margin-bottom: 1rem; }
 .crm-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 1rem 2rem; margin: 1.25rem 0; }

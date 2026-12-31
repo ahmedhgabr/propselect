@@ -16,9 +16,9 @@ export type WorkspaceItem = { slug: string; name: string; role: Role; permission
 export type Account = { fullName: string; email: string; workspaces: WorkspaceItem[] }
 
 export type ProjectListItem = { id: string; code: string; name: Text; status: 'draft' | 'published'; units: number; available: number }
-export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number }
+export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number; zone: string | null }
 export type ProjectDetails = {
-  id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean; whatsApp: string | null; description: Text | null
+  id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean; whatsApp: string | null; description: Text | null; zoneWord: Text | null
   photos: { id: string; smallFileId: string; width: number; height: number }[]
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
   paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
@@ -33,7 +33,7 @@ export type BuildingInventory = { id: string; projectId: string; code: string; n
 
 export type InquiryItem = {
   id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
-  language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; createdAt: string
+  language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; zone: Text | null; createdAt: string
   crmStatus: DeliveryStatus | null; crmUrl: string | null
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
@@ -45,7 +45,7 @@ export type Team = {
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
 export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }
 
-export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status'
+export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone'
 export type ImportRow = {
   row: number; kind: 'added' | 'changed' | 'problem'; building: string; number: string
   changes: { field: ImportField; from: string | null; to: string | null }[]
@@ -58,6 +58,7 @@ export type ImportPreview = {
 export type PlanDetails = {
   version: number; fileId: string; isSvg: boolean; width: number; height: number; publishedAt: string | null; rowVersion: string
   shapes: { buildingId: string; points: { x: number; y: number }[] }[]
+  borders: { zone: string; points: { x: number; y: number }[] }[]
 }
 export type MasterplanView = { draft: PlanDetails | null; published: PlanDetails | null; earlier: { version: number; publishedAt: string }[] }
 

@@ -20,7 +20,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         var buildings = await db.AcrossTenants<Building>().AsNoTracking()
             .Where(b => b.ProjectId == project.Id)
             .OrderBy(b => b.SortOrder).ThenBy(b => b.Code)
-            .Select(b => new { b.Id, b.Code, b.Name })
+            .Select(b => new { b.Id, b.Code, b.Name, b.Zone })
             .ToListAsync(ct);
 
         var stats = await (
@@ -44,8 +44,11 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         {
             var codes = buildings.ToDictionary(b => b.Id, b => b.Code);
             var shapes = await db.AcrossTenants<MasterplanShape>().AsNoTracking().Where(s => s.MasterplanId == plan.Id).ToListAsync(ct);
+            // Names of zones stay private in a project that doesn't use them.
+            var borders = project.ZoneWordEn is null ? [] : await db.AcrossTenants<MasterplanBorder>().AsNoTracking().Where(b => b.MasterplanId == plan.Id).ToListAsync(ct);
             masterplan = new($"/api/v1/public/projects/{project.Slug}/masterplan/{plan.FileId}", plan.Width, plan.Height,
-                [.. shapes.Select(s => new ShapeView(codes[s.BuildingId], s.Points)).OrderBy(s => s.BuildingCode)]);
+                [.. shapes.Select(s => new ShapeView(codes[s.BuildingId], s.Points)).OrderBy(s => s.BuildingCode)],
+                [.. borders.Where(b => buildings.Any(x => string.Equals(x.Zone, b.Zone, StringComparison.OrdinalIgnoreCase))).Select(b => new BorderView(b.Zone, b.Points))]);
         }
 
         var photos = (await PhotosOf(project).ToListAsync(ct)).ConvertAll(p => View(project, p));
@@ -57,9 +60,9 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             [.. buildings.Select(b =>
             {
                 var s = stats.GetValueOrDefault(b.Id);
-                return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
+                return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone);
             })], await DeveloperAsync(project, ct), project.WhatsApp,
-            DescriptionText.Of(project), photos);
+            DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project));
     }
 
     public async Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct)
@@ -72,7 +75,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         {
             var found = await db.AcrossTenants<Building>().AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == project.Id && b.Code == buildingCode, ct);
             if (found is null) return null;
-            building = new(found.Code, found.Name);
+            building = new(found.Code, found.Name, project.ZoneName(found.Zone));
             if (unitNumber is not null)
             {
                 var row = await PublicUnits().SingleOrDefaultAsync(x => x.Unit.BuildingId == found.Id && x.Unit.Number == unitNumber, ct);
@@ -143,7 +146,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             .Select(x => Summarize(x, project))
             .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal).ToList();
 
-        return new BuildingView(building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
+        return new BuildingView(building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
             [.. units.Where(u => u.Floor is not null).Select(u => u.Floor!.Value).Distinct().Order()], units);
     }
 
@@ -168,7 +171,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             })];
         }
 
-        return new UnitView(summary, building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
+        return new UnitView(summary, building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
             row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct));
     }
 

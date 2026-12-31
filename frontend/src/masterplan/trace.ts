@@ -117,7 +117,7 @@ function fill(mask: Uint8Array, w: number, h: number, x: number, y: number) {
 }
 
 /** Walks once around the outside of an area, so holes left by printed numbers disappear. */
-function outerEdge(region: Uint8Array, w: number, h: number): Point[] {
+export function outerEdge(region: Uint8Array, w: number, h: number): Point[] {
   const first = region.indexOf(1)
   const start = { x: first % w, y: Math.floor(first / w) }
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && region[y * w + x] === 1

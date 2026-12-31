@@ -60,3 +60,8 @@
 | 54 | Buildings in pictures are found by colour, in the browser, one click at a time | Chosen | No extra component or server work, and a person sees every result. Finding all at once would also find lawns and logos |
 | 55 | Buildings can be created while marking the plan | Chosen | Large projects have hundreds, and entering them first and marking them later is double work |
 | 56 | Buildings without units stay visible to buyers | Approved | The form says so when the project is already published |
+| 57 | Zones are only a name on each building, and the project chooses the word for them | Approved | Developers say zone, group or phase, and many projects have none. A zone exists while a building has it, so there is nothing else to manage |
+| 58 | The browser draws zone borders around the buildings; only adjusted ones are stored | Approved | Nobody has to draw them, and they are right again after every new or moved building |
+| 59 | An adjusted border is never changed by the system | Approved | The person's version counts until they choose “Back to automatic” |
+| 60 | On plans with small buildings, the first click brings the zone closer | Chosen | A building of a few pixels is easy to miss. Keyboards and the list go straight to the building |
+| 61 | Renaming a zone to another zone's name is refused | Chosen | It would join the two, and that can't be undone. Circling the buildings joins them on purpose |

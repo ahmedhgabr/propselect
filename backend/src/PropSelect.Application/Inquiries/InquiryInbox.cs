@@ -4,12 +4,13 @@ using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
+using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Inquiries;
 
 public sealed record InquiryItem(
     Guid Id, InquiryType Type, InquiryStatus Status, string FullName, string Phone, string? Message, string Language,
-    LocalizedText ProjectName, string? BuildingCode, string? UnitNumber, DateTime CreatedAt,
+    LocalizedText ProjectName, string? BuildingCode, string? UnitNumber, LocalizedText? Zone, DateTime CreatedAt,
     CrmDeliveryStatus? CrmStatus, string? CrmUrl);
 
 public sealed record InquiryPage(IReadOnlyList<InquiryItem> Items, int Total, int Page, int PageSize);
@@ -30,6 +31,8 @@ public sealed class InquiryInbox(IAppDb db, ITenantContext context)
                 db.Projects.Single(p => p.Id == i.ProjectId).Name,
                 db.Buildings.Where(b => b.Id == i.BuildingId).Select(b => b.Code).SingleOrDefault(),
                 db.Units.Where(u => u.Id == i.UnitId).Select(u => u.Number).SingleOrDefault(),
+                Project.ZoneName(db.Projects.Single(p => p.Id == i.ProjectId).ZoneWordEn, db.Projects.Single(p => p.Id == i.ProjectId).ZoneWordAr,
+                    db.Buildings.Where(b => b.Id == i.BuildingId).Select(b => b.Zone).SingleOrDefault()),
                 i.CreatedAt,
                 db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => (CrmDeliveryStatus?)d.Status).SingleOrDefault(),
                 db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => d.LeadUrl).SingleOrDefault()))

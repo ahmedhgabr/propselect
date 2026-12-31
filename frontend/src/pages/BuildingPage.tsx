@@ -22,6 +22,7 @@ export function BuildingPage() {
   // A villa is a single home with nothing to choose between.
   if (b.floors.length === 0 && b.units.length === 1) return <Navigate to={`/p/${slug}/${b.code}/${b.units[0].number}`} replace />
 
+  const zone = project.data.buildings.find((x) => x.code === b.code)?.zone
   const set = (key: string, value: string | null) =>
     setParams((old) => {
       const next = new URLSearchParams(old)
@@ -48,7 +49,7 @@ export function BuildingPage() {
   const units = b.units.filter(matches)
 
   return (
-    <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}` }]}>
+    <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}` }, ...(b.zone && zone ? [{ label: text(b.zone), to: `/p/${slug}?zone=${encodeURIComponent(zone)}` }] : [])]}>
       <div className="intro">
         <h1>{text(b.name)}</h1>
       </div>

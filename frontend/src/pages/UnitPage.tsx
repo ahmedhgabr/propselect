@@ -18,11 +18,12 @@ export function UnitPage() {
   const u = v.unit
   const isHouse = u.floor === null
   const title = isHouse ? text(v.buildingName) : `${t.unit} ${u.number}`
-  const projectCrumb = { label: text(project.data.name), to: `/p/${slug}` }
+  const zone = project.data.buildings.find((b) => b.code === v.buildingCode)?.zone
+  const outer = [{ label: text(project.data.name), to: `/p/${slug}` }, ...(v.zone && zone ? [{ label: text(v.zone), to: `/p/${slug}?zone=${encodeURIComponent(zone)}` }] : [])]
   const buildingUrl = `/p/${slug}/${v.buildingCode}`
 
   return (
-    <Layout title={title} developer={project.data.developer} crumbs={isHouse ? [projectCrumb] : [projectCrumb, { label: text(v.buildingName), to: buildingUrl }]}>
+    <Layout title={title} developer={project.data.developer} crumbs={isHouse ? outer : [...outer, { label: text(v.buildingName), to: buildingUrl }]}>
       <div className="intro">
         <h1>{title} <StatusTag status={u.status} /></h1>
         {u.status === 'available' && <p className="price">{u.price === null ? t.priceOnRequest : money(u.price, v.currency)}</p>}
@@ -72,7 +73,7 @@ export function UnitPage() {
             <>
               {u.status === 'reserved' && <p className="note">{t.reservedNote}</p>}
               <InquiryForm key={`${v.buildingCode}/${u.number}`} slug={slug} title={t.inquire} developer={v.developer} whatsApp={project.data.whatsApp}
-                subject={[text(project.data.name), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')}
+                subject={[text(project.data.name), ...(v.zone ? [text(v.zone)] : []), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')}
                 buildingCode={v.buildingCode} unitNumber={u.number} />
             </>
           )}

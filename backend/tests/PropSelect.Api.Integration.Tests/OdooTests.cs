@@ -67,6 +67,9 @@ public class OdooTests(ApiFixture api)
         var (w, x) = await NewAsync(); // Its first inquiry came before the connection and is not sent.
         await ConnectAsync(w, odoo.Form(url: odoo.Url + "/web#action=5"));
         (await w.SendAsync("PUT", Odoo + "/settings", new { teamId = 4, language = "en" })).EnsureSuccessStatusCode();
+        (await w.SendAsync("PUT", $"/projects/{x.Project}/zones", new { buildingIds = new[] { x.Building }, zone = "91" })).EnsureSuccessStatusCode();
+        await using (var changes = api.CreateDb())
+            await changes.Database.ExecuteSqlAsync($"UPDATE Projects SET ZoneWordEn = 'Zone', ZoneWordAr = N'منطقة' WHERE Id = {x.Project}");
         await AskAsync(x, "Mona <script>", "First line\n<img src=x onerror=alert(1)>");
         var overview = await UntilCountAsync(w, "sent", 1);
 
@@ -75,6 +78,7 @@ public class OdooTests(ApiFixture api)
         Assert.Equal("Project · B1 · Unit 101 · Site visit requested", row[1]);
         Assert.Equal(("Mona <script>", "+201012345678", "", "4"), (row[2], row[3], row[5], row[6]));
         Assert.Contains("<li>Price when sent: 1,000,000 EGP</li>", row[4]);
+        Assert.Contains("<li>Building: B1 (Building) · Zone 91</li>", System.Net.WebUtility.HtmlDecode(row[4]));
         Assert.Contains("First line<br>&lt;img", row[4]);
         Assert.DoesNotContain("<img", row[4]);
 

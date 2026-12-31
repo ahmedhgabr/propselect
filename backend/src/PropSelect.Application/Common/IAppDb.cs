@@ -25,6 +25,7 @@ public interface IAppDb
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }
+    DbSet<MasterplanBorder> MasterplanBorders { get; }
     DbSet<Inquiry> Inquiries { get; }
     DbSet<CrmConnection> CrmConnections { get; }
     DbSet<CrmDelivery> CrmDeliveries { get; }

@@ -62,6 +62,11 @@ const en = {
   pdfNoOutlines: 'This PDF is a picture inside. Click a building to find its outline by colour. If that doesn’t work, draw its corners.',
   planAdjust: 'Drag the shape to move it, or its corners to adjust. Click a small dot to add a corner.', planNothingHere: 'There’s no outline to pick here. Try nearer the middle of the building, or draw its corners.', planTooSmall: 'That shape is too small. Try again.',
   planPicked: (code: string) => `Wrong outline for ${code}?`, planAnother: 'Try another outline', planSaved: 'All changes saved.', planConflict: 'Someone else changed this draft. Your last change was not saved.', planReload: 'Load the latest version', planChanged: 'Someone else changed this draft, so nothing was done. This is the latest version. Check it, then try again.',
+  zoneWordEn: 'Word for zones, in English', zoneWordAr: 'Word for zones, in Arabic', zoneWordHint: 'If the project is divided into parts, write what you call them, such as Zone, Group or Phase. Leave both empty if it isn’t.',
+  zoneOptional: 'For example 91. Leave it empty if the building is in none.', planCorners: 'Drag a corner to move it, or click a small dot to add one. New buildings no longer change this border.',
+  zoneAuto: 'This border follows the buildings by itself.', zoneNoShapes: 'Its border appears when you mark one of its buildings.', zoneAdjust: 'Adjust border', zoneAutomatic: 'Back to automatic', zoneRename: 'Rename', zoneAdjusted: 'Adjusted', zoneName: 'Name',
+  zoneCount: (n: string) => `${n} ${n === '1' ? 'building' : 'buildings'}`, planLoop: 'Circle a group', planLoopHint: 'Draw a loop around the buildings that belong together.', planLoopEmpty: 'There are no marked buildings inside that loop. Try again.',
+  planLoopTitle: (n: string) => (n === '1' ? 'Where does this building belong?' : `Where do these ${n} buildings belong?`), planLoopSave: 'Save', planLoopDone: 'Saved. Circle the next group, or choose a building.', zoneClear: 'Leave it empty to take them out of theirs.',
   planEarlier: 'Earlier versions', planVersion: (n: string) => `Version ${n}`, planBringBack: 'Edit a copy',
   planPartsLeftOut: 'Some parts of this file aren’t supported and were left out. Check that the drawing looks right.', planShapesRemoved: 'This drawing has different proportions, so the building shapes were removed.',
   planErrors: {
@@ -101,6 +106,7 @@ const en = {
     'Buildings, floors and unit types must already exist here.',
     'Units that aren’t in the file stay as they are. Rows hidden in Excel are included.',
   ],
+  importZones: (word: string) => `A “${word}” column puts each building where it belongs. All rows of a building must say the same, and empty cells change nothing.`,
   chooseFile: 'Choose Excel file', chooseAnother: 'Choose another file', downloadUnits: 'Download units (Excel)', checking: 'Checking the file…', importing: 'Importing…',
   previewTitle: 'What will change', unchangedText: (n: string) => `Already up to date: ${n}.`, notInFileText: (n: string) => `Not in the file, left as they are: ${n}.`, ignoredColumns: 'Columns not used:',
   fixProblems: 'Fix these rows in Excel, save, then choose the file again. Nothing is imported until every row is right.', nothingToImport: 'Everything in the file already matches. There’s nothing to import.',
@@ -108,7 +114,7 @@ const en = {
   previewOutdated: 'Someone changed this project after you checked the file. Nothing was imported. Review the updated changes below.',
   rowKinds: { problem: 'Problems', changed: 'Changed', added: 'New' }, unit: 'Unit', excelRow: 'Excel row', whatToFix: 'What to fix', details: 'Details',
   showingRows: (x: string, y: string) => `Showing the first ${x} of ${y}.`,
-  importFields: { building: 'Building', number: 'Unit', floor: 'Floor', type: 'Type', area: 'Area', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', price: 'Price', status: 'Status' },
+  importFields: { building: 'Building', number: 'Unit', floor: 'Floor', type: 'Type', area: 'Area', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', price: 'Price', status: 'Status', zone: 'Zone' },
   fileErrors: {
     notExcel: 'This file can’t be read. Save it in Excel as “Excel Workbook (.xlsx)”, without a password, then try again.', tooLarge: 'This file is too large. Use up to 5 MB, without pictures.',
     tooManyRows: 'This file has more than 5,000 units. Split it into smaller files.', noColumns: 'We couldn’t find the “Building” and “Unit” column headings. Download the current units to see the layout.',
@@ -116,7 +122,7 @@ const en = {
     noRows: 'There are no units under the headings.', duplicateColumn: 'Two columns have the same meaning, such as “Price” and “Total price”. Remove one.',
   } as Record<string, string>,
   rowErrors: {
-    required: 'Missing.', unknownBuilding: 'No such building in this project.', unknownType: 'No such unit type. Add it under Unit types first.', unknownFloor: 'This building doesn’t have that floor.',
+    required: 'Missing.', otherZone: 'An earlier row puts this building somewhere else.', unknownBuilding: 'No such building in this project.', unknownType: 'No such unit type. Add it under Unit types first.', unknownFloor: 'This building doesn’t have that floor.',
     newUnit: 'This unit doesn’t exist yet, and your access doesn’t include adding units.',
     noFloors: 'Villas have no floors. Leave this empty.', ambiguous: 'This name matches more than one. Give each a different name first.', duplicate: 'This unit is already in the file on an earlier row.',
     code: 'Use only English letters, digits and single hyphens.', tooLong: 'Too long.', number: 'Not a clear number.', invalid: 'Outside the allowed range.', status: 'Use Available, Reserved, Sold or Not for sale.', formula: 'The formula has no result.',
@@ -135,7 +141,7 @@ const en = {
   fields: {
     ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', FloorPlanFileId: 'Floor plan', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
     Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', LogoFileId: 'Logo', Color: 'Main colour', CurrencyCode: 'Currency',
-    SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
+    Zone: 'Zone', ZoneWordEn: 'Word for zones, in English', ZoneWordAr: 'Word for zones, in Arabic', SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
   errors: {
     phone: 'Enter a valid number, such as 010 1234 5678 or +971 50 123 4567.', required: 'Fill this in.', invalid: 'Check this value.', tooLong: 'This is too long.', code: 'Use only English letters, digits and single hyphens.', taken: 'This is already in use.',
@@ -213,6 +219,11 @@ const ar: AdminMessages = {
   pdfNoOutlines: 'هذا الملف عبارة عن صورة. اضغط على المبنى للعثور على حدوده من لونه، وإن لم ينجح ذلك فارسم أركانه.',
   planAdjust: 'اسحب الشكل لتحريكه، أو أركانه لتعديله. اضغط على نقطة صغيرة لإضافة ركن.', planNothingHere: 'لا توجد حدود يمكن التقاطها هنا. جرّب أقرب إلى منتصف المبنى، أو ارسم أركانه.', planTooSmall: 'هذا الشكل صغير جدًا. حاول مرة أخرى.',
   planPicked: (code) => `حدود ${code} غير صحيحة؟`, planAnother: 'جرّب حدودًا أخرى', planSaved: 'تم حفظ كل التغييرات.', planConflict: 'عدّل شخص آخر هذه المسودة. لم يُحفظ آخر تغيير لك.', planReload: 'تحميل أحدث نسخة', planChanged: 'عدّل شخص آخر هذه المسودة، لذلك لم يُنفذ أي شيء. هذه أحدث نسخة. راجعها ثم حاول مرة أخرى.',
+  zoneWordEn: 'اسم التقسيم بالإنجليزية', zoneWordAr: 'اسم التقسيم بالعربية', zoneWordHint: 'إذا كان المشروع مقسّمًا إلى أجزاء فاكتب ما تسميها به، مثل منطقة أو مجموعة أو مرحلة. اترك الخانتين فارغتين إن لم يكن مقسّمًا.',
+  zoneOptional: 'مثل 91. اتركه فارغًا إذا كان المبنى خارج التقسيم.', planCorners: 'اسحب أي ركن لتحريكه، أو اضغط على نقطة صغيرة لإضافة ركن. المباني الجديدة لن تغيّر هذه الحدود بعد الآن.',
+  zoneAuto: 'هذه الحدود تتبع المباني تلقائيًا.', zoneNoShapes: 'ستظهر الحدود عندما تحدّد أحد مبانيها على المخطط.', zoneAdjust: 'تعديل الحدود', zoneAutomatic: 'العودة إلى التلقائي', zoneRename: 'إعادة التسمية', zoneAdjusted: 'معدّلة', zoneName: 'الاسم',
+  zoneCount: (n) => `المباني: ${n}`, planLoop: 'تحويط مجموعة', planLoopHint: 'ارسم دائرة حول المباني التي تنتمي معًا.', planLoopEmpty: 'لا توجد مبانٍ محددة داخل هذه الدائرة. حاول مرة أخرى.',
+  planLoopTitle: (n) => (n === '1' ? 'إلى أين ينتمي هذا المبنى؟' : `إلى أين تنتمي هذه المباني؟ (${n})`), planLoopSave: 'حفظ', planLoopDone: 'تم الحفظ. حوّط المجموعة التالية أو اختر مبنى.', zoneClear: 'اتركه فارغًا لإخراجها من تقسيمها الحالي.',
   planEarlier: 'النسخ السابقة', planVersion: (n) => `النسخة ${n}`, planBringBack: 'تعديل نسخة منها',
   planPartsLeftOut: 'بعض أجزاء الملف غير مدعومة ولم تُضف. تأكد من أن الرسم يظهر بشكل صحيح.', planShapesRemoved: 'أبعاد هذا الرسم مختلفة، لذلك أزيلت أشكال المباني.',
   planErrors: {
@@ -252,6 +263,7 @@ const ar: AdminMessages = {
     'يجب أن تكون المباني والأدوار وأنواع الوحدات موجودة هنا من قبل.',
     'الوحدات غير الموجودة في الملف تبقى كما هي. الصفوف المخفية في Excel تدخل في الاستيراد.',
   ],
+  importZones: (word) => `عمود «${word}» يحدد مكان كل مبنى. يجب أن تتطابق كل صفوف المبنى الواحد، والخلايا الفارغة لا تغيّر شيئًا.`,
   chooseFile: 'اختيار ملف Excel', chooseAnother: 'اختيار ملف آخر', downloadUnits: 'تنزيل الوحدات (Excel)', checking: 'جارٍ فحص الملف…', importing: 'جارٍ الاستيراد…',
   previewTitle: 'ما الذي سيتغير', unchangedText: (n) => `مطابقة بالفعل: ${n}.`, notInFileText: (n) => `غير موجودة في الملف وستبقى كما هي: ${n}.`, ignoredColumns: 'أعمدة غير مستخدمة:',
   fixProblems: 'صحّح هذه الصفوف في Excel واحفظ الملف ثم اختره مرة أخرى. لن يُستورد شيء حتى تكون كل الصفوف صحيحة.', nothingToImport: 'كل ما في الملف مطابق بالفعل. لا يوجد ما يُستورد.',
@@ -259,7 +271,7 @@ const ar: AdminMessages = {
   previewOutdated: 'عدّل شخص آخر هذا المشروع بعد فحص الملف. لم يُستورد شيء. راجع التغييرات المحدثة أدناه.',
   rowKinds: { problem: 'مشكلات', changed: 'معدّلة', added: 'جديدة' }, unit: 'الوحدة', excelRow: 'صف Excel', whatToFix: 'المطلوب تصحيحه', details: 'التفاصيل',
   showingRows: (x, y) => `يظهر أول ${x} من ${y}.`,
-  importFields: { building: 'المبنى', number: 'الوحدة', floor: 'الدور', type: 'النوع', area: 'المساحة', bedrooms: 'غرف النوم', bathrooms: 'الحمامات', price: 'السعر', status: 'الحالة' },
+  importFields: { building: 'المبنى', number: 'الوحدة', floor: 'الدور', type: 'النوع', area: 'المساحة', bedrooms: 'غرف النوم', bathrooms: 'الحمامات', price: 'السعر', status: 'الحالة', zone: 'المنطقة' },
   fileErrors: {
     notExcel: 'تعذّرت قراءة الملف. احفظه من Excel بصيغة ‎.xlsx دون كلمة مرور ثم حاول مرة أخرى.', tooLarge: 'الملف كبير جدًا. الحد الأقصى 5 ميجابايت، دون صور.',
     tooManyRows: 'في الملف أكثر من 5,000 وحدة. قسّمه إلى ملفات أصغر.', noColumns: 'لم نجد عنواني العمودين «المبنى» و«الوحدة». نزّل الوحدات الحالية لترى الشكل المطلوب.',
@@ -267,7 +279,7 @@ const ar: AdminMessages = {
     noRows: 'لا توجد وحدات تحت العناوين.', duplicateColumn: 'عمودان لهما المعنى نفسه، مثل «السعر» و«السعر الإجمالي». احذف أحدهما.',
   },
   rowErrors: {
-    required: 'قيمة ناقصة.', unknownBuilding: 'لا يوجد مبنى بهذا الاسم في المشروع.', unknownType: 'لا يوجد نوع بهذا الاسم. أضفه أولًا في أنواع الوحدات.', unknownFloor: 'هذا الدور غير موجود في المبنى.',
+    required: 'قيمة ناقصة.', otherZone: 'صف سابق يضع هذا المبنى في مكان آخر.', unknownBuilding: 'لا يوجد مبنى بهذا الاسم في المشروع.', unknownType: 'لا يوجد نوع بهذا الاسم. أضفه أولًا في أنواع الوحدات.', unknownFloor: 'هذا الدور غير موجود في المبنى.',
     newUnit: 'هذه الوحدة غير موجودة بعد، وصلاحيتك لا تشمل إضافة وحدات.',
     noFloors: 'الفيلا ليس لها أدوار. اترك الخانة فارغة.', ambiguous: 'هذا الاسم ينطبق على أكثر من عنصر. ميّز الأسماء أولًا.', duplicate: 'هذه الوحدة مكررة في صف سابق.',
     code: 'استخدم حروفًا إنجليزية وأرقامًا وشرطات مفردة فقط.', tooLong: 'أطول من المسموح.', number: 'رقم غير واضح.', invalid: 'خارج الحدود المسموحة.', status: 'استخدم: متاح أو محجوز أو مباع أو غير معروض للبيع.', formula: 'المعادلة ليس لها نتيجة.',
@@ -286,7 +298,7 @@ const ar: AdminMessages = {
   fields: {
     ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', FloorPlanFileId: 'مسقط الوحدة', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
     Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', LogoFileId: 'الشعار', Color: 'اللون الأساسي', CurrencyCode: 'العملة',
-    SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
+    Zone: 'المنطقة', ZoneWordEn: 'اسم التقسيم بالإنجليزية', ZoneWordAr: 'اسم التقسيم بالعربية', SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },
   errors: {
     phone: 'أدخل رقمًا صحيحًا مثل \u200e010 1234 5678 أو \u200e+971 50 123 4567.', required: 'املأ هذا الحقل.', invalid: 'راجع هذه القيمة.', tooLong: 'النص أطول من المسموح.', code: 'استخدم حروفًا إنجليزية وأرقامًا وشرطات مفردة فقط.', taken: 'مستخدم بالفعل.',

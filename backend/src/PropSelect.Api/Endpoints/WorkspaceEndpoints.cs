@@ -19,7 +19,7 @@ namespace PropSelect.Api.Endpoints;
 public sealed record StatusInput(InquiryStatus Status);
 public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
 public sealed record DraftInput(int Version);
-public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes);
+public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes, IReadOnlyList<PlanBorder>? Borders);
 public sealed record DraftVersion(string? RowVersion);
 public sealed record PhotoOrder(IReadOnlyList<Guid>? Ids);
 public sealed record CreatedId(Guid Id);
@@ -46,6 +46,8 @@ public static class WorkspaceEndpoints
         w.MapDelete("/payment-plans/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.DeletePaymentPlanAsync(id, ct));
 
         w.MapPost("/projects/{id:guid}/buildings", async (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateBuildingAsync(id, input, ct)));
+        w.MapPut("/projects/{id:guid}/zones", (Guid id, ZoneBuildings input, ZoneService s, CancellationToken ct) => s.AssignAsync(id, input, ct));
+        w.MapPost("/projects/{id:guid}/zones/rename", (Guid id, ZoneRename input, ZoneService s, CancellationToken ct) => s.RenameAsync(id, input, ct));
         w.MapGet("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.GetBuildingAsync(id, ct));
         w.MapPut("/buildings/{id:guid}", (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => s.UpdateBuildingAsync(id, input, ct));
         w.MapDelete("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteBuildingAsync(id, ct));
@@ -75,7 +77,7 @@ public static class WorkspaceEndpoints
         plan.MapPost("/upload", async (Guid id, IFormFile file, [FromForm] string? rowVersion, MasterplanService s, CancellationToken ct) =>
             await s.UploadAsync(id, await ReadDrawingAsync(file, ct), rowVersion, ct)).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         plan.MapPost("/draft", (Guid id, DraftInput input, MasterplanService s, CancellationToken ct) => s.StartDraftAsync(id, input.Version, ct));
-        plan.MapPut("/draft", (Guid id, ShapesInput input, MasterplanService s, CancellationToken ct) => s.SaveShapesAsync(id, input.RowVersion, input.Shapes, ct));
+        plan.MapPut("/draft", (Guid id, ShapesInput input, MasterplanService s, CancellationToken ct) => s.SaveShapesAsync(id, input.RowVersion, input.Shapes, input.Borders, ct));
         plan.MapPost("/draft/publish", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.PublishAsync(id, input.RowVersion, ct));
         plan.MapPost("/draft/discard", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.DiscardAsync(id, input.RowVersion, ct));
 

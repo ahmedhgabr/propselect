@@ -46,6 +46,7 @@ builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<ProjectPhotoService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<FloorPlanService>();
 builder.Services.AddScoped<UnitImportService>();
 builder.Services.AddScoped<MasterplanService>();

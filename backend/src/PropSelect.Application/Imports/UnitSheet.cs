@@ -6,7 +6,7 @@ using PropSelect.Domain.Inventory;
 
 namespace PropSelect.Application.Imports;
 
-public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status }
+public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status, Zone }
 
 /// <summary>The words and number formats people use in unit lists, in English and Arabic.</summary>
 internal static class UnitSheet
@@ -22,6 +22,7 @@ internal static class UnitSheet
         [UnitField.Bedrooms] = (["Bedrooms", "Beds", "No of bedrooms", "Number of bedrooms"], ["غرف النوم", "عدد غرف النوم"]),
         [UnitField.Bathrooms] = (["Bathrooms", "Baths", "No of bathrooms", "Number of bathrooms"], ["الحمامات", "عدد الحمامات"]),
         [UnitField.Price] = (["Price", "Unit price", "Total price"], ["السعر", "سعر الوحدة", "السعر الإجمالي", "إجمالي السعر"]),
+        [UnitField.Zone] = (["Zone", "Zone no", "Zone number", "Group", "Phase", "Cluster"], ["المنطقة", "منطقة", "رقم المنطقة", "المجموعة", "مجموعة", "المرحلة", "مرحلة"]),
         [UnitField.Status] = (["Status", "Availability", "Unit status"], ["الحالة", "حالة الوحدة"]),
     };
 
@@ -48,11 +49,13 @@ internal static class UnitSheet
     public static string Header(UnitField field, bool arabic) => arabic ? Headers[field].Ar[0] : Headers[field].En[0];
     public static string Status(UnitStatus status, bool arabic) => arabic ? Statuses[status].Ar[0] : Statuses[status].En[0];
 
-    public static UnitField? FindHeader(string text)
+    /// <param name="zoneWords">What the project calls its zones. It counts even if it is another name for a building, such as Block.</param>
+    public static UnitField? FindHeader(string text, IEnumerable<string> zoneWords)
     {
         var start = text.IndexOf('(');
         var name = Normalize(start > 0 ? text[..start] : text); // "Price (EGP)" is a price.
-        return HeaderLookup.TryGetValue(name, out var field) ? field : null;
+        UnitField? known = HeaderLookup.TryGetValue(name, out var field) ? field : null;
+        return known is null or UnitField.Building && zoneWords.Any(w => Normalize(w) == name) ? UnitField.Zone : known;
     }
 
     /// <summary>Ignores case, spacing, punctuation and the Arabic spelling variants people mix freely.</summary>
@@ -114,13 +117,13 @@ internal static class UnitSheet
     }
 
     /// <summary>Finds the header row near the top of the first sheet that has building and unit columns.</summary>
-    public static (IReadOnlyDictionary<UnitField, int> Columns, IReadOnlyList<string> Ignored, IReadOnlyList<SheetRow> Rows) FindTable(IReadOnlyList<IReadOnlyList<SheetRow>> sheets)
+    public static (IReadOnlyDictionary<UnitField, int> Columns, IReadOnlyList<string> Ignored, IReadOnlyList<SheetRow> Rows) FindTable(IReadOnlyList<IReadOnlyList<SheetRow>> sheets, IReadOnlyList<string> zoneWords)
     {
         foreach (var sheet in sheets)
         {
             for (var i = 0; i < Math.Min(sheet.Count, 20); i++)
             {
-                var found = sheet[i].Cells.Select((c, column) => (Field: FindHeader(c.Text), Column: column, c.Text)).Where(x => x.Text.Length > 0).ToList();
+                var found = sheet[i].Cells.Select((c, column) => (Field: FindHeader(c.Text, zoneWords), Column: column, c.Text)).Where(x => x.Text.Length > 0).ToList();
                 if (found.All(x => x.Field != UnitField.Building) || found.All(x => x.Field != UnitField.Number)) continue;
                 var known = found.Where(x => x.Field is not null).ToList();
                 if (known.DistinctBy(x => x.Field).Count() != known.Count) throw new InvalidInputException("file", "duplicateColumn");

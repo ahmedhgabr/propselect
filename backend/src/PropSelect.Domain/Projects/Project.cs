@@ -7,7 +7,7 @@ public enum ProjectStatus { Draft, Published, Archived }
 
 public sealed class Project : IAudited
 {
-    public const int MaxDescription = 1000;
+    public const int MaxDescription = 1000, MaxZoneWord = 30;
 
     private Project() { }
 
@@ -31,6 +31,9 @@ public sealed class Project : IAudited
     /// <summary>A few sentences for buyers. Either in both languages or empty.</summary>
     public string? DescriptionEn { get; private set; }
     public string? DescriptionAr { get; private set; }
+    /// <summary>What this project calls its zones: Zone, Group, Phase... Either in both languages or empty, which hides zones.</summary>
+    public string? ZoneWordEn { get; private set; }
+    public string? ZoneWordAr { get; private set; }
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
@@ -58,6 +61,18 @@ public sealed class Project : IAudited
         if (string.IsNullOrWhiteSpace(en) && string.IsNullOrWhiteSpace(ar)) (DescriptionEn, DescriptionAr) = (null, null);
         else (DescriptionEn, DescriptionAr) = (Guard.Text(en, "English description", MaxDescription), Guard.Text(ar, "Arabic description", MaxDescription));
     }
+
+    public void NameZones(string? en, string? ar)
+    {
+        if (string.IsNullOrWhiteSpace(en) && string.IsNullOrWhiteSpace(ar)) (ZoneWordEn, ZoneWordAr) = (null, null);
+        else (ZoneWordEn, ZoneWordAr) = (Guard.Text(en, "English zone word", MaxZoneWord), Guard.Text(ar, "Arabic zone word", MaxZoneWord));
+    }
+
+    /// <summary>"Zone 91", as part of an address. Nothing if the project or the building has no zones.</summary>
+    public LocalizedText? ZoneName(string? zone) => ZoneName(ZoneWordEn, ZoneWordAr, zone);
+
+    public static LocalizedText? ZoneName(string? wordEn, string? wordAr, string? zone) =>
+        wordEn is null || wordAr is null || zone is null ? null : new($"{wordEn} {zone}", $"{wordAr} {zone}");
 
     public void Publish() => Status = ProjectStatus.Published;
     public void Unpublish() => Status = ProjectStatus.Draft;
