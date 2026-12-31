@@ -48,9 +48,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 [.. shapes.Select(s => new ShapeView(codes[s.BuildingId], s.Points)).OrderBy(s => s.BuildingCode)]);
         }
 
-        var photoRoot = $"/api/v1/public/projects/{project.Slug}/photos/";
-        var photos = (await db.AcrossTenants<ProjectPhoto>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ThenBy(p => p.Id).ToListAsync(ct))
-            .ConvertAll(p => new PhotoView(photoRoot + p.SmallFileId, photoRoot + p.LargeFileId, p.Width, p.Height));
+        var photos = (await PhotosOf(project).ToListAsync(ct)).ConvertAll(p => View(project, p));
 
         return new ProjectView(
             project.Slug, project.Name, project.Location, project.CurrencyCode, project.ShowPrices,
@@ -62,6 +60,38 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
             })], await DeveloperAsync(project, ct), project.WhatsApp,
             DescriptionText.Of(project), photos);
+    }
+
+    public async Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        PreviewBuilding? building = null;
+        UnitSummary? unit = null;
+        if (buildingCode is not null)
+        {
+            var found = await db.AcrossTenants<Building>().AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == project.Id && b.Code == buildingCode, ct);
+            if (found is null) return null;
+            building = new(found.Code, found.Name);
+            if (unitNumber is not null)
+            {
+                var row = await PublicUnits().SingleOrDefaultAsync(x => x.Unit.BuildingId == found.Id && x.Unit.Number == unitNumber, ct);
+                if (row is null) return null;
+                unit = Summarize(row, project);
+            }
+        }
+        var cover = await PhotosOf(project).FirstOrDefaultAsync(ct);
+        var developer = await db.Tenants.Where(t => t.Id == project.TenantId).Select(t => t.Name).SingleAsync(ct);
+        return new(project.Slug, project.Name, project.Location, DescriptionText.Of(project), developer, cover is null ? null : View(project, cover), building, unit);
+    }
+
+    private IQueryable<ProjectPhoto> PhotosOf(Project project) =>
+        db.AcrossTenants<ProjectPhoto>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ThenBy(p => p.Id);
+
+    private static PhotoView View(Project project, ProjectPhoto p)
+    {
+        var root = $"/api/v1/public/projects/{project.Slug}/photos/";
+        return new(root + p.SmallFileId, root + p.LargeFileId, p.Width, p.Height);
     }
 
     public async Task<DrawingFile?> GetPhotoFileAsync(string slug, Guid fileId, CancellationToken ct)

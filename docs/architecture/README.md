@@ -31,7 +31,7 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 | Edit projects, buildings, units | ✓ | ✓ | ✓ | | |
 | Change prices and status | ✓ | ✓ | ✓ | ✓ | |
 | Inquiries | ✓ | ✓ | | ✓ | |
-| Team, change history and Odoo | ✓ | ✓ | | | |
+| Team, branding, change history and Odoo | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
 | Import | ✓ | ✓ | Set per person | Set per person | Set per person |
 
@@ -61,13 +61,23 @@ Shapes are polygons with coordinates from 0 to 1, drawn over the picture. Availa
 - Files are sent with a policy that blocks scripts and outside requests, even when opened directly.
 - Buyers can fetch only the drawing of the current published version of a published project.
 
-Files are stored in SQL Server, so one backup covers everything. Only `MasterplanService`, `FloorPlanService` and `PublicProjectQueries` read them, so they can move to object storage later.
+Files are stored in SQL Server, so one backup covers everything. Only `MasterplanService`, `FloorPlanService`, `ProjectPhotoService`, `BrandService` and `PublicProjectQueries` read them, so they can move to object storage later.
 
 **PDF.** The server never opens a PDF. The browser of the person who uploads turns the chosen page into an SVG with pdf.js (`web/src/masterplan/pdf.ts`): a picture of the page, with its closed outlines laid over it unseen, so that a click can pick a building. Hidden layers and reviewers' comments are left out. The result is uploaded and cleaned like any other SVG. A page without outlines, such as a scan, is uploaded as a plain picture. pdf.js loads its fonts and decoders from `/pdfjs`, copied there by `vite.config.ts`. It runs without WebAssembly, because the security policy blocks it.
 
 **Floor plans.** Each unit type can have one. It is cleaned and stored like a masterplan drawing, but has no draft. `UnusedPlanFiles` deletes drawings that nothing uses, so anything new that stores a drawing must be added there.
 
+**Photos and logos** go through the same reader. Each photo is stored twice: a JPEG of at most 1,200 pixels and about 300 KB for the page and for link previews, and a WebP of at most 2,400 pixels for full screen. Logos keep their transparent parts.
+
 **Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer. A placed shape can be moved, turned, mirrored and copied to other buildings (`reshape.ts`). A copy is an ordinary shape and does not follow later changes to its original.
+
+## Branding
+
+A workspace has one logo and one main colour, used on all its public pages. `web/src/brand.ts` sets black or white text on the colour, whichever is easier to read, and one of the two always reaches a contrast of 4.5. The colours for available, reserved and sold never change. Only `#rrggbb` is accepted, because the value ends up in the page's styles.
+
+## Link previews
+
+Apps that show shared links read the page without running it. `PagePreviews` therefore answers `/p/…` with the same `index.html`, plus a title, a description and the cover photo of that project, building or unit. Everything is encoded, only published data is used, and addresses come from `App:PublicUrl`, never from the request. If the data cannot be read, the page opens without them. Price and availability are left out because apps keep previews for a long time.
 
 ## Odoo
 
@@ -117,4 +127,4 @@ See [operations](../operations/README.md), [threat model](../security/README.md)
 4. Masterplan upload, shape editor, preview and publishing (done)
 5. **Odoo connection with reliable delivery (done)**
 6. Pilot readiness (done): email with password reset, privacy settings and deletion, deployment behind a proxy, backups with a tested restore, monitoring, threat model
-7. PDF masterplans, copying of building shapes, floor plan upload and a WhatsApp button (done). More to be agreed
+7. PDF masterplans, copying of building shapes, floor plan upload, a WhatsApp button, photos and descriptions, branding and link previews (done). More to be agreed

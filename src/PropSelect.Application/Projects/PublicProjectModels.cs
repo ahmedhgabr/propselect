@@ -40,3 +40,10 @@ public sealed record UnitView(
 
 public sealed record PaymentOption(
     decimal DownPaymentPercent, int Years, decimal DownPayment, int InstallmentCount, decimal Installment);
+
+/// <summary>What a shared link shows.</summary>
+public sealed record PagePreview(
+    string Slug, LocalizedText Name, LocalizedText Location, DescriptionText? Description, string Developer, PhotoView? Cover,
+    PreviewBuilding? Building, UnitSummary? Unit);
+
+public sealed record PreviewBuilding(string Code, LocalizedText Name);

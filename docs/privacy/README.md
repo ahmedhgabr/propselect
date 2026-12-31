@@ -22,6 +22,8 @@ Under the form: which company receives their details, that they are used only to
 
 A project can also show a WhatsApp button. It is an ordinary link: WhatsApp learns nothing until the buyer presses it, and PropSelect stores nothing about it. From then on the chat is between the buyer, the developer and WhatsApp.
 
+Uploaded photos lose their hidden data, such as the place where a phone took them, before they are stored.
+
 ## When a buyer asks
 
 - **What do you have about me?** The developer finds it under Inquiries.

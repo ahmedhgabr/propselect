@@ -52,3 +52,8 @@
 | 46 | A copied building shape is independent of its original | Chosen | Correcting one building must not move others |
 | 47 | A floor plan belongs to the unit type and has no draft | Chosen | One upload covers every unit of the type. Unlike a masterplan there is nothing to finish before showing it |
 | 48 | WhatsApp is a link beside the inquiry form, with one number per project | Chosen | The form stays first because only its inquiries are recorded and reach Odoo. Projects often have different sales teams |
+| 49 | Photos come after the map on the project page | Chosen | Choosing a building is the point of the page. **Confirm with the first customer** |
+| 50 | Logos are shown on white | Chosen | Most are made for white paper, and the bar can have any colour |
+| 51 | One brand per workspace, managed by owners and administrators | Chosen | It changes all public pages of the company at once |
+| 52 | The API adds link previews to the page, without rendering the app on the server | Chosen | Previews need only a few lines of text and a picture |
+| 53 | Link previews are in Arabic unless the link says otherwise | Chosen | Most apps don't say which language the reader wants, and Egypt comes first. **Confirm** |

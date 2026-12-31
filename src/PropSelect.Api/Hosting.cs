@@ -57,7 +57,9 @@ internal static class Hosting
     /// <summary>Serves the built web app, when it is there. In development Vite does this.</summary>
     public static void MapWebApp(this WebApplication app)
     {
-        if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? "", "index.html"))) return;
+        var index = Path.Combine(app.Environment.WebRootPath ?? "", "index.html");
+        if (!File.Exists(index)) return;
+        app.MapPagePreviews(index);
         app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
         // An unknown API address must answer as an API, not with a page.
         app.Map("/api/{**rest}", () => Results.Problem(statusCode: 404));

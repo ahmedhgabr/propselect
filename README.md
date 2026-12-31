@@ -2,7 +2,7 @@
 
 Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 has started with PDF masterplans, copying of building shapes, floor plan upload and a WhatsApp button. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
+**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 (PDF masterplans, copying of building shapes, floor plans, WhatsApp, photos, branding and link previews) is built too. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
 
 ## Run it
 
@@ -60,6 +60,8 @@ See [operations](docs/operations/README.md). Read the [threat model](docs/securi
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
 - **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, buildings are drawn by hand. The editor has not been tried with real developer drawings.
 - **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. PropSelect does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
+- **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
+- **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.
 - **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.

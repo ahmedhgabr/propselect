@@ -19,6 +19,10 @@ erDiagram
   UnitTypes ||--o{ Units : describes
   PlanFiles ||--o{ Masterplans : "is drawn in"
   PlanFiles |o--o{ UnitTypes : "is floor plan of"
+  Projects ||--o{ ProjectPhotos : shows
+  PlanFiles ||--o{ ProjectPhotos : "is stored in"
+  Tenants ||--o| Brands : "looks like"
+  PlanFiles |o--o{ Brands : "is logo of"
   Masterplans ||--o{ MasterplanShapes : has
   Buildings ||--o{ MasterplanShapes : "is drawn as"
   Projects ||--o{ Inquiries : receives
@@ -41,7 +45,7 @@ erDiagram
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
 | CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
-| One set of privacy settings per workspace | Unique `TenantId` |
+| One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
 `FloorId` is empty for villas. An empty price means "on request". Deletes never cascade.

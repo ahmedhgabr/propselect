@@ -102,6 +102,7 @@ dialog::backdrop { background: #15242e80; }
 .plan-bar .segments { margin: 0; }
 .plan-bar .icons button { min-width: 2.75rem; font-size: 1.15rem; line-height: 1; }
 .brand-admin { max-width: 46rem; }
+.brand-admin > :is(.note, .error) { margin-top: .75rem; }
 .brand-admin h2 { margin-bottom: .25rem; }
 .brand-admin .form-actions { margin-top: .75rem; align-items: center; }
 .color { display: flex; align-items: center; gap: .6rem; margin-inline-end: .75rem; }

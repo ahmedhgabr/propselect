@@ -46,6 +46,28 @@ Base: `/api/v1/workspaces/{workspace}/unit-types/{id}/floor-plan`. Reading needs
 | `POST /` with form field `file` | Adds or replaces the floor plan. Returns `partsLeftOut`. Unusable files are refused as for a masterplan |
 | `DELETE /` | Removes it |
 
+## Photos
+
+Base: `/api/v1/workspaces/{workspace}/projects/{id}/photos`. Reading needs any role; the rest needs a role that manages projects. `GET /projects/{id}` lists them.
+
+| Request | Does |
+|---|---|
+| `GET /{fileId}` | A photo |
+| `POST /` with form field `file` | Adds one at the end. `notImage`, `tooLarge`, `tooManyPixels` or `tooNarrow` if it cannot be used, `409` with `tooManyPhotos` after 12 |
+| `PUT /order` with `ids` | Sets the order. Needs every photo once, or returns `409` with `changed` |
+| `DELETE /{photoId}` | Removes one |
+
+A project's `descriptionEn` and `descriptionAr` hold up to 1,000 characters each, and need each other.
+
+## Branding
+
+Base: `/api/v1/workspaces/{workspace}/brand`. Owners and administrators only.
+
+| Request | Does |
+|---|---|
+| `GET /`, `PUT /` | `color` as `#rrggbb`, or `null` for the standard one. Reading also gives `logoFileId` |
+| `GET /logo/{fileId}`, `POST /logo`, `DELETE /logo` | The logo. Unusable files are refused as for a masterplan |
+
 ## Odoo
 
 Base: `/api/v1/workspaces/{workspace}/integrations/odoo`. Owners and administrators only.
@@ -87,6 +109,7 @@ Base: `/api/v1/public/projects/{slug}`.
 | Request | Returns |
 |---|---|
 | `GET /` | Project, masterplan with shapes, buildings with availability |
+| `GET /photos/{fileId}`, `GET /logo/{fileId}` | Photos of the project and the developer's current logo |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
 | `GET /buildings/{code}` | Floors and units |

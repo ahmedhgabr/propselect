@@ -5,6 +5,8 @@ namespace PropSelect.Application.Projects;
 public interface IPublicProjectQueries
 {
     Task<ProjectView?> GetProjectAsync(string slug, CancellationToken ct);
+    /// <summary>Null as well when the building or unit does not exist or is not public.</summary>
+    Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct);
     Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<DrawingFile?> GetFloorPlanFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<DrawingFile?> GetPhotoFileAsync(string slug, Guid fileId, CancellationToken ct);
