@@ -171,6 +171,9 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
       // No outline in the file here, so look for one in the colours.
       if (!picture.current) return setNotice(a.planLoading)
       if (picture.current !== 'unreadable') options = outlinesIn(picture.current, at)
+      // Colours also match lawns, legends and small location maps. The buildings marked so far show what is too large.
+      const sizes = Object.values(shapes).map(area)
+      if (sizes.length >= 3) options = options.filter((o) => area(o) <= 4 * Math.max(...sizes))
     }
     if (!options.length) return setNotice(a.planNothingHere)
     place(options[0], options)
