@@ -34,7 +34,7 @@ Base: `/api/v1/workspaces/{workspace}/projects/{id}/masterplan`. Reading needs a
 | `POST /draft/publish`, `POST /draft/discard` | Needs `rowVersion` |
 
 - An outdated `rowVersion` returns `409` with code `changed`. Publishing without shapes returns `409` with `noShapes`.
-- An unusable file returns `400` with one code under `errors.file`: `pdf`, `notImage`, `tooLarge`, `tooManyPixels`, `tooNarrow`, `svgTooLarge`, `svgUnreadable`, `svgNoSize` or `svgTooComplex`.
+- An unusable file returns `400` with one code under `errors.file`: `pdf` (the web app converts PDFs before sending them), `notImage`, `tooLarge`, `tooManyPixels`, `tooNarrow`, `svgTooLarge`, `svgUnreadable`, `svgNoSize` or `svgTooComplex`.
 
 ## Odoo
 

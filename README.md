@@ -2,11 +2,11 @@
 
 Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: Milestone 6 of 6.** Everything planned for the pilot is built. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
+**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 has started with PDF masterplans and copying of building shapes. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
 
 ## Run it
 
-Needs the .NET 10 SDK, Node.js 22 and Docker.
+Needs the .NET 10 SDK, Node.js 22.13 or later and Docker.
 
 1. Copy `.env.example` to `.env` and set a password. Then start SQL Server:
 
@@ -58,7 +58,7 @@ See [operations](docs/operations/README.md). Read the [threat model](docs/securi
 - **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
 - **There is no two-step sign-in**, and people cannot delete their own account.
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
-- **Masterplans can be SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB). PDF is not supported. The editor has not been tried with real developer drawings.
+- **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, buildings are drawn by hand. The editor has not been tried with real developer drawings.
 - **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.

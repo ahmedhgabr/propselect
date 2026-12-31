@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { area, labelPoint, outlinesAt, type Point } from '../masterplan/outline.ts'
+import { fits, flip, moveBy, moveTo, turn } from '../masterplan/reshape.ts'
 import { useAdmin } from './messages.ts'
 import type { BuildingItem, PlanDetails } from './types.ts'
 import { round, type Shapes } from './useAutosave.ts'
@@ -12,17 +13,20 @@ type Props = { plan: PlanDetails; fileUrl: string; buildings: BuildingItem[]; sh
 export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, status }: Props) {
   const { a, t, text, number } = useAdmin()
   const [selected, setSelected] = useState<string | null>(() => buildings.find((b) => !shapes[b.id])?.id ?? null)
-  const [tool, setTool] = useState<'pick' | 'draw'>(plan.isSvg ? 'pick' : 'draw')
+  const [tool, setTool] = useState<'pick' | 'draw' | 'copy'>(plan.isSvg ? 'pick' : 'draw')
   const [corners, setCorners] = useState<Point[]>([])
   const [hover, setHover] = useState<Point[] | null>(null)
   const [moving, setMoving] = useState<Point[] | null>(null)
   const [picked, setPicked] = useState<{ building: BuildingItem; options: Point[][]; index: number } | null>(null)
+  /** The building whose shape is copied, and how the copy is turned. Follows later changes to that shape. */
+  const [copied, setCopied] = useState<{ id: string; degrees: number; flipped: boolean } | null>(null)
   const [notice, setNotice] = useState('')
   const [past, setPast] = useState<Shapes[]>([])
   const [unit, setUnit] = useState(2) // Drawing units per screen pixel, so handles stay the same size at any zoom.
   const svg = useRef<SVGSVGElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const pressedAt = useRef({ x: 0, y: 0 })
+  const grabbedAt = useRef<Point>({ x: 0, y: 0 })
 
   const measure = () => {
     const width = svg.current?.getBoundingClientRect().width
@@ -38,6 +42,16 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
   const placed = building && shapes[building.id]
   const adding = !!building && !placed && !locked
   const points = moving ?? placed
+  const ratio = plan.width / plan.height
+  const original = copied && shapes[copied.id]
+  const copyFrom = original && buildings.find((b) => b.id === copied.id)
+  const copy = original && turn(copied.flipped ? flip(original) : original, copied.degrees, ratio)
+  // Without its original there is nothing to copy, so go back to the usual way.
+  const using = tool === 'copy' && !copy ? (plan.isSvg ? 'pick' : 'draw') : tool
+  const copyAt = (at: Point) => {
+    const next = copy && moveTo(copy, at)
+    return next && fits(next) ? next : null
+  }
 
   const update = (next: Shapes) => {
     setPast((p) => [...p.slice(-49), shapes])
@@ -55,6 +69,7 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     if (area(outline) < 0.00002) return setNotice(a.planTooSmall)
     const next = { ...shapes, [building.id]: rounded(outline) }
     update(next)
+    if (using !== 'copy') setCopied({ id: building.id, degrees: 0, flipped: false })
     // Go on to the next building that is not on the plan, so many can be placed in a row.
     const from = buildings.indexOf(building)
     choose([...buildings.slice(from + 1), ...buildings.slice(0, from)].find((b) => !next[b.id])?.id ?? building.id)
@@ -78,21 +93,44 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     const box = svg.current!.getBoundingClientRect()
     return { x: round((e.clientX - box.left) / box.width), y: round((e.clientY - box.top) / box.height) }
   }
+  const startCopy = () => {
+    if (!building) return
+    const from = buildings.indexOf(building)
+    const next = [...buildings.slice(from + 1), ...buildings.slice(0, from)].find((b) => !shapes[b.id])
+    if (!next) return
+    setCopied({ id: building.id, degrees: 0, flipped: false })
+    setTool('copy')
+    choose(next.id)
+  }
+  /** Turns the copy before it is placed, or the shape that is already on the plan. */
+  const reshape = (degrees: number, mirror = false) => {
+    setNotice('')
+    setHover(null)
+    if (adding) return copied && setCopied(mirror ? { ...copied, flipped: !copied.flipped, degrees: -copied.degrees } : { ...copied, degrees: copied.degrees + degrees })
+    if (!placed) return
+    const next = moveBy(mirror ? flip(placed) : turn(placed, degrees, ratio), 0, 0)
+    if (!fits(next)) return setNotice(a.planNoRoom)
+    saveCorners(rounded(next))
+  }
   const find = (at: Point) => (frame.current ? outlinesAt(frame.current, at) : [])
   const click = (e: MouseEvent) => {
     if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) > 6) return // The plan was dragged.
     if (!adding) return
     const at = position(e)
     setNotice('')
-    if (tool === 'draw') return setCorners([...corners, at])
+    if (using === 'draw') return setCorners([...corners, at])
+    if (using === 'copy') {
+      const next = copyAt(at)
+      return next ? place(next) : setNotice(a.planNoRoom)
+    }
     const options = find(at)
     if (!options.length) return setNotice(a.planNothingHere)
     place(options[0])
     if (options.length > 1) setPicked({ building, options, index: 0 })
   }
   const look = (e: PointerEvent) => {
-    if (!adding || tool !== 'pick' || e.pointerType !== 'mouse' || e.buttons) return
-    setHover(find(position(e))[0] ?? null)
+    if (!adding || using === 'draw' || e.pointerType !== 'mouse' || e.buttons) return
+    setHover(using === 'copy' ? copyAt(position(e)) : (find(position(e))[0] ?? null))
   }
 
   const saveCorners = (next: Point[]) => building && update({ ...shapes, [building.id]: next })
@@ -119,9 +157,37 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
     onPointerCancel: () => setMoving(null),
   })
 
+  const moveKey = (e: KeyboardEvent) => {
+    if (!placed || locked) return
+    const step = e.shiftKey ? 0.02 : 0.0025
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
+    if (!by) return
+    e.preventDefault()
+    saveCorners(rounded(moveBy(placed, by[0], by[1])))
+  }
+  const dragWhole = {
+    onPointerDown: (e: PointerEvent<SVGPolygonElement>) => {
+      if (locked || e.button !== 0 || !placed) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      grabbedAt.current = position(e)
+      setMoving(placed)
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (!moving || !placed) return
+      const at = position(e)
+      setMoving(moveBy(placed, at.x - grabbedAt.current.x, at.y - grabbedAt.current.y))
+    },
+    // A tremble while clicking is not a move.
+    onPointerUp: (e: PointerEvent) => {
+      if (moving && Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) > 4) saveCorners(rounded(moving))
+      setMoving(null)
+    },
+    onPointerCancel: () => setMoving(null),
+  }
+
   const draw = (list: Point[]) => list.map((p) => `${p.x * plan.width},${p.y * plan.height}`).join(' ')
   const count = buildings.filter((b) => shapes[b.id]).length
-  const hint = locked ? '' : !building ? a.planChoose : placed ? a.planAdjust : tool === 'pick' ? a.planPickHint : corners.length < 3 ? a.planDrawHint : a.planFinishHint
+  const hint = locked ? '' : !building ? a.planChoose : placed ? a.planAdjust : using === 'copy' ? a.planCopyHint(copyFrom!.code) : using === 'pick' ? a.planPickHint : corners.length < 3 ? a.planDrawHint : a.planFinishHint
   const box = [{ x: 0.45, y: 0.45 }, { x: 0.55, y: 0.45 }, { x: 0.55, y: 0.55 }, { x: 0.45, y: 0.55 }]
 
   return (
@@ -144,17 +210,27 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
         <div className="plan-bar">
           <p role="status"><strong><bdi>{building?.code}</bdi></strong> {notice || hint}</p>
           <div className="head-actions">
-            {adding && plan.isSvg && (
+            {adding && (plan.isSvg || copy) && (
               <div className="segments" role="group" aria-label={a.planTool}>
-                <button aria-pressed={tool === 'pick'} onClick={() => { setTool('pick'); setCorners([]); setNotice('') }}>{a.planPick}</button>
-                <button aria-pressed={tool === 'draw'} onClick={() => { setTool('draw'); setHover(null); setNotice('') }}>{a.planDraw}</button>
+                {plan.isSvg && <button aria-pressed={using === 'pick'} onClick={() => { setTool('pick'); setCorners([]); setNotice('') }}>{a.planPick}</button>}
+                {copy && <button aria-pressed={using === 'copy'} onClick={() => { setTool('copy'); setCorners([]); setHover(null); setNotice('') }}>{a.planCopyOf(copyFrom!.code)}</button>}
+                <button aria-pressed={using === 'draw'} onClick={() => { setTool('draw'); setHover(null); setNotice('') }}>{a.planDraw}</button>
               </div>
             )}
             {adding && corners.length >= 3 && <button className="button" onClick={() => place(corners)}>{a.planFinish}</button>}
             {adding && corners.length === 0 && <button className="button plain" onClick={() => {
-              place(box)
-              choose(building.id) // A box always needs adjusting, so stay on it.
-            }}>{a.planBox}</button>}
+              const middle = using === 'copy' && copyAt({ x: 0.5, y: 0.5 })
+              place(middle || box)
+              choose(building.id) // It always needs adjusting, so stay on it.
+            }}>{using === 'copy' ? a.planCopyMiddle : a.planBox}</button>}
+            {(placed || (adding && using === 'copy')) && !locked && (
+              <div className="segments icons" role="group" aria-label={a.planTurn}>
+                <button onClick={() => reshape(-5)} aria-label={a.planTurnLeft} title={a.planTurnLeft}>↺</button>
+                <button onClick={() => reshape(5)} aria-label={a.planTurnRight} title={a.planTurnRight}>↻</button>
+                <button onClick={() => reshape(0, true)} aria-label={a.planFlip} title={a.planFlip}>⇋</button>
+              </div>
+            )}
+            {placed && !locked && count < buildings.length && <button className="button plain" onClick={startCopy}>{a.planCopy}</button>}
             {placed && !locked && <button className="button plain" onClick={() => {
               const { [building.id]: _, ...rest } = shapes
               update(rest)
@@ -180,7 +256,9 @@ export function PlanEditor({ plan, fileUrl, buildings, shapes, change, locked, s
                         const c = labelPoint(outline, plan.width / plan.height)
                         return (
                           <g key={b.id} className={b.id === selected ? 'shape on' : 'shape'} onClick={() => !adding && choose(b.id)}>
-                            <polygon points={draw(outline)} />
+                            {b.id === selected && placed && !locked
+                              ? <polygon className="handle body" points={draw(outline)} tabIndex={0} role="button" aria-label={a.planMove(b.code)} onKeyDown={moveKey} {...dragWhole} />
+                              : <polygon points={draw(outline)} />}
                             <text x={c.x * plan.width} y={c.y * plan.height} fontSize={Math.min(plan.width / 45, 26 * unit)}>{b.code}</text>
                           </g>
                         )

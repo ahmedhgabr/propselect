@@ -63,7 +63,9 @@ Shapes are polygons with coordinates from 0 to 1, drawn over the picture. Availa
 
 Files are stored in SQL Server, so one backup covers everything. Only `MasterplanService` and `PublicProjectQueries` read them, so they can move to object storage later.
 
-**Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer.
+**PDF.** The server never opens a PDF. The browser of the person who uploads turns the chosen page into an SVG with pdf.js (`web/src/masterplan/pdf.ts`): a picture of the page, with its closed outlines laid over it unseen, so that a click can pick a building. Hidden layers and reviewers' comments are left out. The result is uploaded and cleaned like any other SVG. A page without outlines, such as a scan, is uploaded as a plain picture. pdf.js loads its fonts and decoders from `/pdfjs`, copied there by `vite.config.ts`. It runs without WebAssembly, because the security policy blocks it.
+
+**Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer. A placed shape can be moved, turned, mirrored and copied to other buildings (`reshape.ts`). A copy is an ordinary shape and does not follow later changes to its original.
 
 ## Odoo
 
@@ -113,3 +115,4 @@ See [operations](../operations/README.md), [threat model](../security/README.md)
 4. Masterplan upload, shape editor, preview and publishing (done)
 5. **Odoo connection with reliable delivery (done)**
 6. Pilot readiness (done): email with password reset, privacy settings and deletion, deployment behind a proxy, backups with a tested restore, monitoring, threat model
+7. PDF masterplans and copying of building shapes (done). More to be agreed

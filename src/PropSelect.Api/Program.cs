@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Api;
 using PropSelect.Api.Endpoints;
@@ -102,6 +103,8 @@ app.UseStatusCodePages();
 // The names of these files change with their content, so browsers may keep them.
 app.UseStaticFiles(new StaticFileOptions
 {
+    // Fonts and character maps of the PDF reader. Other unknown types are still refused.
+    ContentTypeProvider = new FileExtensionContentTypeProvider { Mappings = { [".bcmap"] = "application/octet-stream", [".pfb"] = "application/octet-stream" } },
     OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
 });
 app.UseRateLimiter();

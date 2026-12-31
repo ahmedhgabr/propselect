@@ -35,7 +35,7 @@
 | 29 | SkiaSharp processes pictures | Chosen | MIT licence. ImageSharp needs a paid licence for many companies |
 | 30 | Our own SVG cleaner with a list of what is allowed | Chosen | A list of what is forbidden always misses something |
 | 31 | People who manage projects edit and publish the plan | Chosen | The plan is part of the project. Excel import access does not affect it. **Confirm** |
-| 32 | PDF drawings are refused for now | Chosen | Good conversion needs a large extra component. **Ask the first customers what files they have** |
+| 32 | PDF drawings are refused for now | Replaced by 45 | Good conversion needs a large extra component. **Ask the first customers what files they have** |
 | 33 | Both of Odoo's APIs are supported | Chosen | JSON-2 needs Odoo 19, and many companies run older versions. **Ask the first customers which version and hosting they use** |
 | 34 | A table in SQL Server is the queue | Chosen | It is saved in the same transaction as the inquiry and needs no extra service |
 | 35 | Leads arrive without a salesperson | Chosen | Otherwise they would all belong to the technical user. **Confirm with a sales team** |
@@ -48,3 +48,5 @@
 | 42 | Buyers' details are kept until the developer sets a period or deletes them | Chosen | The developer decides how long, and must be able to. **Confirm the default with a lawyer** |
 | 43 | SQL Server Express in production | Chosen | Free, up to 10 GB. Developer edition is not licensed for production |
 | 44 | The database and encryption keys are backed up together, encrypted, every 6 hours for 14 days | Chosen | Neither is useful without the other. At most 6 hours of work can be lost |
+| 45 | PDFs are turned into drawings in the browser with pdf.js | Chosen | Apache-2.0. The server never has to open a PDF, a common way to attack servers. The page looks exactly as in the PDF, and outlines can still be picked |
+| 46 | A copied building shape is independent of its original | Chosen | Correcting one building must not move others |

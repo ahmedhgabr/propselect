@@ -86,12 +86,17 @@ dialog::backdrop { background: #15242e80; }
 .plan-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1.5rem; min-height: 3rem; margin-bottom: .75rem; }
 .plan-bar p { flex: 1 1 16rem; }
 .plan-bar .segments { margin: 0; }
+.plan-bar .icons button { min-width: 2.75rem; font-size: 1.15rem; line-height: 1; }
+.pdf-page { display: grid; place-items: center; height: min(60vh, 30rem); background: var(--ground); border: 1px solid var(--line); overflow: hidden; }
+.pdf-page.loading { opacity: .5; }
+.pdf-page canvas { max-width: 100%; max-height: min(60vh, 30rem); }
+.pdf-turn { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-block: .75rem; text-align: center; }
 .plan-work > .map + p { margin-top: .6rem; }
 .map-sheet iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .map.editing .shape polygon { fill: #2b7fd4; fill-opacity: .22; stroke: #2b7fd4; stroke-width: calc(2px * var(--unit)); }
 .map.editing .shape.on polygon { fill: var(--available); fill-opacity: .3; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
 .map.editing .shape { cursor: pointer; }
-.map.editing .shape text { fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: calc(4px * var(--unit)); }
+.map.editing .shape text { pointer-events: none; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: calc(4px * var(--unit)); }
 .map.editing.adding svg { cursor: crosshair; }
 .map.editing.adding .shape { pointer-events: none; }
 .map.editing .hover { fill: var(--available); fill-opacity: .35; stroke: var(--available); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
@@ -103,6 +108,8 @@ dialog::backdrop { background: #15242e80; }
 .map.editing .touch { fill: transparent; }
 .map.editing .dot { fill: #fff; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
 .map.editing g.handle:focus-visible .dot { fill: #2b7fd4; stroke: #fff; }
+.map.editing .body { cursor: move; touch-action: none; outline: none; }
+.map.editing .body:focus-visible { stroke-dasharray: calc(8px * var(--unit)) calc(4px * var(--unit)); fill-opacity: .5; }
 .map.editing .between { fill: var(--available); cursor: copy; }
 @media (min-width: 900px) {
   .plan-editor { grid-template-columns: 17rem minmax(0, 1fr); }
