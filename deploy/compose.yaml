@@ -1,0 +1,119 @@
+# The whole service on one Linux server. See docs/operations/README.md.
+# Not "propselect": that is what the development database uses, and one would replace the other.
+name: propselect-live
+
+x-limits: &limits
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+x-app: &app
+  image: propselect
+  build: ..
+  read_only: true
+  tmpfs: ["/tmp:size=512m"]
+  cap_drop: [ALL]
+
+x-database: &database
+  ConnectionStrings__PropSelect: "Server=sql;Database=PropSelect;User Id=propselect_app;Password='${DB_APP_PASSWORD:?}';TrustServerCertificate=True"
+
+services:
+  proxy:
+    <<: *limits
+    image: caddy:2
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks: [web]
+    depends_on: [app]
+
+  app:
+    <<: [*app, *limits]
+    environment:
+      <<: *database
+      App__PublicUrl: https://${SITE_HOST:?}
+      Proxy__Network: 172.31.250.0/24
+      DataProtection__Path: /keys
+      Backups__SuccessFile: /backup-state/success
+      Accounts__RegistrationCode: ${REGISTRATION_CODE:?}
+      Email__Host: ${EMAIL_HOST:?}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Security: ${EMAIL_SECURITY:-StartTls}
+      Email__User: ${EMAIL_USER:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:?}
+    volumes:
+      - keys:/keys
+      - backup-state:/backup-state:ro
+    networks: [web, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Updates the database before each new version starts. The app itself has no right to.
+  migrate:
+    <<: *app
+    command: [migrate]
+    environment:
+      <<: *database
+      ConnectionStrings__Admin: "Server=sql;Database=PropSelect;User Id=sa;Password='${DB_ADMIN_PASSWORD:?}';TrustServerCertificate=True"
+    networks: [data]
+    depends_on:
+      sql: { condition: service_healthy }
+
+  sql:
+    <<: *limits
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express # Free for production, up to 10 GB. Developer edition is not licensed for it.
+      MSSQL_SA_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+    volumes:
+      - database:/var/opt/mssql
+      - backup-work:/work
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  backup:
+    <<: *limits
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    user: root
+    entrypoint: ["/bin/bash", "/backup.sh"]
+    command: [loop]
+    environment:
+      SQLCMDPASSWORD: ${DB_ADMIN_PASSWORD:?}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-6}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+      - backup-work:/work
+      - backup-state:/state
+      - keys:/keys
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+networks:
+  web:
+    ipam:
+      config: [{ subnet: 172.31.250.0/24 }]
+  # No way in or out: the database cannot be reached from the internet, nor reach it.
+  data:
+    internal: true
+
+volumes:
+  database:
+  keys:
+  certificates:
+  backup-work:
+  backup-state:

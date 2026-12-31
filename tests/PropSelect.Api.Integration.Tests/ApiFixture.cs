@@ -24,10 +24,11 @@ public sealed class ApiFixture : IAsyncLifetime
         Factory = CreateFactory(1000);
     }
 
+    public string ConnectionString => _connectionString;
     public WebApplicationFactory<Program> Factory { get; }
 
     /// <summary>Development mode applies the migration and adds the sample project.</summary>
-    public WebApplicationFactory<Program> CreateFactory(int inquiriesPerMinute, int accountRequestsPerMinute = 100_000, bool allowPrivateCrm = true) =>
+    public WebApplicationFactory<Program> CreateFactory(int inquiriesPerMinute, int accountRequestsPerMinute = 100_000, bool allowPrivateCrm = true, Action<IWebHostBuilder>? change = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Development");
@@ -36,6 +37,8 @@ public sealed class ApiFixture : IAsyncLifetime
             b.UseSetting("Crm:AllowPrivateAddresses", allowPrivateCrm.ToString());
             b.UseSetting("RateLimits:InquiriesPerMinute", inquiriesPerMinute.ToString());
             b.UseSetting("RateLimits:AccountRequestsPerMinute", accountRequestsPerMinute.ToString());
+            b.UseSetting("RateLimits:PublicReadsPerMinute", "100000");
+            change?.Invoke(b);
         });
 
     /// <summary>Without a workspace, tenant-owned sets are empty unless a test ignores the filter.</summary>

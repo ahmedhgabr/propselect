@@ -3,7 +3,7 @@ import type { Result } from './api.ts'
 import { Dialog, Form, type Field, type Values } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 
-export type DialogState = { title: string; fields: Field[]; submitLabel?: string; submit: (values: Values) => Promise<Result<unknown>>; done?: (data: unknown) => void }
+export type DialogState = { title: string; text?: string; fields: Field[]; submitLabel?: string; submit: (values: Values) => Promise<Result<unknown>>; done?: (data: unknown) => void }
 
 /** Shows one dialog at a time and reloads the page's data after each attempt that may have changed it. */
 export function useFormDialog(reload: () => void) {
@@ -12,6 +12,7 @@ export function useFormDialog(reload: () => void) {
   const close = () => setState(null)
   const dialog = state && (
     <Dialog title={state.title} onClose={close}>
+      {state.text && <p>{state.text}</p>}
       <Form
         fields={state.fields}
         submitLabel={state.submitLabel ?? a.save}

@@ -17,6 +17,10 @@ public static class AccountEndpoints
 
         var open = group.MapGroup("").RequireRateLimiting(AccountRateLimit);
         open.MapPost("/register", (RegisterInput input, AccountService accounts, CancellationToken ct) => accounts.RegisterAsync(input, ct));
+        open.MapGet("/options", (AccountService accounts) => accounts.Options);
+        open.MapPost("/password/forgot", (ForgotInput input, AccountService accounts) => accounts.ForgotPasswordAsync(input));
+        open.MapPost("/password/reset", (EmailLinkInput input, AccountService accounts) => accounts.ResetPasswordAsync(input));
+        open.MapPost("/confirm", (EmailLinkInput input, AccountService accounts) => accounts.ConfirmEmailAsync(input));
         open.MapPost("/login", (LoginInput input, AccountService accounts) => accounts.LoginAsync(input));
         // The secret travels in the body, never in the address, so it stays out of server logs.
         open.MapPost("/invitation", (AcceptInvitationInput input, AccountService accounts, CancellationToken ct) => accounts.PreviewInvitationAsync(input.Token, ct));

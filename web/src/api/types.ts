@@ -15,7 +15,11 @@ export type ProjectView = {
   inventoryUpdatedAt: string | null
   masterplan: Masterplan | null
   buildings: Building[]
+  developer: Developer
 }
+
+/** Who receives a buyer's details. */
+export type Developer = { name: string; policyUrl: string | null }
 
 export type Unit = {
   number: string
@@ -54,4 +58,5 @@ export type UnitView = {
   floorPlanUrl: string | null
   updatedAt: string
   paymentOptions: PaymentOption[]
+  developer: Developer
 }

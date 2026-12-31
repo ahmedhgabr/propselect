@@ -2,7 +2,7 @@
 
 Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: Milestone 5 of 6.** Buyer pages, workspace management, Excel import, the masterplan editor and the Odoo connection work. **Not ready for real customers or real buyer data.**
+**Status: Milestone 6 of 6.** Everything planned for the pilot is built. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
 
 ## Run it
 
@@ -49,15 +49,19 @@ export PROPSELECT_TEST_SQL="Server=127.0.0.1,14333;User Id=sa;Password=$MSSQL_SA
 dotnet test
 ```
 
+## Put it online
+
+See [operations](docs/operations/README.md). Read the [threat model](docs/security/README.md) and [privacy notes](docs/privacy/README.md) first.
+
 ## Known limits
 
-- **No password reset and no email checks.** Both need an email service, planned for Milestone 6.
-- **Invitations are links you send yourself**, for the same reason.
+- **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
+- **There is no two-step sign-in**, and people cannot delete their own account.
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
 - **Masterplans can be SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB). PDF is not supported. The editor has not been tried with real developer drawings.
 - **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
-- **Losing the server's encryption keys means entering every Odoo key again.** Storing them safely is part of Milestone 6. Until then they are in ASP.NET Core's default folder.
+- **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
 - **Floor plans of unit types cannot be uploaded yet.** Only the sample project has them.
 
 ## Layout
@@ -69,4 +73,5 @@ dotnet test
 | `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data |
 | `src/PropSelect.Api` | HTTP endpoints |
 | `web` | React buyer pages, and management screens in `web/src/admin` |
-| `docs` | Decisions, database, API and roadmap |
+| `deploy` | Production setup, backup and restore |
+| `docs` | Decisions, database, API, operations, security, privacy and roadmap |

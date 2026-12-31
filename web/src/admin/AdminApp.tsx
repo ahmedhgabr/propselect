@@ -3,13 +3,14 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } fr
 import { NotFound } from '../components/Status.tsx'
 import { send, signedOutEvent } from './api.ts'
 import './admin.css'
-import { JoinPage, LoginPage, RegisterPage } from './AccountPages.tsx'
+import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { OdooAdmin } from './OdooAdmin.tsx'
+import { PrivacyAdmin } from './PrivacyAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
 import { SessionContext, useSession, useTitle, WorkspaceContext } from './session.ts'
 import { Notice, Shell, TopBar } from './Shell.tsx'
@@ -67,6 +68,9 @@ export default function AdminApp() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/forgot" element={<ForgotPage />} />
+        <Route path="/reset" element={<ResetPage />} />
+        <Route path="/confirm" element={<ConfirmPage />} />
         <Route path="/w" element={<ChooseWorkspace />} />
         <Route path="/w/:workspace/*" element={<WorkspaceRoutes />} />
       </Routes>
@@ -119,6 +123,7 @@ function WorkspaceRoutes() {
           <Route path="unit-types" element={<UnitTypesAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />
+          <Route path="privacy" element={<PrivacyAdmin />} />
           <Route path="team" element={<TeamAdmin />} />
           <Route path="activity" element={<ActivityAdmin />} />
           <Route path="*" element={<Notice title={t.notFoundTitle} text={a.errors.gone} />} />

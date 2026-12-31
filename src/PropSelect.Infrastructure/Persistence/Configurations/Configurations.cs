@@ -9,6 +9,7 @@ using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
 
 namespace PropSelect.Infrastructure.Persistence.Configurations;
@@ -238,5 +239,16 @@ internal sealed class CrmDeliveryConfiguration : IEntityTypeConfiguration<CrmDel
         b.HasIndex(x => new { x.NextAttemptAt, x.TenantId }).HasFilter("[Status] = 'Waiting'").HasDatabaseName("IX_CrmDeliveries_Queue");
         b.HasOne<Inquiry>().WithMany().HasForeignKey(x => new { x.TenantId, x.InquiryId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PrivacySettingsConfiguration : IEntityTypeConfiguration<PrivacySettings>
+{
+    public void Configure(EntityTypeBuilder<PrivacySettings> b)
+    {
+        b.ToTable("PrivacySettings");
+        b.Property(x => x.PolicyUrl).HasMaxLength(300);
+        b.HasIndex(x => x.TenantId).IsUnique();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -21,6 +21,7 @@
 .rows li > :first-child { flex: 1 1 14rem; }
 .row-actions { display: flex; gap: 1rem; justify-content: flex-end; white-space: nowrap; }
 .link.danger { color: var(--danger); }
+.to-start { justify-self: start; align-self: start; text-align: start; }
 .tag.published { background: var(--available); border-color: var(--available); color: #fff; }
 .tag.draft, .tag.notForSale { color: var(--muted); border-style: dashed; }
 

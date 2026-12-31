@@ -14,6 +14,7 @@ using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
 using PropSelect.Infrastructure.Identity;
 
@@ -39,12 +40,13 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<Inquiry> Inquiries => Set<Inquiry>();
     public DbSet<CrmConnection> CrmConnections => Set<CrmConnection>();
     public DbSet<CrmDelivery> CrmDeliveries => Set<CrmDelivery>();
+    public DbSet<PrivacySettings> PrivacySettings => Set<PrivacySettings>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>Read by the query filters. Empty matches nothing, so forgetting to enter a workspace returns no rows.</summary>
     private Guid? CurrentTenantId => tenant.TenantId;
 
-    /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in, setup and background sending, which apply their own rules.</summary>
+    /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in, setup and background jobs, which apply their own rules.</summary>
     internal IQueryable<T> AcrossTenants<T>() where T : class, ITenantOwned => Set<T>().IgnoreQueryFilters([TenantFilter]);
 
     protected override void OnModelCreating(ModelBuilder builder)

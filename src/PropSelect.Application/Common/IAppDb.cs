@@ -6,6 +6,7 @@ using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Common;
@@ -25,6 +26,7 @@ public interface IAppDb
     DbSet<Inquiry> Inquiries { get; }
     DbSet<CrmConnection> CrmConnections { get; }
     DbSet<CrmDelivery> CrmDeliveries { get; }
+    DbSet<PrivacySettings> PrivacySettings { get; }
     DbSet<Membership> Memberships { get; }
     DbSet<Invitation> Invitations { get; }
     DbSet<AuditEntry> AuditEntries { get; }
@@ -42,6 +44,7 @@ public interface IAppDb
 public interface IUserDirectory
 {
     Task<IReadOnlyDictionary<Guid, UserInfo>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+    Task<string> WorkspaceNameAsync(Guid tenantId, CancellationToken ct);
 }
 
 public sealed record UserInfo(string FullName, string Email);

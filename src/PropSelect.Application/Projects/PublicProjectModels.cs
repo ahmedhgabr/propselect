@@ -6,7 +6,10 @@ namespace PropSelect.Application.Projects;
 
 public sealed record ProjectView(
     string Slug, LocalizedText Name, LocalizedText Location, string Currency, bool ShowPrices,
-    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings);
+    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer);
+
+/// <summary>Who receives a buyer's details.</summary>
+public sealed record DeveloperView(string Name, string? PolicyUrl);
 
 public sealed record MasterplanView(string ImageUrl, int Width, int Height, IReadOnlyList<ShapeView> Shapes);
 public sealed record ShapeView(string BuildingCode, IReadOnlyList<PlanPoint> Points);
@@ -23,7 +26,7 @@ public sealed record UnitSummary(
 
 public sealed record UnitView(
     UnitSummary Unit, string BuildingCode, LocalizedText BuildingName, string Currency, bool ShowPrices,
-    string? FloorPlanUrl, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions);
+    string? FloorPlanUrl, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions, DeveloperView Developer);
 
 public sealed record PaymentOption(
     decimal DownPaymentPercent, int Years, decimal DownPayment, int InstallmentCount, decimal Installment);

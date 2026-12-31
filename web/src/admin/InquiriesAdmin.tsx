@@ -4,6 +4,7 @@ import { send, useLoad } from './api.ts'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
+import { useFormDialog } from './useFormDialog.tsx'
 import { inquiryStatuses, type InquiryPage } from './types.ts'
 
 export function InquiriesAdmin() {
@@ -14,6 +15,7 @@ export function InquiriesAdmin() {
   const status = inquiryStatuses.find((s) => s === params.get('status'))
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const load = useLoad<InquiryPage>(`${w.api}/inquiries?page=${page}${status ? `&status=${status}` : ''}`)
+  const form = useFormDialog(load.reload)
   const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
 
   async function change(id: string, next: string) {
@@ -48,10 +50,12 @@ export function InquiriesAdmin() {
                 {inquiryStatuses.map((s) => <option key={s} value={s}>{a.inquiryStatus[s]}</option>)}
               </select>
               {i.message && <p dir="auto">{i.message}</p>}
+              {w.can('managePrivacy') && <button className="link danger small to-start" onClick={() => form.open({ title: a.deleteInquiryAsk(i.fullName), text: i.crmStatus === 'sent' ? a.deleteInquiryOdoo : undefined, fields: [], submitLabel: a.deleteInquiry, submit: () => send('DELETE', `${w.api}/inquiries/${i.id}`) })}>{a.deleteInquiry}<span className="hidden">: {i.fullName}</span></button>}
             </li>
           ))}
         </ul>
       )}
+      {form.dialog}
       {d && pages > 1 && (
         <div className="pager">
           <button className="button plain" disabled={page <= 1} onClick={() => go(status, page - 1)}>{a.previous}</button>

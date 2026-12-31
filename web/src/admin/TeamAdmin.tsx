@@ -8,12 +8,13 @@ import { importLevels, roles, type ActivityPage, type Role, type Team } from './
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function TeamAdmin() {
-  const { a, dateTime } = useAdmin()
+  const { a, lang, dateTime } = useAdmin()
   const w = useWorkspace()
   const session = useSession()
   const load = useLoad<Team>(`${w.api}/team`)
   const form = useFormDialog(load.reload)
   const [link, setLink] = useState('')
+  const [invited, setInvited] = useState('')
   const [copied, setCopied] = useState(false)
   const team = load.data
   if (!team) return <Pending load={load} />
@@ -29,15 +30,21 @@ export function TeamAdmin() {
     <>
       <PageHead title={a.team}>
         <button className="button" onClick={() => form.open({
-          title: a.invite, submitLabel: a.inviteMake,
+          title: a.invite, submitLabel: a.inviteSend,
           fields: [{ name: 'email', label: a.email, type: 'email', dir: 'ltr' }, roleField('viewer')],
-          submit: (v) => send('POST', `${w.api}/team/invitations`, v),
+          submit: async (v) => {
+            const r = await send<{ token: string | null }>('POST', `${w.api}/team/invitations`, { ...v, language: lang })
+            return r.ok ? { ...r, data: { ...r.data, email: v.email } } : r
+          },
           done: (d) => {
+            const { token, email } = d as { token: string | null; email: string }
             setCopied(false)
-            setLink(`${location.origin}/join#${(d as { token: string }).token}`)
+            setInvited(token ? '' : email)
+            if (token) setLink(`${location.origin}/join#${token}`)
           },
         })}>{a.invite}</button>
       </PageHead>
+      {invited && <p className="note" role="status">{a.invitedText(invited)}</p>}
       <ul className="rows">
         {team.members.map((m) => (
           <li key={m.id}>

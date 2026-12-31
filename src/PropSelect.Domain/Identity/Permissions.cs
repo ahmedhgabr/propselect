@@ -2,7 +2,7 @@ namespace PropSelect.Domain.Identity;
 
 public enum MemberRole { Owner, Administrator, ProjectManager, SalesManager, Viewer }
 
-public enum Permission { View, ManageProjects, ChangeOffers, HandleInquiries, ManageTeam, ManageIntegrations }
+public enum Permission { View, ManageProjects, ChangeOffers, HandleInquiries, ManageTeam, ManageIntegrations, ManagePrivacy }
 
 /// <summary>What a member may change by importing a file. Set per person, apart from the role.</summary>
 public enum ImportAccess
@@ -28,7 +28,7 @@ public static class Permissions
         Permission.ChangeOffers => role is not MemberRole.Viewer,
         // Inquiries hold buyers' personal details, so only those who answer them see them.
         Permission.HandleInquiries => role is MemberRole.Owner or MemberRole.Administrator or MemberRole.SalesManager,
-        Permission.ManageTeam or Permission.ManageIntegrations => role is MemberRole.Owner or MemberRole.Administrator,
+        Permission.ManageTeam or Permission.ManageIntegrations or Permission.ManagePrivacy => role is MemberRole.Owner or MemberRole.Administrator,
         _ => false,
     };
 }

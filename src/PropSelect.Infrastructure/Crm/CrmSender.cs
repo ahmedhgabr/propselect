@@ -9,6 +9,7 @@ using PropSelect.Domain.Crm;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Projects;
+using PropSelect.Infrastructure.Operations;
 using PropSelect.Infrastructure.Persistence;
 
 namespace PropSelect.Infrastructure.Crm;
@@ -17,7 +18,7 @@ namespace PropSelect.Infrastructure.Crm;
 /// Sends waiting inquiries in the background. Several servers may run it at once: each inquiry is claimed first,
 /// and if a server stops halfway, the claim runs out and another one tries again. Sending twice is harmless.
 /// </summary>
-internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretStore secrets, TimeProvider clock, IConfiguration configuration, ILogger<CrmSender> log) : BackgroundService
+internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretStore secrets, TimeProvider clock, IConfiguration configuration, SenderPulse pulse, ILogger<CrmSender> log) : BackgroundService
 {
     /// <summary>Longer than the slowest send.</summary>
     private static readonly TimeSpan Claim = TimeSpan.FromMinutes(2);
@@ -33,6 +34,7 @@ internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretSt
             try
             {
                 await SendDueAsync(ct);
+                pulse.Beat();
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

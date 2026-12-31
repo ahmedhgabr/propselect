@@ -1,13 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { newId, sendInquiry } from '../api/client.ts'
-import type { InquiryType } from '../api/types.ts'
+import type { Developer, InquiryType } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 
-type Props = { slug: string; title: string; subject: string; buildingCode?: string; unitNumber?: string }
+type Props = { slug: string; title: string; subject: string; developer: Developer; buildingCode?: string; unitNumber?: string }
 
 const types: InquiryType[] = ['callback', 'siteVisit', 'information']
 
-export function InquiryForm({ slug, title, subject, buildingCode, unitNumber }: Props) {
+export function InquiryForm({ slug, title, subject, developer, buildingCode, unitNumber }: Props) {
   const { t, lang } = useLanguage()
   const id = useId()
   const submissionId = useRef<string>(null) // Kept across retries so the server saves one request.
@@ -100,7 +100,7 @@ export function InquiryForm({ slug, title, subject, buildingCode, unitNumber }: 
         </div>
         {failure && <p className="error" role="alert">{failure}</p>}
         <button className="button" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
-        <p className="muted small">{t.privacy}</p>
+        <p className="muted small">{t.privacy(developer.name)}{developer.policyUrl && <> <a href={developer.policyUrl} target="_blank" rel="noopener noreferrer">{t.privacyPolicy}</a></>}</p>
       </form>
     </section>
   )

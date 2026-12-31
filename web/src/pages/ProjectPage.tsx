@@ -51,7 +51,7 @@ export function ProjectPage() {
         </section>
       </div>
       <div className="narrow">
-        <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} />
+        <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} />
       </div>
     </Layout>
   )

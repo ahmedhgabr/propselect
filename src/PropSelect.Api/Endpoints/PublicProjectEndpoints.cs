@@ -6,10 +6,11 @@ namespace PropSelect.Api.Endpoints;
 public static class PublicProjectEndpoints
 {
     public const string InquiryRateLimit = "inquiries";
+    public const string ReadRateLimit = "publicReads";
 
     public static void MapPublicProjects(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/public/projects/{slug}").WithTags("Public projects");
+        var group = app.MapGroup("/api/v1/public/projects/{slug}").WithTags("Public projects").RequireRateLimiting(ReadRateLimit);
 
         group.MapGet("/", async (string slug, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetProjectAsync(slug, ct))).Produces<ProjectView>();

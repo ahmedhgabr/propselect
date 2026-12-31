@@ -8,13 +8,19 @@ namespace PropSelect.Application.Team;
 public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, ImportAccess ImportAccess, DateTime JoinedAt, bool IsYou);
 public sealed record InvitationItem(Guid Id, string Email, MemberRole Role, DateTime ExpiresAt);
 public sealed record TeamView(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations);
-public sealed record InvitationInput(string? Email, MemberRole? Role);
+public sealed record InvitationInput(string? Email, MemberRole? Role, string? Language = null);
+
+public interface IInvitationMail
+{
+    bool Enabled { get; }
+    void Invite(string email, string workspaceName, string token, string? language);
+}
 
 public sealed record ActivityItem(Guid Id, DateTime At, string UserName, AuditAction Action, string EntityType, string Label, string? Changes);
 
 public sealed record ActivityPage(IReadOnlyList<ActivityItem> Items, bool HasMore);
 
-public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
+public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirectory users, IInvitationMail mail, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -30,8 +36,11 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
             invitations);
     }
 
-    /// <summary>Returns the secret for the link. It cannot be read again later.</summary>
-    public async Task<string> InviteAsync(InvitationInput input, CancellationToken ct)
+    /// <summary>
+    /// Emails the link and returns nothing: following it proves who owns the address, so the inviter must not have it.
+    /// Without a mail server it returns the link's secret, to be passed on by hand. It cannot be read again later.
+    /// </summary>
+    public async Task<string?> InviteAsync(InvitationInput input, CancellationToken ct)
     {
         var tenantId = context.Demand(Permission.ManageTeam);
         var email = input.Email?.Trim().ToLowerInvariant() ?? "";
@@ -51,7 +60,9 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         var token = Invitation.NewToken();
         db.Invitations.Add(new Invitation(tenantId, email, input.Role.Value, token, Now));
         await db.SaveAsync(ct);
-        return token;
+        if (!mail.Enabled) return token;
+        mail.Invite(email, await users.WorkspaceNameAsync(tenantId, ct), token, input.Language);
+        return null;
     }
 
     public async Task RevokeInvitationAsync(Guid id, CancellationToken ct)

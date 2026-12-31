@@ -42,3 +42,9 @@
 | 36 | Sending again never changes an existing lead | Chosen | The sales team's edits matter more |
 | 37 | Inquiries from before the connection are not sent | Chosen | They may already be in Odoo, entered by hand. **Confirm** |
 | 38 | Only owners and administrators manage the Odoo connection | Chosen | It gives access to another system |
+| 39 | Containers on one Linux server, with any SMTP service | Chosen | Works with any hosting company. **Confirm where to host and which email service** |
+| 40 | Creating a workspace needs a code during the pilot | Chosen | Each workspace can publish pages on our domain. `Accounts:OpenRegistration` changes it |
+| 41 | Invitations are only emailed, never shown to the inviter | Chosen | Otherwise an administrator could confirm an address that is not theirs |
+| 42 | Buyers' details are kept until the developer sets a period or deletes them | Chosen | The developer decides how long, and must be able to. **Confirm the default with a lawyer** |
+| 43 | SQL Server Express in production | Chosen | Free, up to 10 GB. Developer edition is not licensed for production |
+| 44 | The database and encryption keys are backed up together, encrypted, every 6 hours for 14 days | Chosen | Neither is useful without the other. At most 6 hours of work can be lost |

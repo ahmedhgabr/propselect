@@ -24,6 +24,7 @@ erDiagram
   Units |o--o{ Inquiries : "may concern"
   Tenants ||--o| CrmConnections : "sends through"
   Inquiries ||--o| CrmDeliveries : "is sent as"
+  Tenants ||--o| PrivacySettings : promises
 ```
 
 | Rule | Enforced by |
@@ -39,6 +40,7 @@ erDiagram
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
 | CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
+| One set of privacy settings per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
 `FloorId` is empty for villas. An empty price means "on request". Deletes never cascade.

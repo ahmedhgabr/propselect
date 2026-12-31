@@ -738,6 +738,30 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.ToTable("PlanFiles");
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Privacy.PrivacySettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("KeepInquiriesMonths")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PolicyUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("PrivacySettings", (string)null);
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Projects.PaymentPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1122,6 +1146,15 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Masterplans.PlanFile", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Identity.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Privacy.PrivacySettings", b =>
                 {
                     b.HasOne("PropSelect.Domain.Identity.Tenant", null)
                         .WithMany()

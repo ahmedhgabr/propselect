@@ -91,6 +91,20 @@ Inquiry + CrmDelivery ──(one transaction)──► SQL Server ──► CrmS
 
 Another CRM would implement `ICrm`.
 
+## Accounts and email
+
+- `AccountMail` writes the three emails: confirmation, new password, invitation. `Mailer` sends them over SMTP in the background, so a page's speed never reveals whether an account exists. The queue is in memory: a restart can lose a message, and people can ask for it again.
+- Links use `App:PublicUrl`, never the request's `Host` header. Their secrets come after `#`, which browsers do not send to servers.
+- Confirming an address needs the link **and** the password. Otherwise someone could register another person's address, wait for them to open the link, and share the account.
+- With email on, an invitation's link goes only to the invited person. Following it proves they own the address.
+- **Without a mail server** (development only) addresses are not checked, and invitation links are shown to the inviter. Production refuses to start that way.
+
+## Running it
+
+One container serves the API and the web app. `Hosting.cs` holds what the public internet requires: trusted proxy, security headers, visitor addresses. `Production.Demand` refuses to start with unsafe settings. `dotnet PropSelect.Api.dll migrate` updates the database with an administrator's account, and the app itself runs with one that can only read and write rows.
+
+See [operations](../operations/README.md), [threat model](../security/README.md) and [privacy](../privacy/README.md).
+
 ## Roadmap
 
 1. Buyer journey on a sample project (done)
@@ -98,4 +112,4 @@ Another CRM would implement `ICrm`.
 3. Excel import with a preview of changes (done)
 4. Masterplan upload, shape editor, preview and publishing (done)
 5. **Odoo connection with reliable delivery (done)**
-6. Pilot readiness: threat model, email service with password reset, shared and backed-up storage for the keys that protect sign-in cookies and Odoo keys, forwarded headers behind a proxy, backups, monitoring, deployment, privacy review
+6. Pilot readiness (done): email with password reset, privacy settings and deletion, deployment behind a proxy, backups with a tested restore, monitoring, threat model

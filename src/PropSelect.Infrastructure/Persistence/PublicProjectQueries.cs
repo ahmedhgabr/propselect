@@ -4,6 +4,7 @@ using PropSelect.Application.Projects;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
 
 namespace PropSelect.Infrastructure.Persistence;
@@ -54,7 +55,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             {
                 var s = stats.GetValueOrDefault(b.Id);
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
-            })]);
+            })], await DeveloperAsync(project.TenantId, ct));
     }
 
     public async Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct)
@@ -105,8 +106,11 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options);
+            row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project.TenantId, ct));
     }
+
+    private Task<DeveloperView> DeveloperAsync(Guid tenantId, CancellationToken ct) => db.Tenants.Where(t => t.Id == tenantId)
+        .Select(t => new DeveloperView(t.Name, db.AcrossTenants<PrivacySettings>().Where(p => p.TenantId == t.Id).Select(p => p.PolicyUrl).SingleOrDefault())).SingleAsync(ct);
 
     private sealed class UnitRow
     {

@@ -1,0 +1,16 @@
+{
+	admin off
+}
+
+{$SITE_HOST} {
+	request_body {
+		max_size 25MB
+	}
+	# Only files that are the same for everyone. Compressing private answers can leak them.
+	@static path /assets/*
+	encode @static zstd gzip
+	reverse_proxy app:8080 {
+		# While a new version starts, visitors wait a few seconds instead of seeing an error.
+		lb_try_duration 30s
+	}
+}

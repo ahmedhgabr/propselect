@@ -5,6 +5,7 @@ using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
 using PropSelect.Application.Masterplans;
+using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
 using PropSelect.Domain.Crm;
@@ -20,7 +21,7 @@ public sealed record DraftInput(int Version);
 public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes);
 public sealed record DraftVersion(string? RowVersion);
 public sealed record CreatedId(Guid Id);
-public sealed record InvitationToken(string Token);
+public sealed record InvitationToken(string? Token);
 
 /// <summary>Signed-in API. Permissions are checked in the use cases, not here.</summary>
 public static class WorkspaceEndpoints
@@ -94,6 +95,11 @@ public static class WorkspaceEndpoints
         w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(Status<InquiryStatus>(status), page ?? 1, ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
 
+        w.MapDelete("/inquiries/{id:guid}", (Guid id, InquiryInbox s, CancellationToken ct) => s.DeleteAsync(id, ct));
+
+        w.MapGet("/privacy", (PrivacyService s, CancellationToken ct) => s.GetAsync(ct));
+        w.MapPut("/privacy", (PrivacyInput input, PrivacyService s, CancellationToken ct) => s.ChangeAsync(input, ct));
+
         var odoo = w.MapGroup("/integrations/odoo");
         odoo.MapGet("/", (CrmService s, CancellationToken ct) => s.GetAsync(ct));
         odoo.MapDelete("/", (CrmService s, CancellationToken ct) => s.DisconnectAsync(ct));
@@ -108,7 +114,8 @@ public static class WorkspaceEndpoints
         calls.MapPut("/settings", (CrmSettingsInput input, CrmService s, CancellationToken ct) => s.ChangeSettingsAsync(input, ct));
 
         w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
-        w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)));
+        w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
+            .RequireRateLimiting(AccountEndpoints.AccountRateLimit); // Each one sends an email.
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
         w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));

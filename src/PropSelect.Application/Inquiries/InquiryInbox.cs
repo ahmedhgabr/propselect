@@ -44,4 +44,14 @@ public sealed class InquiryInbox(IAppDb db, ITenantContext context)
         inquiry.ChangeStatus(status);
         await db.SaveAsync(ct);
     }
+
+    /// <summary>For a buyer who asks to be forgotten. A lead already in the CRM stays there and must be deleted there.</summary>
+    public async Task DeleteAsync(Guid id, CancellationToken ct)
+    {
+        context.Demand(Permission.ManagePrivacy);
+        var inquiry = await db.Inquiries.SingleOrDefaultAsync(i => i.Id == id, ct) ?? throw new NotFoundException();
+        db.CrmDeliveries.RemoveRange(await db.CrmDeliveries.Where(d => d.InquiryId == id).ToListAsync(ct));
+        db.Inquiries.Remove(inquiry);
+        await db.SaveAsync(ct);
+    }
 }

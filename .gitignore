@@ -3,7 +3,9 @@ obj/
 node_modules/
 dist/
 .env
+!.env.example
 *.user
 .vs/
 TestResults/
 *.tsbuildinfo
+deploy/backups/

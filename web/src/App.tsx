@@ -13,7 +13,7 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0) // Returns a promise in newer browsers, so it must not be the effect's result.
   }, [pathname])
-  if (/^\/(w|login|register|join)(\/|$)/.test(pathname)) return <Suspense fallback={null}><AdminApp /></Suspense>
+  if (/^\/(w|login|register|join|forgot|reset|confirm)(\/|$)/.test(pathname)) return <Suspense fallback={null}><AdminApp /></Suspense>
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/w" replace />} />

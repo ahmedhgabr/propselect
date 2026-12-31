@@ -22,7 +22,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const w = useWorkspace()
   const links: [string, string, Permission][] = [
     ['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries'], ['unit-types', a.unitTypes, 'view'],
-    ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['activity', a.activity, 'manageTeam'],
+    ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ]
   return (
     <>

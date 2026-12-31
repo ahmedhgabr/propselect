@@ -11,10 +11,12 @@ using PropSelect.Application.Inquiries;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inventory;
 using PropSelect.Application.Masterplans;
+using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
 using PropSelect.Infrastructure;
 using PropSelect.Infrastructure.Identity;
+using PropSelect.Infrastructure.Operations;
 using PropSelect.Infrastructure.Persistence;
 using PropSelect.Infrastructure.Persistence.Seed;
 
@@ -24,7 +26,19 @@ var connectionString = builder.Configuration.GetConnectionString("PropSelect");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Set the connection string in the ConnectionStrings__PropSelect environment variable.");
 
-builder.Services.AddInfrastructure(connectionString);
+if (args is ["migrate"])
+{
+    await Production.MigrateAsync(builder.Configuration);
+    return;
+}
+if (!builder.Environment.IsDevelopment())
+{
+    Production.Demand(builder.Configuration);
+    builder.Logging.ClearProviders().AddJsonConsole(o => o.UseUtcTimestamp = true);
+}
+
+builder.Services.AddInfrastructure(connectionString, builder.Configuration);
+builder.Services.AddTrustedProxy(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
@@ -34,6 +48,7 @@ builder.Services.AddScoped<MasterplanService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<CrmService>();
+builder.Services.AddScoped<PrivacyService>();
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(o =>
@@ -61,9 +76,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Counted per network address. Behind a proxy, forwarded headers must be configured first (Milestone 6).
     void Limit(string policy, string setting, int perMinute) => o.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        context.Visitor(),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue($"RateLimits:{setting}", perMinute),
@@ -71,21 +85,33 @@ builder.Services.AddRateLimiter(o =>
         }));
     Limit(PublicProjectEndpoints.InquiryRateLimit, "InquiriesPerMinute", 10);
     Limit(AccountEndpoints.AccountRateLimit, "AccountRequestsPerMinute", 20);
+    // Generous: many phones share one address on Egyptian mobile networks.
+    Limit(PublicProjectEndpoints.ReadRateLimit, "PublicReadsPerMinute", 1200);
     // Reading a workbook or a large drawing uses a lot of memory, so only a few run at once and the rest wait.
     o.AddConcurrencyLimiter(WorkspaceEndpoints.ImportLimit, x => (x.PermitLimit, x.QueueLimit) = (2, 20));
 });
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+app.UseSecurityHeaders();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseResponseCompression();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// The names of these files change with their content, so browsers may keep them.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = c.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapPublicProjects();
 app.MapAccounts();
 app.MapWorkspaces();
+app.MapHealth();
+app.MapWebApp();
 
 if (app.Environment.IsDevelopment())
 {

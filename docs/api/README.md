@@ -54,6 +54,22 @@ Requests that call Odoo share the account limit of 20 a minute per address.
 
 Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`, `privateAddress`, `redirected`, `notOdoo`, `oldVersion`, `unexpected`, `database`, `keyRefused`, `keyUnreadable`, `noAccess`, `noCrm` or `rejected`.
 
+## Accounts, privacy and health
+
+| Request | Notes |
+|---|---|
+| `GET /account/options` | `codeNeeded`: whether registering needs a code |
+| `POST /account/register` | `confirmEmail: true` means nobody is signed in until the emailed link is used |
+| `POST /account/confirm` | `token` and `password` |
+| `POST /account/password/forgot` | Always `200`, whether or not the account exists |
+| `POST /account/password/reset` | `token` and the new `password`. Ends all other sessions within a minute |
+| `POST …/team/invitations` | `token` is `null` when the link was emailed |
+| `GET`, `PUT …/privacy` | `policyUrl` and `keepInquiriesMonths` (empty, 3, 6, 12, 24 or 36). Owners and administrators |
+| `DELETE …/inquiries/{id}` | Owners and administrators. Not sent to Odoo if still waiting. A lead already there stays |
+| `GET /health` | `200` or `503`, with a state for the database, the Odoo sender and the backup |
+
+An emailed link that expired or was used returns `404`.
+
 ## Public API
 
 Base: `/api/v1/public/projects/{slug}`.
@@ -68,6 +84,8 @@ Base: `/api/v1/public/projects/{slug}`.
 
 - Unpublished projects, unknown codes and units not for sale all return `404`.
 - `price` is `null` when prices are hidden, not set, or the unit is not available.
+- `developer` names the company that receives an inquiry, and its privacy policy.
+- More than 1,200 requests a minute from one address return `429` (`RateLimits:PublicReadsPerMinute`).
 - Internal IDs are never returned, except the file ID in the drawing's address.
 
 ## Sending an inquiry
