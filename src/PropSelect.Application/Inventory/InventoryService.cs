@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
+using PropSelect.Application.Masterplans;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Identity;
@@ -11,7 +12,7 @@ namespace PropSelect.Application.Inventory;
 public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor);
 
 public sealed record UnitTypeInput(string? NameEn, string? NameAr);
-public sealed record UnitTypeItem(Guid Id, LocalizedText Name);
+public sealed record UnitTypeItem(Guid Id, LocalizedText Name, Guid? FloorPlanFileId, string? FloorPlanUrl);
 
 public sealed record UnitInput(
     string? Number, int? Floor, Guid? UnitTypeId, decimal? Area, int? Bedrooms, int? Bathrooms,
@@ -78,7 +79,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(CancellationToken ct)
     {
         context.Demand(Permission.View);
-        return await db.UnitTypes.AsNoTracking().OrderBy(t => t.Name.En).Select(t => new UnitTypeItem(t.Id, t.Name)).ToListAsync(ct);
+        return await db.UnitTypes.AsNoTracking().OrderBy(t => t.Name.En).Select(t => new UnitTypeItem(t.Id, t.Name, t.FloorPlanFileId, t.FloorPlanUrl)).ToListAsync(ct);
     }
 
     public async Task<Guid> CreateUnitTypeAsync(UnitTypeInput input, CancellationToken ct)
@@ -105,6 +106,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         context.Demand(Permission.ManageProjects);
         db.UnitTypes.Remove(await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException());
         await db.SaveAsync(ct);
+        await db.DeleteUnusedPlanFilesAsync(ct);
     }
 
     public async Task<BuildingInventory> GetBuildingAsync(Guid id, CancellationToken ct)

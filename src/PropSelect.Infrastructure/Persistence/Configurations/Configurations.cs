@@ -107,6 +107,8 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.FloorPlanUrl).HasMaxLength(500);
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FloorPlanFileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

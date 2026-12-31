@@ -99,6 +99,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }, [])
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => {
+      if (e.target !== e.currentTarget) return // Closing a file chooser inside the dialog is not closing the dialog.
       e.preventDefault()
       onClose()
     }}>

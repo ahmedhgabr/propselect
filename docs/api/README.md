@@ -36,6 +36,16 @@ Base: `/api/v1/workspaces/{workspace}/projects/{id}/masterplan`. Reading needs a
 - An outdated `rowVersion` returns `409` with code `changed`. Publishing without shapes returns `409` with `noShapes`.
 - An unusable file returns `400` with one code under `errors.file`: `pdf` (the web app converts PDFs before sending them), `notImage`, `tooLarge`, `tooManyPixels`, `tooNarrow`, `svgTooLarge`, `svgUnreadable`, `svgNoSize` or `svgTooComplex`.
 
+## Floor plans
+
+Base: `/api/v1/workspaces/{workspace}/unit-types/{id}/floor-plan`. Reading needs any role; the rest needs a role that manages projects.
+
+| Request | Does |
+|---|---|
+| `GET /{fileId}` | The drawing. `GET /unit-types` gives the `floorPlanFileId` |
+| `POST /` with form field `file` | Adds or replaces the floor plan. Returns `partsLeftOut`. Unusable files are refused as for a masterplan |
+| `DELETE /` | Removes it |
+
 ## Odoo
 
 Base: `/api/v1/workspaces/{workspace}/integrations/odoo`. Owners and administrators only.
@@ -78,6 +88,7 @@ Base: `/api/v1/public/projects/{slug}`.
 |---|---|
 | `GET /` | Project, masterplan with shapes, buildings with availability |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
+| `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
 | `POST /inquiries` | `202` when accepted |

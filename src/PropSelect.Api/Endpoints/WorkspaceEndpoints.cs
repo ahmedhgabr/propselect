@@ -71,12 +71,7 @@ public static class WorkspaceEndpoints
         plan.MapGet("/", (Guid id, MasterplanService s, CancellationToken ct) => s.GetAsync(id, ct));
         plan.MapGet("/files/{fileId:guid}", async (Guid id, Guid fileId, MasterplanService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
         plan.MapPost("/upload", async (Guid id, IFormFile file, [FromForm] string? rowVersion, MasterplanService s, CancellationToken ct) =>
-        {
-            await using var stream = Open(file, MaxDrawingBytes);
-            var content = new byte[file.Length];
-            await stream.ReadExactlyAsync(content, ct);
-            return await s.UploadAsync(id, content, rowVersion, ct);
-        }).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+            await s.UploadAsync(id, await ReadDrawingAsync(file, ct), rowVersion, ct)).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         plan.MapPost("/draft", (Guid id, DraftInput input, MasterplanService s, CancellationToken ct) => s.StartDraftAsync(id, input.Version, ct));
         plan.MapPut("/draft", (Guid id, ShapesInput input, MasterplanService s, CancellationToken ct) => s.SaveShapesAsync(id, input.RowVersion, input.Shapes, ct));
         plan.MapPost("/draft/publish", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.PublishAsync(id, input.RowVersion, ct));
@@ -86,6 +81,10 @@ public static class WorkspaceEndpoints
         w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));
         w.MapPut("/unit-types/{id:guid}", (Guid id, UnitTypeInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitTypeAsync(id, input, ct));
         w.MapDelete("/unit-types/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitTypeAsync(id, ct));
+        w.MapGet("/unit-types/{id:guid}/floor-plan/{fileId:guid}", async (Guid id, Guid fileId, FloorPlanService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
+        w.MapPost("/unit-types/{id:guid}/floor-plan", async (Guid id, IFormFile file, FloorPlanService s, CancellationToken ct) => await s.UploadAsync(id, await ReadDrawingAsync(file, ct), ct))
+            .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+        w.MapDelete("/unit-types/{id:guid}/floor-plan", (Guid id, FloorPlanService s, CancellationToken ct) => s.RemoveAsync(id, ct));
 
         w.MapPost("/buildings/{id:guid}/units", async (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitAsync(id, input, ct)));
         w.MapPut("/units/{id:guid}", (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitAsync(id, input, ct));
@@ -127,6 +126,14 @@ public static class WorkspaceEndpoints
         value is null ? null
         : Enum.TryParse<T>(value, ignoreCase: true, out var status) && Enum.IsDefined(status) ? status
         : throw new InvalidInputException("status", "invalid");
+
+    private static async Task<byte[]> ReadDrawingAsync(IFormFile file, CancellationToken ct)
+    {
+        await using var stream = Open(file, MaxDrawingBytes);
+        var content = new byte[file.Length];
+        await stream.ReadExactlyAsync(content, ct);
+        return content;
+    }
 
     private static Stream Open(IFormFile file, int maxBytes) =>
         file.Length <= maxBytes ? file.OpenReadStream() : throw new InvalidInputException("file", "tooLarge");

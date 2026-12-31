@@ -2,7 +2,7 @@
 
 Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 has started with PDF masterplans and copying of building shapes. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
+**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 has started with PDF masterplans, copying of building shapes and floor plan upload. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
 
 ## Run it
 
@@ -62,7 +62,7 @@ See [operations](docs/operations/README.md). Read the [threat model](docs/securi
 - **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
-- **Floor plans of unit types cannot be uploaded yet.** Only the sample project has them.
+- **Each unit type has one floor plan**, shown on all its units. A change is visible to buyers straight away.
 
 ## Layout
 

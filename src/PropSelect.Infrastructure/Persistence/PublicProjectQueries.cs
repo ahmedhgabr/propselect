@@ -69,6 +69,16 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId).Select(f => new DrawingFile(f.ContentType, f.Content)).SingleAsync(ct);
     }
 
+    public async Task<DrawingFile?> GetFloorPlanFileAsync(string slug, Guid fileId, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        // Only the plan of a unit that buyers can open in this project.
+        var shown = await PublicUnits().AnyAsync(x => x.Type.FloorPlanFileId == fileId && db.AcrossTenants<Building>().Any(b => b.Id == x.Unit.BuildingId && b.ProjectId == project.Id), ct);
+        return !shown ? null
+            : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId).Select(f => new DrawingFile(f.ContentType, f.Content)).SingleOrDefaultAsync(ct);
+    }
+
     public async Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct)
     {
         var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
@@ -106,7 +116,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project.TenantId, ct));
+            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project.TenantId, ct));
     }
 
     private Task<DeveloperView> DeveloperAsync(Guid tenantId, CancellationToken ct) => db.Tenants.Where(t => t.Id == tenantId)

@@ -60,7 +60,7 @@ const en = {
   planPartsLeftOut: 'Some parts of this file aren’t supported and were left out. Check that the drawing looks right.', planShapesRemoved: 'This drawing has different proportions, so the building shapes were removed.',
   planErrors: {
     pdf: 'This PDF could not be read. Export the drawing as SVG or PNG.', pdfUnreadable: 'This PDF could not be read. Export the drawing again, or save it as SVG or PNG.', pdfLocked: 'This PDF needs a password. Save a copy without one.', pdfTooLarge: 'This PDF is too large. Use up to 100 MB.', notImage: 'This file can’t be read. Use an SVG, PNG, JPG or WebP drawing.', tooLarge: 'This file is too large. Use up to 20 MB.', svgTooLarge: 'This SVG is too large. Use up to 5 MB, or export it as PNG.',
-    tooManyPixels: 'This picture is too large to process. Export it with up to 80 megapixels, such as 10,000 × 8,000.', tooNarrow: 'This drawing is too long and narrow. Crop it to the project.',
+    tooManyPixels: 'This picture is too large to process. Export it with up to 80 megapixels, such as 10,000 × 8,000.', tooNarrow: 'This drawing is too long and narrow. Crop the empty space around it.',
     svgUnreadable: 'This SVG is damaged or uses features we can’t read. Export it again, or use PNG.', svgNoSize: 'This SVG has no size. Export it with a fixed width and height.', svgTooComplex: 'This SVG has too many parts. Simplify it, or export it as PNG.',
   } as Record<string, string>,
   buildings: 'Buildings and villas', newBuilding: 'New building', editBuilding: 'Edit building', noBuildings: 'No buildings yet.', deleteBuilding: (c: string) => `Delete building ${c}?`,
@@ -70,6 +70,8 @@ const en = {
   newUnit: 'New unit', editUnit: (n: string) => `Unit ${n}`, noUnits: 'No units yet.', deleteUnit: (n: string) => `Delete unit ${n}?`, number: 'Number', floor: 'Floor', type: 'Type', area: 'Area (m²)',
   bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', price: 'Price', priceHint: 'Leave empty for “Price on request”.', status: 'Status', onRequest: 'On request',
   needType: 'Add a unit type first.', goTypes: 'Go to unit types',
+  floorPlan: 'Floor plan', planAdd: 'Add floor plan', noPlan: 'No floor plan', planOf: (n: string) => `Floor plan: ${n}`, planReplace: 'Upload new plan', planDelete: 'Remove floor plan', planDeleteAsk: 'Remove this floor plan? Buyers will be told to ask the sales team for it.', planPage: 'Which page is the floor plan?',
+  planNote: 'Buyers see it on every unit of this type, straight away.', planFiles: 'Use PDF, SVG, PNG, JPG or WebP, up to 20 MB (PDF: 100 MB).', planUploaded: 'Floor plan saved.',
   newType: 'New unit type', editType: 'Edit unit type', noTypes: 'No unit types yet. Add one, such as “Two-bedroom apartment”.', deleteType: (n: string) => `Delete ${n}?`, choose: 'Choose…',
   allStatuses: 'All', noInquiries: 'No inquiries here yet.', received: 'Received', buyer: 'Buyer', request: 'Request', about: 'About', previous: 'Previous', next: 'Next', pageOf: (a: number, b: number) => `Page ${a} of ${b}`,
   prefers: 'Wrote in', arabic: 'Arabic', english: 'English',
@@ -125,7 +127,7 @@ const en = {
   actionNames: { created: 'added', updated: 'changed', deleted: 'deleted' },
   entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings' } as Record<string, string>,
   fields: {
-    ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
+    ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', FloorPlanFileId: 'Floor plan', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
     Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', CurrencyCode: 'Currency',
     SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
@@ -203,7 +205,7 @@ const ar: AdminMessages = {
   planPartsLeftOut: 'بعض أجزاء الملف غير مدعومة ولم تُضف. تأكد من أن الرسم يظهر بشكل صحيح.', planShapesRemoved: 'أبعاد هذا الرسم مختلفة، لذلك أزيلت أشكال المباني.',
   planErrors: {
     pdf: 'تعذرت قراءة ملف PDF. صدّر الرسم بصيغة SVG أو PNG.', pdfUnreadable: 'تعذرت قراءة ملف PDF. صدّر الرسم مرة أخرى، أو احفظه بصيغة SVG أو PNG.', pdfLocked: 'ملف PDF محمي بكلمة مرور. احفظ نسخة بدونها.', pdfTooLarge: 'ملف PDF كبير جدًا. الحد الأقصى 100 ميجابايت.', notImage: 'تعذّرت قراءة الملف. استخدم رسمًا بصيغة SVG أو PNG أو JPG أو WebP.', tooLarge: 'الملف كبير جدًا. الحد الأقصى 20 ميجابايت.', svgTooLarge: 'ملف SVG كبير جدًا. الحد الأقصى 5 ميجابايت، أو صدّره بصيغة PNG.',
-    tooManyPixels: 'الصورة أكبر من أن تُعالج. صدّرها بحد أقصى 80 ميجابكسل، مثل 10,000 × 8,000.', tooNarrow: 'الرسم طويل وضيق جدًا. اقتصّه على حدود المشروع.',
+    tooManyPixels: 'الصورة أكبر من أن تُعالج. صدّرها بحد أقصى 80 ميجابكسل، مثل 10,000 × 8,000.', tooNarrow: 'الرسم طويل وضيق جدًا. اقتصّ المساحة الفارغة حوله.',
     svgUnreadable: 'ملف SVG تالف أو يستخدم خصائص لا يمكن قراءتها. صدّره مرة أخرى أو استخدم PNG.', svgNoSize: 'ملف SVG بلا أبعاد. صدّره بعرض وارتفاع محددين.', svgTooComplex: 'ملف SVG يحتوي على أجزاء كثيرة جدًا. بسّطه أو صدّره بصيغة PNG.',
   },
   buildings: 'المباني والفيلات', newBuilding: 'مبنى جديد', editBuilding: 'تعديل المبنى', noBuildings: 'لا توجد مبانٍ بعد.', deleteBuilding: (c) => `حذف المبنى ${c}؟`,
@@ -213,6 +215,8 @@ const ar: AdminMessages = {
   newUnit: 'وحدة جديدة', editUnit: (n) => `وحدة ${n}`, noUnits: 'لا توجد وحدات بعد.', deleteUnit: (n) => `حذف الوحدة ${n}؟`, number: 'الرقم', floor: 'الدور', type: 'النوع', area: 'المساحة (م²)',
   bedrooms: 'غرف النوم', bathrooms: 'الحمامات', price: 'السعر', priceHint: 'اتركه فارغًا ليظهر «السعر عند الطلب».', status: 'الحالة', onRequest: 'عند الطلب',
   needType: 'أضف نوع وحدة أولًا.', goTypes: 'أنواع الوحدات',
+  floorPlan: 'مسقط الوحدة', planAdd: 'إضافة مسقط', noPlan: 'لا يوجد مسقط', planOf: (n) => `مسقط الوحدة: ${n}`, planReplace: 'رفع مسقط جديد', planDelete: 'إزالة المسقط', planDeleteAsk: 'إزالة هذا المسقط؟ سيُطلب من المشترين طلبه من فريق المبيعات.', planPage: 'أي صفحة تحتوي على مسقط الوحدة؟',
+  planNote: 'يظهر للمشترين فورًا في كل وحدة من هذا النوع.', planFiles: 'استخدم PDF أو SVG أو PNG أو JPG أو WebP، بحد أقصى 20 ميجابايت (100 لملفات PDF).', planUploaded: 'تم حفظ المسقط.',
   newType: 'نوع جديد', editType: 'تعديل النوع', noTypes: 'لا توجد أنواع بعد. أضف نوعًا مثل «شقة غرفتين نوم».', deleteType: (n) => `حذف ${n}؟`, choose: 'اختر…',
   allStatuses: 'الكل', noInquiries: 'لا توجد طلبات هنا بعد.', received: 'وقت الوصول', buyer: 'المشتري', request: 'الطلب', about: 'بخصوص', previous: 'السابق', next: 'التالي', pageOf: (a, b) => `صفحة ${a} من ${b}`,
   prefers: 'كتب بـ', arabic: 'العربية', english: 'الإنجليزية',
@@ -268,7 +272,7 @@ const ar: AdminMessages = {
   actionNames: { created: 'إضافة', updated: 'تعديل', deleted: 'حذف' },
   entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية' },
   fields: {
-    ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
+    ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', FloorPlanFileId: 'مسقط الوحدة', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
     Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', CurrencyCode: 'العملة',
     SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },

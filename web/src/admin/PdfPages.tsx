@@ -3,8 +3,8 @@ import type { Pdf } from '../masterplan/pdf.ts'
 import { Dialog } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 
-/** Lets the person choose which page of a PDF holds the masterplan. */
-export function PdfPages({ pdf, choose, close }: { pdf: Pdf; choose: (page: number) => void; close: () => void }) {
+/** Lets the person choose which page of a PDF to use. */
+export function PdfPages({ pdf, title, choose, close }: { pdf: Pdf; title: string; choose: (page: number) => void; close: () => void }) {
   const { a, number } = useAdmin()
   const [page, setPage] = useState(1)
   const holder = useRef<HTMLDivElement>(null)
@@ -27,7 +27,7 @@ export function PdfPages({ pdf, choose, close }: { pdf: Pdf; choose: (page: numb
     setPage(n)
   }
   return (
-    <Dialog title={a.pdfWhich} onClose={close}>
+    <Dialog title={title} onClose={close}>
       <div className={`pdf-page ${state}`} ref={holder} aria-hidden="true" />
       <div className="pdf-turn">
         <button type="button" className="button plain" disabled={page === 1} onClick={() => go(page - 1)}>{a.pdfPrevious}</button>

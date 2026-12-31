@@ -44,6 +44,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<FloorPlanService>();
 builder.Services.AddScoped<UnitImportService>();
 builder.Services.AddScoped<MasterplanService>();
 builder.Services.AddScoped<InquiryInbox>();

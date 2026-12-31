@@ -69,7 +69,7 @@ public sealed class MasterplanService(IAppDb db, ITenantContext context, IPlanDr
             if (!fits) db.MasterplanShapes.RemoveRange(shapes);
         }
         await db.SaveAsync(ct);
-        await DeleteUnusedFilesAsync(ct);
+        await db.DeleteUnusedPlanFilesAsync(ct);
         return new(drawing.PartsLeftOut, !fits && shapes.Count > 0);
     }
 
@@ -127,7 +127,7 @@ public sealed class MasterplanService(IAppDb db, ITenantContext context, IPlanDr
         db.MasterplanShapes.RemoveRange(await db.MasterplanShapes.Where(s => s.MasterplanId == draft.Id).ToListAsync(ct));
         db.Masterplans.Remove(draft);
         await db.SaveAsync(ct);
-        await DeleteUnusedFilesAsync(ct);
+        await db.DeleteUnusedPlanFilesAsync(ct);
     }
 
     private void Copy(IEnumerable<MasterplanShape> shapes, Masterplan to) =>
@@ -156,8 +156,4 @@ public sealed class MasterplanService(IAppDb db, ITenantContext context, IPlanDr
 
     private async Task<int> NextVersionAsync(Guid projectId, CancellationToken ct) =>
         (await db.Masterplans.Where(m => m.ProjectId == projectId).MaxAsync(m => (int?)m.Version, ct) ?? 0) + 1;
-
-    /// <summary>A file is saved together with the version that uses it, so one without a version is no longer needed.</summary>
-    private Task<int> DeleteUnusedFilesAsync(CancellationToken ct) =>
-        db.PlanFiles.Where(f => !db.Masterplans.Any(m => m.FileId == f.Id)).ExecuteDeleteAsync(ct);
 }

@@ -18,6 +18,7 @@ erDiagram
   Floors |o--o{ Units : "may hold"
   UnitTypes ||--o{ Units : describes
   PlanFiles ||--o{ Masterplans : "is drawn in"
+  PlanFiles |o--o{ UnitTypes : "is floor plan of"
   Masterplans ||--o{ MasterplanShapes : has
   Buildings ||--o{ MasterplanShapes : "is drawn as"
   Projects ||--o{ Inquiries : receives

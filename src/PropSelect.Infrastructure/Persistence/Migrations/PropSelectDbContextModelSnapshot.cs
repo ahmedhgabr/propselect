@@ -599,6 +599,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("FloorPlanFileId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("FloorPlanUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -624,6 +627,8 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "FloorPlanFileId");
 
                     b.ToTable("UnitTypes");
                 });
@@ -1109,6 +1114,12 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Masterplans.PlanFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FloorPlanFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Masterplans.Masterplan", b =>

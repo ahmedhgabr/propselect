@@ -22,7 +22,7 @@ export class PdfProblem extends Error {
   }
 }
 
-export type Pdf = { pages: number; show: (page: number, canvas: HTMLCanvasElement) => Promise<void>; convert: (page: number) => Promise<{ file: File; outlines: number }>; close: () => void }
+export type Pdf = { pages: number; show: (page: number, canvas: HTMLCanvasElement) => Promise<void>; convert: (page: number, pictureOnly?: boolean) => Promise<{ file: File; outlines: number }>; close: () => void }
 
 export async function openPdf(file: File): Promise<Pdf> {
   const task = getDocument({
@@ -43,9 +43,9 @@ export async function openPdf(file: File): Promise<Pdf> {
   return {
     pages: pdf.numPages,
     show: async (n, canvas) => draw(await pdf.getPage(n), canvas, 1000),
-    convert: async (n) => {
+    convert: async (n, pictureOnly) => {
       try {
-        return await convert(pdf, await pdf.getPage(n), file.name)
+        return await convert(pdf, await pdf.getPage(n), file.name, pictureOnly)
       } catch (e) {
         throw e instanceof PdfProblem ? e : new PdfProblem('pdfUnreadable')
       }
@@ -67,10 +67,10 @@ async function draw(page: PDFPageProxy, canvas: HTMLCanvasElement, side: number)
   await page.render({ canvas, viewport, annotationMode: AnnotationMode.DISABLE }).promise
 }
 
-async function convert(pdf: PDFDocumentProxy, page: PDFPageProxy, name: string) {
+async function convert(pdf: PDFDocumentProxy, page: PDFPageProxy, name: string, pictureOnly = false) {
   const canvas = document.createElement('canvas')
   await draw(page, canvas, longSide)
-  const outlines = await outlinesOf(pdf, page)
+  const outlines = pictureOnly ? [] : await outlinesOf(pdf, page)
   const base = name.replace(/\.pdf$/i, '')
   const shapes = outlines.map((d) => `<polygon points="${d}"/>`).join('')
   const picture = await compress(canvas, outlines.length ? ((maxFile - shapes.length) * 3) / 4 : 19_000_000)

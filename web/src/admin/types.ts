@@ -23,7 +23,7 @@ export type ProjectDetails = {
   paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
 }
 
-export type UnitType = { id: string; name: Text }
+export type UnitType = { id: string; name: Text; floorPlanFileId: string | null; floorPlanUrl: string | null }
 export type UnitItem = {
   id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
   price: number | null; status: Status; updatedAt: string; version: string
