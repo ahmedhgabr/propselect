@@ -15,6 +15,7 @@ namespace PropSelect.Application.Common;
 public interface IAppDb
 {
     DbSet<Project> Projects { get; }
+    DbSet<ProjectPhoto> ProjectPhotos { get; }
     DbSet<PaymentPlan> PaymentPlans { get; }
     DbSet<Building> Buildings { get; }
     DbSet<Floor> Floors { get; }

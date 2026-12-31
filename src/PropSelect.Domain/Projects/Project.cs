@@ -7,6 +7,8 @@ public enum ProjectStatus { Draft, Published, Archived }
 
 public sealed class Project : IAudited
 {
+    public const int MaxDescription = 1000;
+
     private Project() { }
 
     public Project(Guid tenantId, string code, string slug, LocalizedText name, LocalizedText location, string currencyCode, bool showPrices)
@@ -26,6 +28,9 @@ public sealed class Project : IAudited
     public bool ShowPrices { get; private set; }
     /// <summary>The sales team's number in international form. Buyers see it. Empty hides the WhatsApp button.</summary>
     public string? WhatsApp { get; private set; }
+    /// <summary>A few sentences for buyers. Either in both languages or empty.</summary>
+    public string? DescriptionEn { get; private set; }
+    public string? DescriptionAr { get; private set; }
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
@@ -46,6 +51,12 @@ public sealed class Project : IAudited
     {
         if (string.IsNullOrWhiteSpace(number)) WhatsApp = null;
         else WhatsApp = PhoneNumber.TryNormalize(number, out var normalized) ? normalized : throw new DomainException("Invalid WhatsApp number.");
+    }
+
+    public void Describe(string? en, string? ar)
+    {
+        if (string.IsNullOrWhiteSpace(en) && string.IsNullOrWhiteSpace(ar)) (DescriptionEn, DescriptionAr) = (null, null);
+        else (DescriptionEn, DescriptionAr) = (Guard.Text(en, "English description", MaxDescription), Guard.Text(ar, "Arabic description", MaxDescription));
     }
 
     public void Publish() => Status = ProjectStatus.Published;

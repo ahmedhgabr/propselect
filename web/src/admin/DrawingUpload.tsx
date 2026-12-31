@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Pdf } from '../masterplan/pdf.ts'
-import { send, type Failure } from './api.ts'
-import { failureText, useAdmin } from './messages.ts'
+import { send } from './api.ts'
+import { fileProblem, useAdmin } from './messages.ts'
 import { PdfPages } from './PdfPages.tsx'
 
 const maxBytes = 20_000_000
@@ -27,10 +27,6 @@ export function DrawingUpload({ url, rowVersion, label, plain, say, done, disabl
   const { a } = useAdmin()
   const [busy, setBusy] = useState<'pdf' | 'upload' | null>(null)
   const [pdf, setPdf] = useState<Pdf | null>(null)
-  const reason = (f: Failure) => {
-    const code = f.errors?.file?.[0] ?? (f.status === 413 ? 'tooLarge' : undefined)
-    return code ? (a.planErrors[code] ?? a.errors.failed) : failureText(f, a)
-  }
   async function choose(input: HTMLInputElement) {
     const file = input.files?.[0]
     input.value = ''
@@ -77,7 +73,7 @@ export function DrawingUpload({ url, rowVersion, label, plain, say, done, disabl
     const r = await send<{ partsLeftOut: boolean; shapesRemoved?: boolean }>('POST', url, data)
     setBusy(null)
     if (!r.ok) {
-      say(r.code === 'changed' ? a.planChanged : reason(r), true)
+      say(r.code === 'changed' ? a.planChanged : fileProblem(r, a), true)
       if (r.code === 'changed') done()
       return
     }

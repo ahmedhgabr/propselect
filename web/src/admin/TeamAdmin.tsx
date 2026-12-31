@@ -124,8 +124,8 @@ export function ActivityAdmin() {
                   <strong>{x.userName}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
                   {x.changes && x.entityType === 'Import' && <span className="change">{importCounts(x.changes)}</span>}
                   {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).filter(([field]) => field !== 'Width' && field !== 'Height').map(([field, [from, to]]) => (
-                    // Floor and type are stored as internal IDs, which mean nothing to people.
-                    <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && !field.endsWith('At') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
+                    // Floor and type are stored as internal IDs, which mean nothing to people. Descriptions are too long.
+                    <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && !field.endsWith('At') && !field.startsWith('Description') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
                   ))}
                 </span>
                 <time className="muted small" dateTime={x.at}>{dateTime(x.at)}</time>

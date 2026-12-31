@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { send, useLoad } from './api.ts'
 import type { Field } from './Form.tsx'
 import { useAdmin } from './messages.ts'
+import { PhotosAdmin } from './PhotosAdmin.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
 import { currencies, type BuildingItem, type ProjectDetails, type ProjectListItem } from './types.ts'
@@ -14,6 +15,8 @@ function useProjectFields() {
     { name: 'nameAr', label: a.nameAr, value: p?.name.ar, dir: 'rtl' },
     { name: 'locationEn', label: a.locationEn, value: p?.location.en, dir: 'ltr' },
     { name: 'locationAr', label: a.locationAr, value: p?.location.ar, dir: 'rtl' },
+    { name: 'descriptionEn', label: a.descriptionEn, type: 'textarea', value: p?.description?.en, dir: 'ltr' },
+    { name: 'descriptionAr', label: a.descriptionAr, type: 'textarea', value: p?.description?.ar, dir: 'rtl', hint: a.descriptionHint },
     { name: 'code', label: a.code, value: p?.code, dir: 'ltr' },
     { name: 'slug', label: a.slug, value: p?.slug, dir: 'ltr', hint: p ? a.slugWarn : a.slugHint },
     { name: 'currency', label: a.currency, type: 'select', value: p?.currency ?? 'EGP', options: currencies.map((c) => ({ value: c, label: c })) },
@@ -87,6 +90,7 @@ export function ProjectAdmin() {
         </>}
       </PageHead>
       <p className="muted">{text(p.location)} · {p.code} · {p.currency}{p.whatsApp && <> · {a.whatsAppShort} <bdi dir="ltr">{p.whatsApp}</bdi></>}</p>
+      {p.description && <p className="description">{text(p.description)}</p>}
 
       <section>
         <div className="section-head">
@@ -94,6 +98,8 @@ export function ProjectAdmin() {
           <Link className="button plain" to="masterplan">{manage ? a.planOpen : a.planView}</Link>
         </div>
       </section>
+
+      <PhotosAdmin project={p} url={url} manage={manage} reload={load.reload} form={form} />
 
       <section>
         <div className="section-head">

@@ -50,6 +50,8 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.Code).HasMaxLength(40);
         b.Property(x => x.Slug).HasMaxLength(40);
         b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
+        b.Property(x => x.DescriptionEn).HasMaxLength(Project.MaxDescription);
+        b.Property(x => x.DescriptionAr).HasMaxLength(Project.MaxDescription);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -58,6 +60,19 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.HasIndex(x => x.Slug).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ProjectPhotoConfiguration : IEntityTypeConfiguration<ProjectPhoto>
+{
+    public void Configure(EntityTypeBuilder<ProjectPhoto> b)
+    {
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.SmallFileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.LargeFileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

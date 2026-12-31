@@ -43,6 +43,7 @@ builder.Services.AddTrustedProxy(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<ProjectPhotoService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<FloorPlanService>();
 builder.Services.AddScoped<UnitImportService>();

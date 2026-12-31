@@ -5,7 +5,7 @@ import { failureText, useAdmin } from './messages.ts'
 export type Field = {
   name: string
   label: string
-  type?: 'text' | 'email' | 'password' | 'number' | 'select' | 'checkbox'
+  type?: 'text' | 'email' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea'
   value?: string | number | boolean | null
   options?: { value: string; label: string }[]
   hint?: string
@@ -69,6 +69,8 @@ export function Form<T>({ fields, submitLabel, submit, done, onCancel }: FormPro
               <select {...shared} defaultValue={String(f.value ?? '')}>
                 {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
+            ) : f.type === 'textarea' ? (
+              <textarea {...shared} rows={4} dir={f.dir} defaultValue={String(f.value ?? '')} />
             ) : f.type === 'checkbox' ? (
               <input {...shared} type="checkbox" defaultChecked={!!f.value} />
             ) : (

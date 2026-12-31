@@ -6,6 +6,8 @@ export type Building = { code: string; name: Text; totalUnits: number; available
 export type Shape = { buildingCode: string; points: { x: number; y: number }[] }
 export type Masterplan = { imageUrl: string; width: number; height: number; shapes: Shape[] }
 
+export type Photo = { smallUrl: string; largeUrl: string; width: number; height: number }
+
 export type ProjectView = {
   slug: string
   name: Text
@@ -18,6 +20,8 @@ export type ProjectView = {
   developer: Developer
   /** The sales team's number, such as +201012345678. */
   whatsApp: string | null
+  description: Text | null
+  photos: Photo[]
 }
 
 /** Who receives a buyer's details. */

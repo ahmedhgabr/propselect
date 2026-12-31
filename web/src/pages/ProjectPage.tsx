@@ -4,6 +4,7 @@ import { useProjectData } from '../api/client.ts'
 import type { ProjectView } from '../api/types.ts'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
+import { Photos } from '../components/Photos.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { MasterplanMap } from '../masterplan/MasterplanMap.tsx'
@@ -22,6 +23,7 @@ export function ProjectPage() {
       <div className="intro">
         <h1>{text(p.name)}</h1>
         <p>{text(p.location)}</p>
+        {p.description && <p className="description">{text(p.description)}</p>}
         {p.inventoryUpdatedAt && <p className="muted">{t.updated} <time dateTime={p.inventoryUpdatedAt}>{dateTime(p.inventoryUpdatedAt)}</time></p>}
       </div>
       <div className="explore">
@@ -50,6 +52,7 @@ export function ProjectPage() {
           </ul>
         </section>
       </div>
+      {p.photos.length > 0 && <Photos photos={p.photos} name={text(p.name)} />}
       <div className="narrow">
         <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} whatsApp={p.whatsApp} />
       </div>

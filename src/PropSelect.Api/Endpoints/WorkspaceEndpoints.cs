@@ -20,6 +20,7 @@ public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
 public sealed record DraftInput(int Version);
 public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes);
 public sealed record DraftVersion(string? RowVersion);
+public sealed record PhotoOrder(IReadOnlyList<Guid>? Ids);
 public sealed record CreatedId(Guid Id);
 public sealed record InvitationToken(string? Token);
 
@@ -76,6 +77,13 @@ public static class WorkspaceEndpoints
         plan.MapPut("/draft", (Guid id, ShapesInput input, MasterplanService s, CancellationToken ct) => s.SaveShapesAsync(id, input.RowVersion, input.Shapes, ct));
         plan.MapPost("/draft/publish", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.PublishAsync(id, input.RowVersion, ct));
         plan.MapPost("/draft/discard", (Guid id, DraftVersion input, MasterplanService s, CancellationToken ct) => s.DiscardAsync(id, input.RowVersion, ct));
+
+        var photos = w.MapGroup("/projects/{id:guid}/photos");
+        photos.MapGet("/{fileId:guid}", async (Guid id, Guid fileId, ProjectPhotoService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
+        photos.MapPost("/", async (Guid id, IFormFile file, ProjectPhotoService s, CancellationToken ct) => await s.AddAsync(id, await ReadDrawingAsync(file, ct), ct))
+            .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+        photos.MapPut("/order", (Guid id, PhotoOrder input, ProjectPhotoService s, CancellationToken ct) => s.ReorderAsync(id, input.Ids, ct));
+        photos.MapDelete("/{photoId:guid}", (Guid id, Guid photoId, ProjectPhotoService s, CancellationToken ct) => s.DeleteAsync(id, photoId, ct));
 
         w.MapGet("/unit-types", (InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(ct));
         w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));

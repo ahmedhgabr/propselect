@@ -1,12 +1,22 @@
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
+using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Projects;
 
 public sealed record ProjectView(
     string Slug, LocalizedText Name, LocalizedText Location, string Currency, bool ShowPrices,
-    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer, string? WhatsApp);
+    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer, string? WhatsApp,
+    DescriptionText? Description, IReadOnlyList<PhotoView> Photos);
+
+public sealed record DescriptionText(string En, string Ar)
+{
+    public static DescriptionText? Of(Project p) => p is { DescriptionEn: { } en, DescriptionAr: { } ar } ? new(en, ar) : null;
+}
+
+/// <param name="Width">Pixels of the small version, so the page can keep room for it.</param>
+public sealed record PhotoView(string SmallUrl, string LargeUrl, int Width, int Height);
 
 /// <summary>Who receives a buyer's details.</summary>
 public sealed record DeveloperView(string Name, string? PolicyUrl);

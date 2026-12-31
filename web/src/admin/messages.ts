@@ -21,6 +21,9 @@ const en = {
   newProject: 'New project', editProject: 'Edit project', noProjects: 'No projects yet. Create one to add buildings and units.', noProjectsView: 'No projects yet.',
   code: 'Code', slug: 'Public address', slugHint: 'Ends the buyer page link. Letters, digits and hyphens.', slugWarn: 'Changing this breaks links you have already shared.',
   nameEn: 'Name in English', nameAr: 'Name in Arabic', locationEn: 'Location in English', locationAr: 'Location in Arabic', currency: 'Currency', showPrices: 'Show prices to buyers', whatsApp: 'WhatsApp number (optional)', whatsAppShort: 'WhatsApp', whatsAppHint: 'Buyers can start a chat with this number. These chats don’t appear under Inquiries or in Odoo. Outside Egypt, start with + and the country code.',
+  descriptionEn: 'English description (optional)', descriptionAr: 'Arabic description (optional)', descriptionHint: 'A few sentences buyers see under the project’s name. Write it in both languages, or leave both empty.',
+  photos: 'Photos', photosAbout: 'Buyers see these on the project page. The first one is also shown when someone shares the project’s link.', photosAdd: 'Add photos', noPhotos: 'No photos yet.', photoUploading: (n: string, total: string) => `Uploading ${n} of ${total}…`,
+  photoNumber: (n: string) => `Photo ${n}`, photoCover: 'Cover', photoEarlier: 'Earlier', photoLater: 'Later', photoDelete: (n: string) => `Delete photo ${n}?`, photoNotImage: 'This isn’t a photo we can read. Use JPG, PNG or WebP.', photosChanged: 'Someone else changed the photos at the same time. Check the order and try again.',
   draft: 'Draft', published: 'Published', publish: 'Publish', unpublish: 'Unpublish', viewPage: 'Open buyer page',
   publishAsk: 'Publish this project? Anyone with the link will see its buildings, units and prices you chose to show.', unpublishAsk: 'Unpublish this project? The buyer page stops working until you publish again.',
   odooConnect: 'Connect to Odoo', odooChange: 'Change connection', odooCheck: 'Check now', odooSettings: 'Lead settings', odooDisconnect: 'Disconnect',
@@ -125,10 +128,10 @@ const en = {
   inquiryStatus: { new: 'New', contacted: 'Contacted', closed: 'Closed' },
   inquiryType: { information: 'Information', callback: 'Call back', siteVisit: 'Site visit' },
   actionNames: { created: 'added', updated: 'changed', deleted: 'deleted' },
-  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings' } as Record<string, string>,
+  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo' } as Record<string, string>,
   fields: {
     ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', FloorPlanFileId: 'Floor plan', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
-    Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', CurrencyCode: 'Currency',
+    Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', CurrencyCode: 'Currency',
     SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
   errors: {
@@ -139,7 +142,7 @@ const en = {
     unreachable: 'Odoo didn’t answer.', timeout: 'Odoo took too long to answer.', addressNotFound: 'This address doesn’t exist. Check the spelling.', certificate: 'This server’s security certificate isn’t valid.', privateAddress: 'This address isn’t on the public internet, so we can’t reach it.',
     redirected: 'This address leads to another one. Open it in a browser and copy the address you end up at.', notOdoo: 'There’s no Odoo at this address.', oldVersion: 'This Odoo is older than version 14 and can’t be connected.', unexpected: 'Odoo gave an answer we don’t understand.',
     database: 'Odoo doesn’t have this database.', keyRefused: 'Odoo refused the API key. It may have expired, or belong to another user.', keyUnreadable: 'The saved API key can’t be read any more. Enter it again.', noAccess: 'This Odoo user isn’t allowed to create leads.', noCrm: 'The CRM app isn’t installed in this Odoo.', rejected: 'Odoo refused this lead.',
-    noShapes: 'Mark at least one building on the plan before publishing.',
+    noShapes: 'Mark at least one building on the plan before publishing.', tooManyPhotos: 'A project can have up to 12 photos. Delete one first.',
     floorInUse: 'Some of the floors you’re removing still have units.', noUnits: 'Add at least one unit that is for sale before publishing.', lastOwner: 'A workspace needs at least one owner. Make someone else an owner first.',
     forbidden: 'Your role doesn’t allow this.', tooMany: 'Too many attempts. Wait a minute, then try again.', gone: 'This no longer exists. Reload the page.', failed: 'That didn’t work. Check your connection and try again.',
   } as Record<string, string>,
@@ -166,6 +169,9 @@ const ar: AdminMessages = {
   newProject: 'مشروع جديد', editProject: 'تعديل المشروع', noProjects: 'لا توجد مشروعات بعد. أنشئ مشروعًا لإضافة المباني والوحدات.', noProjectsView: 'لا توجد مشروعات بعد.',
   code: 'الكود', slug: 'العنوان العام', slugHint: 'نهاية رابط صفحة المشترين. حروف إنجليزية وأرقام وشرطات.', slugWarn: 'تغييره يوقف الروابط التي شاركتها من قبل.',
   nameEn: 'الاسم بالإنجليزية', nameAr: 'الاسم بالعربية', locationEn: 'الموقع بالإنجليزية', locationAr: 'الموقع بالعربية', currency: 'العملة', showPrices: 'إظهار الأسعار للمشترين', whatsApp: 'رقم واتساب (اختياري)', whatsAppShort: 'واتساب', whatsAppHint: 'يستطيع المشترون بدء محادثة مع هذا الرقم. لا تظهر هذه المحادثات في الطلبات ولا في Odoo. خارج مصر ابدأ بعلامة + ثم رمز الدولة.',
+  descriptionEn: 'الوصف بالإنجليزية (اختياري)', descriptionAr: 'الوصف بالعربية (اختياري)', descriptionHint: 'بضع جمل يراها المشترون أسفل اسم المشروع. اكتبه باللغتين أو اتركه فارغًا.',
+  photos: 'الصور', photosAbout: 'يراها المشترون في صفحة المشروع. تظهر الصورة الأولى أيضًا عند مشاركة رابط المشروع.', photosAdd: 'إضافة صور', noPhotos: 'لا توجد صور بعد.', photoUploading: (n, total) => `جارٍ رفع ${n} من ${total}…`,
+  photoNumber: (n) => `صورة ${n}`, photoCover: 'الغلاف', photoEarlier: 'تقديم', photoLater: 'تأخير', photoDelete: (n) => `حذف الصورة ${n}؟`, photoNotImage: 'ليست صورة يمكن قراءتها. استخدم JPG أو PNG أو WebP.', photosChanged: 'غيّر شخص آخر الصور في الوقت نفسه. راجع الترتيب وحاول مرة أخرى.',
   draft: 'مسودة', published: 'منشور', publish: 'نشر', unpublish: 'إيقاف النشر', viewPage: 'فتح صفحة المشترين',
   publishAsk: 'هل تريد نشر المشروع؟ سيرى كل من لديه الرابط المباني والوحدات والأسعار التي اخترت إظهارها.', unpublishAsk: 'هل تريد إيقاف النشر؟ ستتوقف صفحة المشترين حتى تنشر مرة أخرى.',
   odooConnect: 'الربط مع Odoo', odooChange: 'تعديل الربط', odooCheck: 'فحص الآن', odooSettings: 'إعدادات العملاء المحتملين', odooDisconnect: 'إلغاء الربط',
@@ -270,10 +276,10 @@ const ar: AdminMessages = {
   inquiryStatus: { new: 'جديد', contacted: 'تم التواصل', closed: 'مغلق' },
   inquiryType: { information: 'معلومات', callback: 'مكالمة', siteVisit: 'زيارة الموقع' },
   actionNames: { created: 'إضافة', updated: 'تعديل', deleted: 'حذف' },
-  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية' },
+  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع' },
   fields: {
     ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', FloorPlanFileId: 'مسقط الوحدة', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
-    Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', CurrencyCode: 'العملة',
+    Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', CurrencyCode: 'العملة',
     SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },
   errors: {
@@ -284,7 +290,7 @@ const ar: AdminMessages = {
     unreachable: 'لم يستجب Odoo.', timeout: 'استغرق Odoo وقتًا أطول من اللازم.', addressNotFound: 'هذا العنوان غير موجود. راجع كتابته.', certificate: 'شهادة أمان هذا الخادم غير صالحة.', privateAddress: 'هذا العنوان ليس على الإنترنت العام، لذلك لا يمكننا الوصول إليه.',
     redirected: 'هذا العنوان يحوّل إلى عنوان آخر. افتحه في المتصفح وانسخ العنوان الذي تصل إليه.', notOdoo: 'لا يوجد Odoo على هذا العنوان.', oldVersion: 'إصدار Odoo هذا أقدم من 14 ولا يمكن ربطه.', unexpected: 'أرسل Odoo إجابة غير مفهومة.',
     database: 'لا توجد قاعدة بيانات بهذا الاسم في Odoo.', keyRefused: 'رفض Odoo مفتاح API. ربما انتهى أو يخص مستخدمًا آخر.', keyUnreadable: 'تعذّرت قراءة المفتاح المحفوظ. أدخله مرة أخرى.', noAccess: 'هذا المستخدم لا يملك صلاحية إنشاء عملاء محتملين في Odoo.', noCrm: 'تطبيق CRM غير مثبت في Odoo هذا.', rejected: 'رفض Odoo هذا الطلب.',
-    noShapes: 'حدّد مبنى واحدًا على الأقل على المخطط قبل النشر.',
+    noShapes: 'حدّد مبنى واحدًا على الأقل على المخطط قبل النشر.', tooManyPhotos: 'يمكن إضافة 12 صورة بحد أقصى. احذف صورة أولًا.',
     floorInUse: 'بعض الأدوار التي تزيلها ما زالت بها وحدات.', noUnits: 'أضف وحدة واحدة معروضة للبيع على الأقل قبل النشر.', lastOwner: 'تحتاج مساحة العمل إلى مالك واحد على الأقل. عيّن مالكًا آخر أولًا.',
     forbidden: 'دورك لا يسمح بهذا.', tooMany: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.', gone: 'لم يعد هذا موجودًا. أعد تحميل الصفحة.', failed: 'لم تنجح العملية. تحقق من اتصالك وحاول مرة أخرى.',
   },
@@ -295,6 +301,12 @@ const all: Record<Language, AdminMessages> = { en, ar }
 export function useAdmin() {
   const language = useLanguage()
   return { ...language, a: all[language.lang] }
+}
+
+/** Why an uploaded file was refused. */
+export function fileProblem(f: Failure, a: AdminMessages): string {
+  const code = f.errors?.file?.[0] ?? (f.status === 413 ? 'tooLarge' : undefined)
+  return code ? (a.planErrors[code] ?? a.errors.failed) : failureText(f, a)
 }
 
 export function failureText(f: Failure, a: AdminMessages): string {

@@ -7,8 +7,14 @@ public sealed record PlanDrawing(string ContentType, byte[] Content, int Width, 
     public const int LongSide = 1600;
 }
 
+/// <param name="Width">Pixels of the small version.</param>
+public sealed record Photo(byte[] SmallJpeg, byte[] LargeWebP, int Width, int Height);
+
 public interface IPlanDrawings
 {
     /// <summary>Rebuilds an uploaded drawing from its safe parts. Throws InvalidInputException if it cannot be used.</summary>
     PlanDrawing Read(byte[] file);
+
+    /// <summary>Makes both sizes of a photo, without the hidden data cameras add. Drawings are refused.</summary>
+    Photo ReadPhoto(byte[] file);
 }

@@ -13,7 +13,8 @@ namespace PropSelect.Infrastructure.Drawings;
 internal sealed class PlanDrawings : IPlanDrawings
 {
     private const long MaxPixels = 80_000_000;
-    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000;
+    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000, LargePhoto = 2400, SmallPhoto = 1200, MaxSmallPhotoBytes = 300_000;
+    private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     public PlanDrawing Read(byte[] file)
     {
@@ -34,7 +35,40 @@ internal sealed class PlanDrawings : IPlanDrawings
         return new(type, content, (int)Math.Round(width * scale), (int)Math.Round(height * scale), leftOut);
     }
 
+    public Photo ReadPhoto(byte[] file)
+    {
+        using var large = Decode(file, LargePhoto);
+        if ((double)large.Width / large.Height is not (>= 0.2 and <= 5)) throw Refused("tooNarrow");
+        using var small = Shrink(large, SmallPhoto);
+        // WhatsApp leaves out preview pictures of more than about 300 KB.
+        SKData jpeg = small.Encode(SKEncodedImageFormat.Jpeg, 82);
+        for (var quality = 72; jpeg.Size > MaxSmallPhotoBytes && quality >= 42; quality -= 10)
+        {
+            jpeg.Dispose();
+            jpeg = small.Encode(SKEncodedImageFormat.Jpeg, quality);
+        }
+        using (jpeg)
+        using (var webp = large.Encode(SKEncodedImageFormat.Webp, 82))
+            return new(jpeg.ToArray(), webp.ToArray(), small.Width, small.Height);
+    }
+
+    private static SKImage Shrink(SKImage image, int maxSide)
+    {
+        var scale = Math.Min(1f, (float)maxSide / Math.Max(image.Width, image.Height));
+        var size = new SKImageInfo(Math.Max(1, (int)Math.Round(image.Width * scale)), Math.Max(1, (int)Math.Round(image.Height * scale)), SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
+        using var surface = SKSurface.Create(size);
+        surface.Canvas.DrawImage(image, new SKRect(0, 0, size.Width, size.Height), Smooth);
+        return surface.Snapshot();
+    }
+
     private static PlanDrawing ReadImage(byte[] file)
+    {
+        using var image = Decode(file, MaxSide);
+        using var encoded = image.Encode(SKEncodedImageFormat.Webp, 88);
+        return Create(PlanFile.WebP, encoded.ToArray(), image.Width, image.Height, false);
+    }
+
+    private static SKImage Decode(byte[] file, int maxSide)
     {
         using var data = SKData.CreateCopy(file);
         using var codec = SKCodec.Create(data);
@@ -59,15 +93,13 @@ internal sealed class PlanDrawings : IPlanDrawings
             _ => SKMatrix.Identity,
         };
         if (turn.ScaleX == 0) (w, h) = (h, w);
-        var scale = Math.Min(1, MaxSide / Math.Max(w, h));
+        var scale = Math.Min(1, maxSide / Math.Max(w, h));
         using var surface = SKSurface.Create(new SKImageInfo(Math.Max(1, (int)Math.Round(w * scale)), Math.Max(1, (int)Math.Round(h * scale)), SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
         surface.Canvas.Clear(SKColors.White); // Transparent drawings are made for white paper.
         surface.Canvas.Scale(scale);
         surface.Canvas.Concat(turn);
         using var image = SKImage.FromPixels(bitmap.PeekPixels());
-        surface.Canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-        using var result = surface.Snapshot();
-        using var encoded = result.Encode(SKEncodedImageFormat.Webp, 88);
-        return Create(PlanFile.WebP, encoded.ToArray(), w, h, false);
+        surface.Canvas.DrawImage(image, 0, 0, Smooth);
+        return surface.Snapshot();
     }
 }
