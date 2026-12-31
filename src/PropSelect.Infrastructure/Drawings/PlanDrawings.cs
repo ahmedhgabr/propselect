@@ -13,31 +13,35 @@ namespace PropSelect.Infrastructure.Drawings;
 internal sealed class PlanDrawings : IPlanDrawings
 {
     private const long MaxPixels = 80_000_000;
-    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000, LargePhoto = 2400, SmallPhoto = 1200, MaxSmallPhotoBytes = 300_000;
+    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000, LargePhoto = 2400, SmallPhoto = 1200, LogoSide = 800, MaxSmallPhotoBytes = 300_000;
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
-    public PlanDrawing Read(byte[] file)
+    public PlanDrawing Read(byte[] file) => Read(file, MaxSide, 5, SKColors.White); // Transparent drawings are made for white paper.
+
+    public PlanDrawing ReadLogo(byte[] file) => Read(file, LogoSide, 12, SKColors.Transparent);
+
+    private static PlanDrawing Read(byte[] file, int maxSide, double widest, SKColor background)
     {
         var start = Encoding.UTF8.GetString(file, 0, Math.Min(file.Length, 200)).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
         if (start.StartsWith("%PDF", StringComparison.Ordinal)) throw Refused("pdf");
-        if (!start.StartsWith('<')) return ReadImage(file);
+        if (!start.StartsWith('<')) return ReadImage(file, maxSide, widest, background);
         if (file.Length > MaxSvgBytes) throw Refused("svgTooLarge");
         var (content, width, height, leftOut) = SvgCleaner.Clean(file);
-        return Create(PlanFile.Svg, content, width, height, leftOut);
+        return Create(PlanFile.Svg, content, width, height, leftOut, widest);
     }
 
     internal static InvalidInputException Refused(string code) => new("file", code);
 
-    private static PlanDrawing Create(string type, byte[] content, double width, double height, bool leftOut)
+    private static PlanDrawing Create(string type, byte[] content, double width, double height, bool leftOut, double widest)
     {
-        if (width / height is not (>= 0.2 and <= 5)) throw Refused("tooNarrow");
+        if (width / height is var shape && !(shape >= 0.2 && shape <= widest)) throw Refused("tooNarrow");
         var scale = PlanDrawing.LongSide / Math.Max(width, height);
         return new(type, content, (int)Math.Round(width * scale), (int)Math.Round(height * scale), leftOut);
     }
 
     public Photo ReadPhoto(byte[] file)
     {
-        using var large = Decode(file, LargePhoto);
+        using var large = Decode(file, LargePhoto, SKColors.White);
         if ((double)large.Width / large.Height is not (>= 0.2 and <= 5)) throw Refused("tooNarrow");
         using var small = Shrink(large, SmallPhoto);
         // WhatsApp leaves out preview pictures of more than about 300 KB.
@@ -61,14 +65,14 @@ internal sealed class PlanDrawings : IPlanDrawings
         return surface.Snapshot();
     }
 
-    private static PlanDrawing ReadImage(byte[] file)
+    private static PlanDrawing ReadImage(byte[] file, int maxSide, double widest, SKColor background)
     {
-        using var image = Decode(file, MaxSide);
+        using var image = Decode(file, maxSide, background);
         using var encoded = image.Encode(SKEncodedImageFormat.Webp, 88);
-        return Create(PlanFile.WebP, encoded.ToArray(), image.Width, image.Height, false);
+        return Create(PlanFile.WebP, encoded.ToArray(), image.Width, image.Height, false, widest);
     }
 
-    private static SKImage Decode(byte[] file, int maxSide)
+    private static SKImage Decode(byte[] file, int maxSide, SKColor background)
     {
         using var data = SKData.CreateCopy(file);
         using var codec = SKCodec.Create(data);
@@ -95,7 +99,7 @@ internal sealed class PlanDrawings : IPlanDrawings
         if (turn.ScaleX == 0) (w, h) = (h, w);
         var scale = Math.Min(1, maxSide / Math.Max(w, h));
         using var surface = SKSurface.Create(new SKImageInfo(Math.Max(1, (int)Math.Round(w * scale)), Math.Max(1, (int)Math.Round(h * scale)), SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb()));
-        surface.Canvas.Clear(SKColors.White); // Transparent drawings are made for white paper.
+        surface.Canvas.Clear(background);
         surface.Canvas.Scale(scale);
         surface.Canvas.Concat(turn);
         using var image = SKImage.FromPixels(bitmap.PeekPixels());

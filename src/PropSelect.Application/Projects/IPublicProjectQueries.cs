@@ -8,6 +8,7 @@ public interface IPublicProjectQueries
     Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<DrawingFile?> GetFloorPlanFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<DrawingFile?> GetPhotoFileAsync(string slug, Guid fileId, CancellationToken ct);
+    Task<DrawingFile?> GetLogoFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct);
     Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct);
 }

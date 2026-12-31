@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Api;
 using PropSelect.Api.Endpoints;
+using PropSelect.Application.Branding;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Imports;
@@ -52,6 +53,7 @@ builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<CrmService>();
 builder.Services.AddScoped<PrivacyService>();
+builder.Services.AddScoped<BrandService>();
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(o =>

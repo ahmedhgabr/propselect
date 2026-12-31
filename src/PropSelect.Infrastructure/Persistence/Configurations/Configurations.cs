@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PropSelect.Domain.Branding;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
@@ -257,6 +258,18 @@ internal sealed class CrmDeliveryConfiguration : IEntityTypeConfiguration<CrmDel
         b.HasIndex(x => new { x.NextAttemptAt, x.TenantId }).HasFilter("[Status] = 'Waiting'").HasDatabaseName("IX_CrmDeliveries_Queue");
         b.HasOne<Inquiry>().WithMany().HasForeignKey(x => new { x.TenantId, x.InquiryId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BrandConfiguration : IEntityTypeConfiguration<Brand>
+{
+    public void Configure(EntityTypeBuilder<Brand> b)
+    {
+        b.Property(x => x.Color).HasMaxLength(7).IsUnicode(false);
+        b.HasIndex(x => x.TenantId).IsUnique();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.LogoFileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

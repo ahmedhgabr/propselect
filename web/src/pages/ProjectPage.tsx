@@ -19,7 +19,7 @@ export function ProjectPage() {
   const linkTo = (code: string) => `/p/${p.slug}/${code}`
 
   return (
-    <Layout title={text(p.name)}>
+    <Layout title={text(p.name)} developer={p.developer}>
       <div className="intro">
         <h1>{text(p.name)}</h1>
         <p>{text(p.location)}</p>

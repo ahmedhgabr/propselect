@@ -11,5 +11,6 @@ internal static class UnusedPlanFiles
     /// </summary>
     public static Task<int> DeleteUnusedPlanFilesAsync(this IAppDb db, CancellationToken ct) =>
         db.PlanFiles.Where(f => !db.Masterplans.Any(m => m.FileId == f.Id) && !db.UnitTypes.Any(t => t.FloorPlanFileId == f.Id)
-            && !db.ProjectPhotos.Any(p => p.SmallFileId == f.Id || p.LargeFileId == f.Id)).ExecuteDeleteAsync(ct);
+            && !db.ProjectPhotos.Any(p => p.SmallFileId == f.Id || p.LargeFileId == f.Id)
+            && !db.Brands.Any(b => b.LogoFileId == f.Id)).ExecuteDeleteAsync(ct);
 }

@@ -24,8 +24,8 @@ export type ProjectView = {
   photos: Photo[]
 }
 
-/** Who receives a buyer's details. */
-export type Developer = { name: string; policyUrl: string | null }
+/** Who receives a buyer's details, and how their pages look. */
+export type Developer = { name: string; policyUrl: string | null; logoUrl: string | null; color: string | null }
 
 export type Unit = {
   number: string

@@ -1,7 +1,7 @@
 import type { Text } from '../api/types.ts'
 
 export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
-export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy'
+export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand'
 export type Status = 'available' | 'reserved' | 'sold' | 'notForSale'
 export type InquiryStatus = 'new' | 'contacted' | 'closed'
 

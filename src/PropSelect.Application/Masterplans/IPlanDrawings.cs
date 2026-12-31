@@ -15,6 +15,9 @@ public interface IPlanDrawings
     /// <summary>Rebuilds an uploaded drawing from its safe parts. Throws InvalidInputException if it cannot be used.</summary>
     PlanDrawing Read(byte[] file);
 
+    /// <summary>Like <see cref="Read"/>, but small, possibly wide, and with its transparent parts kept.</summary>
+    PlanDrawing ReadLogo(byte[] file);
+
     /// <summary>Makes both sizes of a photo, without the hidden data cameras add. Drawings are refused.</summary>
     Photo ReadPhoto(byte[] file);
 }

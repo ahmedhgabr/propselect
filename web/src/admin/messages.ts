@@ -12,6 +12,8 @@ const en = {
   checkEmail: 'Check your email', checkEmailText: 'We sent you a link to confirm your address. Open it to start. Check the spam folder too.', confirmTitle: 'Confirm your email', confirmText: 'Enter the password you chose when you registered.', confirmEmail: 'Confirm email',
   linkGone: 'This link no longer works', resetGoneText: 'It may have expired or been used. Ask for a new one.', confirmGoneText: 'It may have expired. Sign in to get a new one.', closedTitle: 'Registration is by invitation',
   privacy: 'Privacy', privacyIntro: 'Buyers see your company’s name under the inquiry form, so they know who receives their details.', policyUrl: 'Address of your privacy policy', policyUrlHint: 'Optional. Linked under the inquiry form. Starts with https://',
+  brand: 'Branding', brandIntro: 'Buyers see your logo and colour on all your project pages. Changes show straight away.', logo: 'Logo', logoHint: 'Shown on white, so use a version that is readable on white. SVG, PNG, JPG, WebP or PDF.', logoUpload: 'Upload logo', logoReplace: 'Replace logo', logoRemove: 'Remove logo',
+  mainColor: 'Main colour', mainColorHint: 'Used for the top bar and buttons. Text on it turns white or black so it stays readable. The colours for available, reserved and sold don’t change.', chooseColor: 'Choose a colour', saveColor: 'Save colour', standardColor: 'Use the standard colour', brandPreview: 'Preview', exampleProject: 'Project name',
   keepInquiries: 'Delete inquiries after', keepInquiriesHint: 'Older ones, answered or not, are deleted for good within about an hour of saving. Leads in Odoo are not affected.', keepForever: 'Never', months: (_m: number, n: string) => `${n} months`, saved: 'Saved.',
   deleteInquiry: 'Delete', deleteInquiryAsk: (name: string) => `Delete the inquiry from ${name} for good?`, deleteInquiryOdoo: 'It is also in Odoo. Delete the lead there yourself.',
   inviteGone: 'This invitation no longer works', inviteGoneText: 'It may have expired, been used or been replaced. Ask for a new link.',
@@ -128,10 +130,10 @@ const en = {
   inquiryStatus: { new: 'New', contacted: 'Contacted', closed: 'Closed' },
   inquiryType: { information: 'Information', callback: 'Call back', siteVisit: 'Site visit' },
   actionNames: { created: 'added', updated: 'changed', deleted: 'deleted' },
-  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo' } as Record<string, string>,
+  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo', Brand: 'logo and colour' } as Record<string, string>,
   fields: {
     ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', FloorPlanFileId: 'Floor plan', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
-    Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', CurrencyCode: 'Currency',
+    Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', LogoFileId: 'Logo', Color: 'Main colour', CurrencyCode: 'Currency',
     SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
   errors: {
@@ -160,6 +162,8 @@ const ar: AdminMessages = {
   checkEmail: 'راجع بريدك', checkEmailText: 'أرسلنا رابطًا لتأكيد بريدك. افتحه لتبدأ. راجع البريد غير المرغوب أيضًا.', confirmTitle: 'تأكيد بريدك', confirmText: 'أدخل كلمة المرور التي اخترتها عند التسجيل.', confirmEmail: 'تأكيد البريد',
   linkGone: 'هذا الرابط لم يعد صالحًا', resetGoneText: 'ربما انتهت مدته أو استُخدم. اطلب رابطًا جديدًا.', confirmGoneText: 'ربما انتهت مدته. سجّل الدخول للحصول على رابط جديد.', closedTitle: 'التسجيل بالدعوة فقط',
   privacy: 'الخصوصية', privacyIntro: 'يرى المشترون اسم شركتك أسفل نموذج الطلب ليعرفوا من يستلم بياناتهم.', policyUrl: 'عنوان سياسة الخصوصية', policyUrlHint: 'اختياري. يظهر رابطه أسفل نموذج الطلب. يبدأ بـ https://\u200e',
+  brand: 'الهوية', brandIntro: 'يظهر شعارك ولونك في كل صفحات مشروعاتك للمشترين. يظهر أي تغيير فورًا.', logo: 'الشعار', logoHint: 'يظهر على خلفية بيضاء، لذلك استخدم نسخة تُقرأ على الأبيض. SVG أو PNG أو JPG أو WebP أو PDF.', logoUpload: 'رفع الشعار', logoReplace: 'استبدال الشعار', logoRemove: 'إزالة الشعار',
+  mainColor: 'اللون الأساسي', mainColorHint: 'للشريط العلوي والأزرار. يتحول النص فوقه إلى الأبيض أو الأسود ليبقى مقروءًا. ألوان الوحدات المتاحة والمحجوزة والمباعة لا تتغير.', chooseColor: 'اختيار اللون', saveColor: 'حفظ اللون', standardColor: 'استخدام اللون الافتراضي', brandPreview: 'معاينة', exampleProject: 'اسم المشروع',
   keepInquiries: 'حذف الطلبات بعد', keepInquiriesHint: 'تُحذف الطلبات الأقدم نهائيًا، سواء تم الرد عليها أم لا، خلال نحو ساعة من الحفظ. لا يتأثر ما في Odoo.', keepForever: 'بلا حذف', months: (m, n) => `${n} ${m <= 10 ? 'أشهر' : 'شهرًا'}`, saved: 'تم الحفظ.',
   deleteInquiry: 'حذف', deleteInquiryAsk: (name) => `حذف طلب ${name} نهائيًا؟`, deleteInquiryOdoo: 'الطلب موجود أيضًا في Odoo. احذفه هناك بنفسك.',
   inviteGone: 'هذه الدعوة لم تعد صالحة', inviteGoneText: 'ربما انتهت مدتها أو استُخدمت أو استُبدلت. اطلب رابطًا جديدًا.',
@@ -276,10 +280,10 @@ const ar: AdminMessages = {
   inquiryStatus: { new: 'جديد', contacted: 'تم التواصل', closed: 'مغلق' },
   inquiryType: { information: 'معلومات', callback: 'مكالمة', siteVisit: 'زيارة الموقع' },
   actionNames: { created: 'إضافة', updated: 'تعديل', deleted: 'حذف' },
-  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع' },
+  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع', Brand: 'الشعار واللون' },
   fields: {
     ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', FloorPlanFileId: 'مسقط الوحدة', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
-    Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', CurrencyCode: 'العملة',
+    Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', LogoFileId: 'الشعار', Color: 'اللون الأساسي', CurrencyCode: 'العملة',
     SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },
   errors: {

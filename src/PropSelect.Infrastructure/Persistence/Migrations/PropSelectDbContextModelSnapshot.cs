@@ -132,6 +132,33 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditEntries");
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Branding.Brand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(7)");
+
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "LogoFileId");
+
+                    b.ToTable("Brands");
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Buildings.Building", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1048,6 +1075,21 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Branding.Brand", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Identity.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Masterplans.PlanFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LogoFileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Buildings.Building", b =>

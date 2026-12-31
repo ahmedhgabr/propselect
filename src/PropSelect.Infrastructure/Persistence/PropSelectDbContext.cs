@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PropSelect.Application.Common;
 using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Branding;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
@@ -42,6 +43,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<CrmConnection> CrmConnections => Set<CrmConnection>();
     public DbSet<CrmDelivery> CrmDeliveries => Set<CrmDelivery>();
     public DbSet<PrivacySettings> PrivacySettings => Set<PrivacySettings>();
+    public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>Read by the query filters. Empty matches nothing, so forgetting to enter a workspace returns no rows.</summary>

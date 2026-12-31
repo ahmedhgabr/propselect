@@ -4,6 +4,7 @@ import { NotFound } from '../components/Status.tsx'
 import { send, signedOutEvent } from './api.ts'
 import './admin.css'
 import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
+import { BrandAdmin } from './BrandAdmin.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
@@ -123,6 +124,7 @@ function WorkspaceRoutes() {
           <Route path="unit-types" element={<UnitTypesAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />
+          <Route path="brand" element={<BrandAdmin />} />
           <Route path="privacy" element={<PrivacyAdmin />} />
           <Route path="team" element={<TeamAdmin />} />
           <Route path="activity" element={<ActivityAdmin />} />

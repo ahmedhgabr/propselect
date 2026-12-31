@@ -18,8 +18,8 @@ public sealed record DescriptionText(string En, string Ar)
 /// <param name="Width">Pixels of the small version, so the page can keep room for it.</param>
 public sealed record PhotoView(string SmallUrl, string LargeUrl, int Width, int Height);
 
-/// <summary>Who receives a buyer's details.</summary>
-public sealed record DeveloperView(string Name, string? PolicyUrl);
+/// <summary>Who receives a buyer's details, and how their pages look.</summary>
+public sealed record DeveloperView(string Name, string? PolicyUrl, string? LogoUrl, string? Color);
 
 public sealed record MasterplanView(string ImageUrl, int Width, int Height, IReadOnlyList<ShapeView> Shapes);
 public sealed record ShapeView(string BuildingCode, IReadOnlyList<PlanPoint> Points);

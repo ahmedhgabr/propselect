@@ -22,7 +22,7 @@ export function UnitPage() {
   const buildingUrl = `/p/${slug}/${v.buildingCode}`
 
   return (
-    <Layout title={title} crumbs={isHouse ? [projectCrumb] : [projectCrumb, { label: text(v.buildingName), to: buildingUrl }]}>
+    <Layout title={title} developer={project.data.developer} crumbs={isHouse ? [projectCrumb] : [projectCrumb, { label: text(v.buildingName), to: buildingUrl }]}>
       <div className="intro">
         <h1>{title} <StatusTag status={u.status} /></h1>
         {u.status === 'available' && <p className="price">{u.price === null ? t.priceOnRequest : money(u.price, v.currency)}</p>}

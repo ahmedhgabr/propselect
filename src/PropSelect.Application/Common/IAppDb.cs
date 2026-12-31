@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Branding;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
@@ -28,6 +29,7 @@ public interface IAppDb
     DbSet<CrmConnection> CrmConnections { get; }
     DbSet<CrmDelivery> CrmDeliveries { get; }
     DbSet<PrivacySettings> PrivacySettings { get; }
+    DbSet<Brand> Brands { get; }
     DbSet<Membership> Memberships { get; }
     DbSet<Invitation> Invitations { get; }
     DbSet<AuditEntry> AuditEntries { get; }

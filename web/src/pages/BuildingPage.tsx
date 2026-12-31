@@ -48,7 +48,7 @@ export function BuildingPage() {
   const units = b.units.filter(matches)
 
   return (
-    <Layout title={text(b.name)} crumbs={[{ label: text(project.data.name), to: `/p/${slug}` }]}>
+    <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}` }]}>
       <div className="intro">
         <h1>{text(b.name)}</h1>
       </div>

@@ -101,6 +101,13 @@ dialog::backdrop { background: #15242e80; }
 .plan-bar p { flex: 1 1 16rem; }
 .plan-bar .segments { margin: 0; }
 .plan-bar .icons button { min-width: 2.75rem; font-size: 1.15rem; line-height: 1; }
+.brand-admin { max-width: 46rem; }
+.brand-admin h2 { margin-bottom: .25rem; }
+.brand-admin .form-actions { margin-top: .75rem; align-items: center; }
+.color { display: flex; align-items: center; gap: .6rem; margin-inline-end: .75rem; }
+.color input { width: 3.5rem; height: 2.75rem; padding: .2rem; border: 1px solid #8b9aa1; border-radius: 6px; background: #fff; cursor: pointer; }
+.brand-preview { margin-top: .75rem; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.brand-preview > div:last-child { padding: 1.25rem; }
 .pdf-page { display: grid; place-items: center; height: min(60vh, 30rem); background: var(--ground); border: 1px solid var(--line); overflow: hidden; }
 .pdf-page.loading { opacity: .5; }
 .pdf-page canvas { max-width: 100%; max-height: min(60vh, 30rem); }

@@ -1,6 +1,7 @@
 using PropSelect.Application.Masterplans;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Projects;
+using PropSelect.Domain.Branding;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
@@ -59,7 +60,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             {
                 var s = stats.GetValueOrDefault(b.Id);
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
-            })], await DeveloperAsync(project.TenantId, ct), project.WhatsApp,
+            })], await DeveloperAsync(project, ct), project.WhatsApp,
             DescriptionText.Of(project), photos);
     }
 
@@ -91,6 +92,14 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         var shown = await PublicUnits().AnyAsync(x => x.Type.FloorPlanFileId == fileId && db.AcrossTenants<Building>().Any(b => b.Id == x.Unit.BuildingId && b.ProjectId == project.Id), ct);
         return !shown ? null
             : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId).Select(f => new DrawingFile(f.ContentType, f.Content)).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<DrawingFile?> GetLogoFileAsync(string slug, Guid fileId, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        return project is null ? null
+            : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId && db.AcrossTenants<Brand>().Any(b => b.TenantId == project.TenantId && b.LogoFileId == f.Id))
+                .Select(f => new DrawingFile(f.ContentType, f.Content)).SingleOrDefaultAsync(ct);
     }
 
     public async Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct)
@@ -130,11 +139,19 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project.TenantId, ct));
+            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct));
     }
 
-    private Task<DeveloperView> DeveloperAsync(Guid tenantId, CancellationToken ct) => db.Tenants.Where(t => t.Id == tenantId)
-        .Select(t => new DeveloperView(t.Name, db.AcrossTenants<PrivacySettings>().Where(p => p.TenantId == t.Id).Select(p => p.PolicyUrl).SingleOrDefault())).SingleAsync(ct);
+    private async Task<DeveloperView> DeveloperAsync(Project project, CancellationToken ct)
+    {
+        var x = await db.Tenants.Where(t => t.Id == project.TenantId).Select(t => new
+        {
+            t.Name,
+            PolicyUrl = db.AcrossTenants<PrivacySettings>().Where(p => p.TenantId == t.Id).Select(p => p.PolicyUrl).SingleOrDefault(),
+            Brand = db.AcrossTenants<Brand>().Where(b => b.TenantId == t.Id).Select(b => new { b.LogoFileId, b.Color }).SingleOrDefault(),
+        }).SingleAsync(ct);
+        return new(x.Name, x.PolicyUrl, x.Brand?.LogoFileId is { } logo ? $"/api/v1/public/projects/{project.Slug}/logo/{logo}" : null, x.Brand?.Color);
+    }
 
     private sealed class UnitRow
     {

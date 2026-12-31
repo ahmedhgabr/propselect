@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using PropSelect.Application.Branding;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
@@ -106,6 +107,14 @@ public static class WorkspaceEndpoints
 
         w.MapGet("/privacy", (PrivacyService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapPut("/privacy", (PrivacyInput input, PrivacyService s, CancellationToken ct) => s.ChangeAsync(input, ct));
+
+        var brand = w.MapGroup("/brand");
+        brand.MapGet("/", (BrandService s, CancellationToken ct) => s.GetAsync(ct));
+        brand.MapPut("/", (ColorInput input, BrandService s, CancellationToken ct) => s.SetColorAsync(input.Color, ct));
+        brand.MapGet("/logo/{fileId:guid}", async (Guid fileId, BrandService s, CancellationToken ct) => new DrawingResult(await s.GetLogoAsync(fileId, ct), isPublic: false));
+        brand.MapPost("/logo", async (IFormFile file, BrandService s, CancellationToken ct) => await s.SetLogoAsync(await ReadDrawingAsync(file, ct), ct))
+            .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+        brand.MapDelete("/logo", (BrandService s, CancellationToken ct) => s.RemoveLogoAsync(ct));
 
         var odoo = w.MapGroup("/integrations/odoo");
         odoo.MapGet("/", (CrmService s, CancellationToken ct) => s.GetAsync(ct));
