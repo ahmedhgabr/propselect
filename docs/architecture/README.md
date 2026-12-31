@@ -23,7 +23,7 @@ Four independent layers keep workspaces apart:
 3. A query filter limits every tenant-owned table to the current workspace, and returns nothing if there is none. Saving another workspace's record throws.
 4. Foreign keys that include `TenantId` reject cross-workspace links.
 
-Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in and setup use it, so review any new use closely.
+Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in, setup and the background CRM sender use it, so review any new use closely.
 
 | | Owner | Administrator | Project manager | Sales manager | Viewer |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 | Edit projects, buildings, units | ✓ | ✓ | ✓ | | |
 | Change prices and status | ✓ | ✓ | ✓ | ✓ | |
 | Inquiries | ✓ | ✓ | | ✓ | |
-| Team and change history | ✓ | ✓ | | | |
+| Team, change history and Odoo | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
 | Import | ✓ | ✓ | Set per person | Set per person | Set per person |
 
@@ -65,11 +65,35 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 
 **Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer.
 
+## Odoo
+
+```text
+Inquiry + CrmDelivery ──(one transaction)──► SQL Server ──► CrmSender ──► the workspace's own Odoo
+```
+
+**Nothing gets lost.** When a workspace has a connection, each inquiry is saved together with a `CrmDelivery`. The buyer's request never waits for Odoo. `CrmSender` looks for waiting deliveries every five seconds (`Crm:PollSeconds`).
+
+| What happens | Result |
+|---|---|
+| No answer, or a server error | The whole workspace waits: 1, 2, 5, 15, 30, then 60 minutes between attempts, without giving up |
+| Key, database or permission refused | Sending stops until an administrator fixes the connection. Inquiries keep waiting |
+| Odoo refuses one lead | That one is tried 5 times, then marked as refused with Odoo's reason. An administrator can send it again. Others continue |
+
+**No duplicates.** Leads are created with Odoo's `load` method and our reference as external ID, `propselect.inquiry_…`. Sending the same inquiry again finds the first lead and does not overwrite what the sales team changed. That makes it safe to repeat a send whose answer was lost. Several servers can send at once: each delivery is claimed for two minutes first.
+
+**Versions.** `OdooCrm` asks the server for its version. Odoo 19 and later use the JSON-2 API, and 14 to 18 use JSON-RPC, which Odoo removes in version 22. "Check now" detects it again after an upgrade.
+
+**Keys.** `SecretStore` encrypts them with ASP.NET Core data protection, separately for each workspace. The encryption keys are outside the database. The API never returns a CRM key, and it stays out of logs and the change history. A saved key is only ever sent to the address, database and user it was entered for.
+
+**Addresses come from customers**, so `PublicNetworkOnly` refuses private and internal addresses at the moment of connecting. Only `https` is accepted, redirects are not followed, and answers are limited in size and time. `Crm:AllowPrivateAddresses` turns this off for a local Odoo and is only set in development. Never set it in production.
+
+Another CRM would implement `ICrm`.
+
 ## Roadmap
 
 1. Buyer journey on a sample project (done)
 2. Sign-in, workspaces, roles, project, unit and inquiry management (done)
 3. Excel import with a preview of changes (done)
-4. **Masterplan upload, shape editor, preview and publishing (done)**
-5. Odoo connection with reliable delivery
-6. Pilot readiness: threat model, email service with password reset, shared key storage for sign-in cookies, forwarded headers behind a proxy, backups, monitoring, deployment, privacy review
+4. Masterplan upload, shape editor, preview and publishing (done)
+5. **Odoo connection with reliable delivery (done)**
+6. Pilot readiness: threat model, email service with password reset, shared and backed-up storage for the keys that protect sign-in cookies and Odoo keys, forwarded headers behind a proxy, backups, monitoring, deployment, privacy review

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
@@ -190,6 +191,7 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
         b.Property(x => x.Phone).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.Message).HasMaxLength(1000);
         b.Property(x => x.Language).HasMaxLength(2).IsUnicode(false);
+        b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.HasIndex(x => new { x.ProjectId, x.SubmissionId }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
@@ -199,5 +201,42 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
         b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.UnitId })
             .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("CK_Inquiries_UnitNeedsBuilding", "[UnitId] IS NULL OR [BuildingId] IS NOT NULL"));
+    }
+}
+
+internal sealed class CrmConnectionConfiguration : IEntityTypeConfiguration<CrmConnection>
+{
+    public void Configure(EntityTypeBuilder<CrmConnection> b)
+    {
+        b.Property(x => x.Url).HasMaxLength(300);
+        b.Property(x => x.Database).HasMaxLength(100);
+        b.Property(x => x.Login).HasMaxLength(256);
+        b.Property(x => x.ProtectedKey).HasMaxLength(2000).IsUnicode(false);
+        b.Property(x => x.Protocol).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ServerVersion).HasMaxLength(60);
+        b.Property(x => x.TeamName).HasMaxLength(200);
+        b.Property(x => x.Language).HasMaxLength(2).IsUnicode(false);
+        b.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasIndex(x => x.TenantId).IsUnique();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CrmDeliveryConfiguration : IEntityTypeConfiguration<CrmDelivery>
+{
+    public void Configure(EntityTypeBuilder<CrmDelivery> b)
+    {
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.Property(x => x.ProblemDetail).HasMaxLength(500);
+        b.Property(x => x.LeadUrl).HasMaxLength(400);
+        b.HasIndex(x => new { x.TenantId, x.InquiryId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        // Only what the background sender looks for, so the queue stays small as sent inquiries add up.
+        b.HasIndex(x => new { x.NextAttemptAt, x.TenantId }).HasFilter("[Status] = 'Waiting'").HasDatabaseName("IX_CrmDeliveries_Queue");
+        b.HasOne<Inquiry>().WithMany().HasForeignKey(x => new { x.TenantId, x.InquiryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

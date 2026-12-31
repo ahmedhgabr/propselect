@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Api;
 using PropSelect.Api.Endpoints;
+using PropSelect.Application.Crm;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inventory;
@@ -32,6 +33,7 @@ builder.Services.AddScoped<UnitImportService>();
 builder.Services.AddScoped<MasterplanService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
+builder.Services.AddScoped<CrmService>();
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(o =>

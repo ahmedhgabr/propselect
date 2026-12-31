@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using PropSelect.Application.Common;
+using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
 using PropSelect.Application.Masterplans;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Infrastructure.Identity;
@@ -89,15 +91,21 @@ public static class WorkspaceEndpoints
         w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
 
-        w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) =>
-        {
-            // Query values are matched exactly by default, but the API writes statuses in lower case.
-            if (status is null) return s.ListAsync(null, page ?? 1, ct);
-            return Enum.TryParse<InquiryStatus>(status, ignoreCase: true, out var wanted) && Enum.IsDefined(wanted)
-                ? s.ListAsync(wanted, page ?? 1, ct)
-                : throw new InvalidInputException("status", "invalid");
-        });
+        w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(Status<InquiryStatus>(status), page ?? 1, ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
+
+        var odoo = w.MapGroup("/integrations/odoo");
+        odoo.MapGet("/", (CrmService s, CancellationToken ct) => s.GetAsync(ct));
+        odoo.MapDelete("/", (CrmService s, CancellationToken ct) => s.DisconnectAsync(ct));
+        odoo.MapGet("/deliveries", (string? status, int? page, CrmService s, CancellationToken ct) => s.ListDeliveriesAsync(Status<CrmDeliveryStatus>(status), page ?? 1, ct));
+        odoo.MapPost("/deliveries/retry", (CrmService s, CancellationToken ct) => s.RetryAsync(null, ct));
+        odoo.MapPost("/deliveries/{id:guid}/retry", (Guid id, CrmService s, CancellationToken ct) => s.RetryAsync(id, ct));
+        // These make our server call an address someone typed in, so they are limited like sign-in attempts.
+        var calls = odoo.MapGroup("").RequireRateLimiting(AccountEndpoints.AccountRateLimit);
+        calls.MapPut("/", (CrmConnectInput input, CrmService s, CancellationToken ct) => s.ConnectAsync(input, ct));
+        calls.MapPost("/check", (CrmService s, CancellationToken ct) => s.CheckAsync(ct));
+        calls.MapGet("/teams", (CrmService s, CancellationToken ct) => s.ListTeamsAsync(ct));
+        calls.MapPut("/settings", (CrmSettingsInput input, CrmService s, CancellationToken ct) => s.ChangeSettingsAsync(input, ct));
 
         w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)));
@@ -106,6 +114,12 @@ public static class WorkspaceEndpoints
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }
+
+    /// <summary>Query values are matched exactly by default, but the API writes statuses in lower case.</summary>
+    private static T? Status<T>(string? value) where T : struct, Enum =>
+        value is null ? null
+        : Enum.TryParse<T>(value, ignoreCase: true, out var status) && Enum.IsDefined(status) ? status
+        : throw new InvalidInputException("status", "invalid");
 
     private static Stream Open(IFormFile file, int maxBytes) =>
         file.Length <= maxBytes ? file.OpenReadStream() : throw new InvalidInputException("file", "tooLarge");

@@ -1,8 +1,8 @@
 # PropSelect
 
-Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
+Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
 
-**Status: Milestone 4 of 6.** Buyer pages, workspace management, Excel import and the masterplan editor work. There is no Odoo connection yet. **Not ready for real customers or real buyer data.**
+**Status: Milestone 5 of 6.** Buyer pages, workspace management, Excel import, the masterplan editor and the Odoo connection work. **Not ready for real customers or real buyer data.**
 
 ## Run it
 
@@ -55,6 +55,9 @@ dotnet test
 - **Invitations are links you send yourself**, for the same reason.
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
 - **Masterplans can be SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB). PDF is not supported. The editor has not been tried with real developer drawings.
+- **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
+- **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
+- **Losing the server's encryption keys means entering every Odoo key again.** Storing them safely is part of Milestone 6. Until then they are in ASP.NET Core's default folder.
 - **Floor plans of unit types cannot be uploaded yet.** Only the sample project has them.
 
 ## Layout

@@ -108,3 +108,7 @@ dialog::backdrop { background: #15242e80; }
   .plan-list ul { max-height: 34rem; }
 }
 .page-error { margin-bottom: 1rem; }
+.crm-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 1rem 2rem; margin: 1.25rem 0; }
+.crm-facts dt { color: var(--muted); font-size: .875rem; }
+.crm-facts dd { margin: 0; overflow-wrap: anywhere; }
+.block { display: block; }

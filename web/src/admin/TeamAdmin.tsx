@@ -117,7 +117,7 @@ export function ActivityAdmin() {
                   {x.changes && x.entityType === 'Import' && <span className="change">{importCounts(x.changes)}</span>}
                   {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).filter(([field]) => field !== 'Width' && field !== 'Height').map(([field, [from, to]]) => (
                     // Floor and type are stored as internal IDs, which mean nothing to people.
-                    <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && field !== 'PublishedAt' && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
+                    <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && !field.endsWith('At') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
                   ))}
                 </span>
                 <time className="muted small" dateTime={x.at}>{dateTime(x.at)}</time>

@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Inquiries;
 using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 
@@ -32,6 +33,10 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
     public async Task AddOnceAsync(Inquiry inquiry, CancellationToken ct)
     {
         db.Inquiries.Add(inquiry);
+        // In the same transaction: a stored inquiry can never miss its place in the CRM queue.
+        CrmDelivery? delivery = null;
+        if (await db.AcrossTenants<CrmConnection>().AnyAsync(c => c.TenantId == inquiry.TenantId, ct))
+            db.CrmDeliveries.Add(delivery = new CrmDelivery(inquiry.TenantId, inquiry.Id, inquiry.CreatedAt));
         try
         {
             await db.SaveChangesAsync(ct);
@@ -39,6 +44,7 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: UniqueIndexViolation })
         {
             // The only unique index an insert can hit is the submission ID: already stored.
+            if (delivery is not null) db.Entry(delivery).State = EntityState.Detached;
             db.Entry(inquiry).State = EntityState.Detached;
         }
     }

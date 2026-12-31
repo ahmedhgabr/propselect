@@ -22,6 +22,8 @@ erDiagram
   Buildings ||--o{ MasterplanShapes : "is drawn as"
   Projects ||--o{ Inquiries : receives
   Units |o--o{ Inquiries : "may concern"
+  Tenants ||--o| CrmConnections : "sends through"
+  Inquiries ||--o| CrmDeliveries : "is sent as"
 ```
 
 | Rule | Enforced by |
@@ -35,6 +37,8 @@ erDiagram
 | A repeated submission is stored once | Unique `ProjectId, SubmissionId` |
 | Concurrent unit, project and masterplan edits are detected | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
+| One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
+| CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
 `FloorId` is empty for villas. An empty price means "on request". Deletes never cascade.

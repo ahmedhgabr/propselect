@@ -36,6 +36,24 @@ Base: `/api/v1/workspaces/{workspace}/projects/{id}/masterplan`. Reading needs a
 - An outdated `rowVersion` returns `409` with code `changed`. Publishing without shapes returns `409` with `noShapes`.
 - An unusable file returns `400` with one code under `errors.file`: `pdf`, `notImage`, `tooLarge`, `tooManyPixels`, `tooNarrow`, `svgTooLarge`, `svgUnreadable`, `svgNoSize` or `svgTooComplex`.
 
+## Odoo
+
+Base: `/api/v1/workspaces/{workspace}/integrations/odoo`. Owners and administrators only.
+
+| Request | Does |
+|---|---|
+| `GET /` | The connection, without its key, and how many inquiries are waiting, refused and sent |
+| `PUT /` | Connects or changes: `url`, `database`, `login`, `apiKey`, `language`. Checked with Odoo before saving. Without `apiKey` the saved one is kept, unless `url`, `database` or `login` change |
+| `POST /check` | Checks the saved connection again |
+| `GET /teams`, `PUT /settings` | Sales teams in Odoo. Sets `teamId` and `language` |
+| `DELETE /` | Deletes the connection and its key |
+| `GET /deliveries?status=&page=` | Each inquiry's delivery: `waiting`, `sent` or `failed` |
+| `POST /deliveries/{id}/retry`, `POST /deliveries/retry` | Sends one refused inquiry again, or all of them |
+
+Requests that call Odoo share the account limit of 20 a minute per address.
+
+Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`, `privateAddress`, `redirected`, `notOdoo`, `oldVersion`, `unexpected`, `database`, `keyRefused`, `keyUnreadable`, `noAccess`, `noCrm` or `rejected`.
+
 ## Public API
 
 Base: `/api/v1/public/projects/{slug}`.

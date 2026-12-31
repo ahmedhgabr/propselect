@@ -9,6 +9,7 @@ using PropSelect.Application.Common;
 using PropSelect.Domain.Auditing;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
@@ -36,12 +37,14 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<Masterplan> Masterplans => Set<Masterplan>();
     public DbSet<MasterplanShape> MasterplanShapes => Set<MasterplanShape>();
     public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+    public DbSet<CrmConnection> CrmConnections => Set<CrmConnection>();
+    public DbSet<CrmDelivery> CrmDeliveries => Set<CrmDelivery>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>Read by the query filters. Empty matches nothing, so forgetting to enter a workspace returns no rows.</summary>
     private Guid? CurrentTenantId => tenant.TenantId;
 
-    /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in and setup, which apply their own rules.</summary>
+    /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in, setup and background sending, which apply their own rules.</summary>
     internal IQueryable<T> AcrossTenants<T>() where T : class, ITenantOwned => Set<T>().IgnoreQueryFilters([TenantFilter]);
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -129,11 +132,12 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     private static AuditEntry? Describe(EntityEntry<ITenantOwned> entry, Guid tenantId, Guid userId)
     {
         string? changes = null;
+        var record = (IAudited)entry.Entity;
         if (entry.State == EntityState.Modified)
         {
             var changed = entry.Properties.Select(p => (p.Metadata.Name, Property: p))
                 .Concat(entry.ComplexProperties.SelectMany(c => c.Properties.Select(p => (Name: c.Metadata.Name + p.Metadata.Name, Property: p))))
-                .Where(x => x.Property.IsModified && x.Name is not ("RowVersion" or "UpdatedAt") && !Equals(x.Property.OriginalValue, x.Property.CurrentValue))
+                .Where(x => x.Property.IsModified && x.Name is not ("RowVersion" or "UpdatedAt") && !record.HiddenFromHistory.Contains(x.Name) && !Equals(x.Property.OriginalValue, x.Property.CurrentValue))
                 .ToDictionary(x => x.Name, x => new[] { Format(x.Property.OriginalValue), Format(x.Property.CurrentValue) });
             if (changed.Count == 0) return null;
             changes = JsonSerializer.Serialize(changed);
@@ -144,7 +148,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
             EntityState.Deleted => AuditAction.Deleted,
             _ => AuditAction.Updated,
         };
-        return new AuditEntry(tenantId, userId, action, entry.Metadata.ClrType.Name, entry.Entity.Id, ((IAudited)entry.Entity).AuditLabel, changes, DateTime.UtcNow);
+        return new AuditEntry(tenantId, userId, action, entry.Metadata.ClrType.Name, entry.Entity.Id, record.AuditLabel, changes, DateTime.UtcNow);
     }
 
     private static string? Format(object? value) => value is decimal d

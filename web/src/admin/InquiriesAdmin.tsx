@@ -42,6 +42,7 @@ export function InquiriesAdmin() {
               <div>
                 <span>{a.inquiryType[i.type]} · {[text(i.projectName), i.buildingCode, i.unitNumber && `${t.unit} ${i.unitNumber}`].filter(Boolean).join(' · ')}</span>
                 <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
+                {i.crmStatus && <span className="small">{i.crmUrl ? <a href={i.crmUrl} target="_blank" rel="noopener noreferrer">{a.openInOdoo}<span className="hidden">: {i.fullName}</span></a> : <span className="muted">{a.odooStatus[i.crmStatus]}</span>}</span>}
               </div>
               <select aria-label={`${a.status}: ${i.fullName}`} value={i.status} onChange={(e) => void change(i.id, e.target.value)}>
                 {inquiryStatuses.map((s) => <option key={s} value={s}>{a.inquiryStatus[s]}</option>)}

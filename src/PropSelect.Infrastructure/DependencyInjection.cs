@@ -1,11 +1,14 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PropSelect.Application.Common;
+using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Masterplans;
 using PropSelect.Application.Projects;
+using PropSelect.Infrastructure.Crm;
 using PropSelect.Infrastructure.Drawings;
 using PropSelect.Infrastructure.Identity;
 using PropSelect.Infrastructure.Persistence;
@@ -27,6 +30,12 @@ public static class DependencyInjection
         services.AddScoped<AccountService>();
         services.AddSingleton<ISpreadsheets, ExcelSpreadsheets>();
         services.AddSingleton<IPlanDrawings, PlanDrawings>();
+
+        // A fixed name, so a copy of the app in another folder can still read keys saved by this one.
+        services.AddDataProtection().SetApplicationName("PropSelect");
+        services.AddSingleton<ISecretStore, SecretStore>();
+        services.AddSingleton<ICrm, OdooCrm>();
+        services.AddHostedService<CrmSender>();
 
         services.AddIdentityCore<AppUser>(o =>
         {

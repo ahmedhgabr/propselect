@@ -1,7 +1,7 @@
 import type { Text } from '../api/types.ts'
 
 export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
-export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam'
+export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations'
 export type Status = 'available' | 'reserved' | 'sold' | 'notForSale'
 export type InquiryStatus = 'new' | 'contacted' | 'closed'
 
@@ -33,6 +33,7 @@ export type BuildingInventory = { id: string; projectId: string; code: string; n
 export type InquiryItem = {
   id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
   language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; createdAt: string
+  crmStatus: DeliveryStatus | null; crmUrl: string | null
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 
@@ -58,3 +59,16 @@ export type PlanDetails = {
   shapes: { buildingId: string; points: { x: number; y: number }[] }[]
 }
 export type MasterplanView = { draft: PlanDetails | null; published: PlanDetails | null; earlier: { version: number; publishedAt: string }[] }
+
+export type DeliveryStatus = 'waiting' | 'sent' | 'failed'
+export const deliveryStatuses: DeliveryStatus[] = ['waiting', 'failed', 'sent']
+export type OdooConnection = {
+  url: string; database: string | null; login: string | null; serverVersion: string; oldProtocol: boolean; teamId: number | null; teamName: string | null; language: 'en' | 'ar'
+  state: 'active' | 'blocked'; problem: string | null; nextAttemptAt: string | null; lastSentAt: string | null; keySavedAt: string
+}
+export type OdooOverview = { connection: OdooConnection | null; waiting: number; failed: number; sent: number }
+export type Delivery = {
+  id: string; status: DeliveryStatus; buyerName: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; createdAt: string
+  lastAttemptAt: string | null; nextAttemptAt: string | null; attempts: number; problem: string | null; problemDetail: string | null; sentAt: string | null; leadUrl: string | null
+}
+export type DeliveryPage = { items: Delivery[]; total: number; page: number; pageSize: number }

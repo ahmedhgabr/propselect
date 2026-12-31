@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Domain.Auditing;
 using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
@@ -22,6 +23,8 @@ public interface IAppDb
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }
     DbSet<Inquiry> Inquiries { get; }
+    DbSet<CrmConnection> CrmConnections { get; }
+    DbSet<CrmDelivery> CrmDeliveries { get; }
     DbSet<Membership> Memberships { get; }
     DbSet<Invitation> Invitations { get; }
     DbSet<AuditEntry> AuditEntries { get; }

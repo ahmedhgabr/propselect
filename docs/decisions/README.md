@@ -36,3 +36,9 @@
 | 30 | Our own SVG cleaner with a list of what is allowed | Chosen | A list of what is forbidden always misses something |
 | 31 | People who manage projects edit and publish the plan | Chosen | The plan is part of the project. Excel import access does not affect it. **Confirm** |
 | 32 | PDF drawings are refused for now | Chosen | Good conversion needs a large extra component. **Ask the first customers what files they have** |
+| 33 | Both of Odoo's APIs are supported | Chosen | JSON-2 needs Odoo 19, and many companies run older versions. **Ask the first customers which version and hosting they use** |
+| 34 | A table in SQL Server is the queue | Chosen | It is saved in the same transaction as the inquiry and needs no extra service |
+| 35 | Leads arrive without a salesperson | Chosen | Otherwise they would all belong to the technical user. **Confirm with a sales team** |
+| 36 | Sending again never changes an existing lead | Chosen | The sales team's edits matter more |
+| 37 | Inquiries from before the connection are not sent | Chosen | They may already be in Odoo, entered by hand. **Confirm** |
+| 38 | Only owners and administrators manage the Odoo connection | Chosen | It gives access to another system |

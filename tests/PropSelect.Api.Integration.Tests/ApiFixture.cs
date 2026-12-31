@@ -27,11 +27,13 @@ public sealed class ApiFixture : IAsyncLifetime
     public WebApplicationFactory<Program> Factory { get; }
 
     /// <summary>Development mode applies the migration and adds the sample project.</summary>
-    public WebApplicationFactory<Program> CreateFactory(int inquiriesPerMinute, int accountRequestsPerMinute = 100_000) =>
+    public WebApplicationFactory<Program> CreateFactory(int inquiriesPerMinute, int accountRequestsPerMinute = 100_000, bool allowPrivateCrm = true) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Development");
             b.UseSetting("ConnectionStrings:PropSelect", _connectionString);
+            b.UseSetting("Crm:PollSeconds", "0.2");
+            b.UseSetting("Crm:AllowPrivateAddresses", allowPrivateCrm.ToString());
             b.UseSetting("RateLimits:InquiriesPerMinute", inquiriesPerMinute.ToString());
             b.UseSetting("RateLimits:AccountRequestsPerMinute", accountRequestsPerMinute.ToString());
         });

@@ -9,6 +9,7 @@ import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
+import { OdooAdmin } from './OdooAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
 import { SessionContext, useSession, useTitle, WorkspaceContext } from './session.ts'
 import { Notice, Shell, TopBar } from './Shell.tsx'
@@ -117,6 +118,7 @@ function WorkspaceRoutes() {
           <Route path="buildings/:id" element={<BuildingAdmin />} />
           <Route path="unit-types" element={<UnitTypesAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
+          <Route path="odoo" element={<OdooAdmin />} />
           <Route path="team" element={<TeamAdmin />} />
           <Route path="activity" element={<ActivityAdmin />} />
           <Route path="*" element={<Notice title={t.notFoundTitle} text={a.errors.gone} />} />
