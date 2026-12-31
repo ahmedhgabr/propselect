@@ -8,6 +8,32 @@ namespace PropSelect.Api.Integration.Tests;
 [Collection(nameof(ApiCollection))]
 public class ManagementTests(ApiFixture api)
 {
+    [Fact]
+    public async Task Buyers_get_the_whatsapp_number_only_while_the_project_has_one()
+    {
+        var a = await Workspace.RegisterAsync(api);
+        var x = await a.CreateInventoryAsync();
+        async Task<HttpResponseMessage> SetAsync(string? number) =>
+            await a.SendAsync("PUT", $"/projects/{x.Project}", Workspace.ProjectBody(x.Slug, (await a.GetAsync($"/projects/{x.Project}")).GetProperty("version").GetString(), whatsApp: number));
+        async Task<string?> SeenAsync() =>
+            (await Workspace.Browser(api).GetFromJsonAsync<JsonElement>($"/api/v1/public/projects/{x.Slug}")).GetProperty("whatsApp").GetString();
+        Assert.Null(await SeenAsync());
+
+        (await SetAsync("٠١١١٢٣٤٥٦٧٨")).EnsureSuccessStatusCode();
+        Assert.Equal("+201112345678", await SeenAsync());
+
+        foreach (var wrong in new[] { "12345", "https://evil.example", "+20101234567?text=x" })
+        {
+            var r = await SetAsync(wrong);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Equal("phone", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").GetProperty("whatsApp")[0].GetString());
+        }
+        Assert.Equal("+201112345678", await SeenAsync());
+
+        (await SetAsync(" ")).EnsureSuccessStatusCode();
+        Assert.Null(await SeenAsync());
+    }
+
     private static async Task<string?> CodeAsync(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
 
     private static async Task<string?> FieldErrorAsync(HttpResponseMessage r, string field) =>

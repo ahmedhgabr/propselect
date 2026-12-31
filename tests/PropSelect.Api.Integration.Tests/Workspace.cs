@@ -60,8 +60,8 @@ public sealed class Workspace(HttpClient http, string slug)
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    public static object ProjectBody(string slug, string? version = null, string nameEn = "Project") =>
-        new { code = "P1", slug, nameEn, nameAr = "مشروع", locationEn = "Cairo", locationAr = "القاهرة", currency = "EGP", showPrices = true, version };
+    public static object ProjectBody(string slug, string? version = null, string nameEn = "Project", string? whatsApp = null) =>
+        new { code = "P1", slug, nameEn, nameAr = "مشروع", locationEn = "Cairo", locationAr = "القاهرة", currency = "EGP", showPrices = true, whatsApp, version };
 
     public static object BuildingBody(string code = "B1", int? low = 0, int? high = 2) =>
         new { code, nameEn = "Building", nameAr = "مبنى", lowestFloor = low, highestFloor = high };

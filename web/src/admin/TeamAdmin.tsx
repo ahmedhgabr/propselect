@@ -109,6 +109,7 @@ export function ActivityAdmin() {
   const show = (field: string, value: string | null) => {
     if (!value) return a.emptyValue
     if (field === 'Price') return number(Number(value))
+    if (field === 'WhatsApp') return `\u200e${value}` // Keeps the plus sign in front in Arabic.
     return names[value[0].toLowerCase() + value.slice(1)] ?? value
   }
   return (

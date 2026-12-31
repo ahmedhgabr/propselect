@@ -51,3 +51,4 @@
 | 45 | PDFs are turned into drawings in the browser with pdf.js | Chosen | Apache-2.0. The server never has to open a PDF, a common way to attack servers. The page looks exactly as in the PDF, and outlines can still be picked |
 | 46 | A copied building shape is independent of its original | Chosen | Correcting one building must not move others |
 | 47 | A floor plan belongs to the unit type and has no draft | Chosen | One upload covers every unit of the type. Unlike a masterplan there is nothing to finish before showing it |
+| 48 | WhatsApp is a link beside the inquiry form, with one number per project | Chosen | The form stays first because only its inquiries are recorded and reach Odoo. Projects often have different sales teams |

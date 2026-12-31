@@ -1,4 +1,5 @@
 using PropSelect.Domain.Common;
+using PropSelect.Domain.Inquiries;
 
 namespace PropSelect.Domain.Projects;
 
@@ -23,6 +24,8 @@ public sealed class Project : IAudited
     public LocalizedText Location { get; private set; } = null!;
     public string CurrencyCode { get; private set; } = null!;
     public bool ShowPrices { get; private set; }
+    /// <summary>The sales team's number in international form. Buyers see it. Empty hides the WhatsApp button.</summary>
+    public string? WhatsApp { get; private set; }
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
@@ -36,6 +39,13 @@ public sealed class Project : IAudited
         Location = location;
         CurrencyCode = Guard.Text(currencyCode, "Currency", 3).ToUpperInvariant();
         ShowPrices = showPrices;
+    }
+
+    /// <summary>Empty removes the number.</summary>
+    public void SetWhatsApp(string? number)
+    {
+        if (string.IsNullOrWhiteSpace(number)) WhatsApp = null;
+        else WhatsApp = PhoneNumber.TryNormalize(number, out var normalized) ? normalized : throw new DomainException("Invalid WhatsApp number.");
     }
 
     public void Publish() => Status = ProjectStatus.Published;

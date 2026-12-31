@@ -49,6 +49,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Property(x => x.Code).HasMaxLength(40);
         b.Property(x => x.Slug).HasMaxLength(40);
+        b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();

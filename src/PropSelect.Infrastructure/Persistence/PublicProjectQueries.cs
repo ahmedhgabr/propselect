@@ -55,7 +55,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             {
                 var s = stats.GetValueOrDefault(b.Id);
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null);
-            })], await DeveloperAsync(project.TenantId, ct));
+            })], await DeveloperAsync(project.TenantId, ct), project.WhatsApp);
     }
 
     public async Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct)

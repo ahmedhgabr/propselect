@@ -18,7 +18,7 @@ export type Account = { fullName: string; email: string; workspaces: WorkspaceIt
 export type ProjectListItem = { id: string; code: string; name: Text; status: 'draft' | 'published'; units: number; available: number }
 export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number }
 export type ProjectDetails = {
-  id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean
+  id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean; whatsApp: string | null
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
   paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
 }

@@ -841,6 +841,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("WhatsApp")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Location", "PropSelect.Domain.Projects.Project.Location#LocalizedText", b1 =>
                         {
                             b1.IsRequired();

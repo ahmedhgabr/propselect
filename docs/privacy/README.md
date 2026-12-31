@@ -20,6 +20,8 @@ What the software does with personal details, for you, your customers and a lawy
 
 Under the form: which company receives their details, that they are used only to answer the request, and a link to the company's privacy policy if one was entered. **A developer who uses the details for anything else must say so in their policy, and this sentence would then be wrong.**
 
+A project can also show a WhatsApp button. It is an ordinary link: WhatsApp learns nothing until the buyer presses it, and PropSelect stores nothing about it. From then on the chat is between the buyer, the developer and WhatsApp.
+
 ## When a buyer asks
 
 - **What do you have about me?** The developer finds it under Inquiries.

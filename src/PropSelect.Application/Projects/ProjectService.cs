@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Identity;
+using PropSelect.Domain.Inquiries;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Projects;
 
@@ -9,13 +10,13 @@ namespace PropSelect.Application.Projects;
 
 public sealed record ProjectInput(
     string? Code, string? Slug, string? NameEn, string? NameAr, string? LocationEn, string? LocationAr,
-    string? Currency, bool ShowPrices, string? Version);
+    string? Currency, bool ShowPrices, string? WhatsApp, string? Version);
 
 public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available);
 
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
-    bool ShowPrices, ProjectStatus Status, string Version,
+    bool ShowPrices, string? WhatsApp, ProjectStatus Status, string Version,
     IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans);
 
 public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available);
@@ -50,7 +51,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
             .ToListAsync(ct);
         var plans = await db.PaymentPlans.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder)
             .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years)).ToListAsync(ct);
-        return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.Status,
+        return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, p.Status,
             Convert.ToBase64String(p.RowVersion), buildings, plans);
     }
 
@@ -60,6 +61,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         Validate(input);
         var project = new Project(tenantId, input.Code!, input.Slug!, new(input.NameEn!, input.NameAr!),
             new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
+        project.SetWhatsApp(input.WhatsApp);
         db.Projects.Add(project);
         await db.SaveAsync(ct);
         return project.Id;
@@ -73,6 +75,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         db.ExpectVersion(project, input.Version);
         project.Update(input.Code!, input.Slug!, new(input.NameEn!, input.NameAr!),
             new(input.LocationEn!, input.LocationAr!), input.Currency!, input.ShowPrices);
+        project.SetWhatsApp(input.WhatsApp);
         await db.SaveAsync(ct);
     }
 
@@ -119,5 +122,6 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         .Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)
         .Text("locationEn", input.LocationEn).Text("locationAr", input.LocationAr)
         .That("currency", Currencies.Contains(input.Currency))
+        .That("whatsApp", string.IsNullOrWhiteSpace(input.WhatsApp) || PhoneNumber.TryNormalize(input.WhatsApp, out _), "phone")
         .Throw();
 }

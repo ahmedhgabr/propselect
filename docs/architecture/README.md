@@ -117,4 +117,4 @@ See [operations](../operations/README.md), [threat model](../security/README.md)
 4. Masterplan upload, shape editor, preview and publishing (done)
 5. **Odoo connection with reliable delivery (done)**
 6. Pilot readiness (done): email with password reset, privacy settings and deletion, deployment behind a proxy, backups with a tested restore, monitoring, threat model
-7. PDF masterplans, copying of building shapes and floor plan upload (done). More to be agreed
+7. PDF masterplans, copying of building shapes, floor plan upload and a WhatsApp button (done). More to be agreed

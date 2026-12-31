@@ -16,6 +16,8 @@ export type ProjectView = {
   masterplan: Masterplan | null
   buildings: Building[]
   developer: Developer
+  /** The sales team's number, such as +201012345678. */
+  whatsApp: string | null
 }
 
 /** Who receives a buyer's details. */

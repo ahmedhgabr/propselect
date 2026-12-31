@@ -6,7 +6,7 @@ namespace PropSelect.Application.Projects;
 
 public sealed record ProjectView(
     string Slug, LocalizedText Name, LocalizedText Location, string Currency, bool ShowPrices,
-    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer);
+    DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer, string? WhatsApp);
 
 /// <summary>Who receives a buyer's details.</summary>
 public sealed record DeveloperView(string Name, string? PolicyUrl);

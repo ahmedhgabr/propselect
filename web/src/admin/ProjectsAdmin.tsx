@@ -17,6 +17,7 @@ function useProjectFields() {
     { name: 'code', label: a.code, value: p?.code, dir: 'ltr' },
     { name: 'slug', label: a.slug, value: p?.slug, dir: 'ltr', hint: p ? a.slugWarn : a.slugHint },
     { name: 'currency', label: a.currency, type: 'select', value: p?.currency ?? 'EGP', options: currencies.map((c) => ({ value: c, label: c })) },
+    { name: 'whatsApp', label: a.whatsApp, value: p?.whatsApp, dir: 'ltr', hint: a.whatsAppHint },
     { name: 'showPrices', label: a.showPrices, type: 'checkbox', value: p?.showPrices ?? true },
   ]
 }
@@ -85,7 +86,7 @@ export function ProjectAdmin() {
           })}>{published ? a.unpublish : a.publish}</button>
         </>}
       </PageHead>
-      <p className="muted">{text(p.location)} · {p.code} · {p.currency}</p>
+      <p className="muted">{text(p.location)} · {p.code} · {p.currency}{p.whatsApp && <> · {a.whatsAppShort} <bdi dir="ltr">{p.whatsApp}</bdi></>}</p>
 
       <section>
         <div className="section-head">
