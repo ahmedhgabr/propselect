@@ -144,6 +144,20 @@ public class OdooTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task A_dropped_connection_is_tried_again_at_once()
+    {
+        await using var odoo = FakeOdoo.Start(json2: false);
+        var (w, x) = await NewAsync();
+        odoo.Drops = 2;
+        await ConnectAsync(w, odoo.Form());
+        odoo.Drops = 2;
+        await AskAsync(x);
+        await UntilCountAsync(w, "sent", 1);
+        Assert.Equal(1, (await w.GetAsync(Odoo + "/deliveries")).GetProperty("items")[0].GetProperty("attempts").GetInt32());
+        Assert.Single(odoo.Leads);
+    }
+
+    [Fact]
     public async Task A_refused_lead_is_shown_and_can_be_sent_again()
     {
         await using var odoo = FakeOdoo.Start();

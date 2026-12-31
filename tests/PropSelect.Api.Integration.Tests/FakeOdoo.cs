@@ -22,6 +22,8 @@ public sealed class FakeOdoo : IAsyncDisposable
     public bool Down { get; set; }
     /// <summary>Saves the lead but breaks the connection before answering, the hardest case to recover from.</summary>
     public bool LoseAnswers { get; set; }
+    /// <summary>Closes this many connections without answering, as a busy Odoo 17 does.</summary>
+    public int Drops;
     public string? Refusal { get; set; }
     public int Loads;
     public ConcurrentDictionary<string, string[]> Leads { get; } = [];
@@ -51,6 +53,11 @@ public sealed class FakeOdoo : IAsyncDisposable
         if (Down)
         {
             http.Response.StatusCode = 503;
+            return;
+        }
+        if (Interlocked.Decrement(ref Drops) >= 0)
+        {
+            http.Abort();
             return;
         }
         var body = http.Request.Method == "POST" ? (await JsonDocument.ParseAsync(http.Request.Body)).RootElement : default;

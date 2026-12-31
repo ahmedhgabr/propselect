@@ -81,6 +81,8 @@ Inquiry + CrmDelivery ──(one transaction)──► SQL Server ──► CrmS
 
 **No duplicates.** Leads are created with Odoo's `load` method and our reference as external ID, `propselect.inquiry_…`. Sending the same inquiry again finds the first lead and does not overwrite what the sales team changed. That makes it safe to repeat a send whose answer was lost. Several servers can send at once: each delivery is claimed for two minutes first.
 
+**Dropped connections.** Odoo 17 sometimes closes a connection without answering when requests arrive together. `OdooCrm` repeats the request up to three times at once. Every call it makes is safe to repeat; keep it that way.
+
 **Versions.** `OdooCrm` asks the server for its version. Odoo 19 and later use the JSON-2 API, and 14 to 18 use JSON-RPC, which Odoo removes in version 22. "Check now" detects it again after an upgrade.
 
 **Keys.** `SecretStore` encrypts them with ASP.NET Core data protection, separately for each workspace. The encryption keys are outside the database. The API never returns a CRM key, and it stays out of logs and the change history. A saved key is only ever sent to the address, database and user it was entered for.

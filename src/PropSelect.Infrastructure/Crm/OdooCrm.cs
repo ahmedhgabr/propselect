@@ -31,13 +31,11 @@ internal sealed partial class OdooCrm : ICrm, IDisposable
             UseProxy = false, // A proxy would do the connecting, and the address check below would not see it.
             UseCookies = false,
             ConnectTimeout = TimeSpan.FromSeconds(10),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
         if (!_allowPrivate) handler.ConnectCallback = PublicNetworkOnly.ConnectAsync;
         _http = new(handler) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2_000_000 };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PropSelect");
-        // Odoo 17 closes idle connections without warning, and a request sent at that moment fails.
-        // Measured at 4% of calls to a healthy server, so every request opens its own connection.
-        _http.DefaultRequestHeaders.ConnectionClose = true;
     }
 
     public void Dispose() => _http.Dispose();
@@ -143,8 +141,36 @@ internal sealed partial class OdooCrm : ICrm, IDisposable
         return name.StartsWith("psycopg2") ? new(CrmFailure.Unavailable, "unreachable") : new(CrmFailure.Rejected, "rejected", message);
     }
 
-    /// <summary>Returns no JSON when the answer is something else. Failures never carry the server's text, only a code.</summary>
+    /// <summary>
+    /// Odoo 17 sometimes closes a connection without answering when requests arrive together, about 1 to 10% of them in our tests.
+    /// Every call made here can safely be repeated, so it is, before anyone is told that Odoo is down.
+    /// </summary>
     private async Task<(HttpStatusCode Status, JsonElement? Json)> SendAsync(HttpMethod method, string url, object? body, CrmAccess? access, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await SendOnceAsync(method, url, body, access, ct);
+            }
+            catch (HttpRequestException e) when (e.InnerException is IOException && attempt < 4) // Closed or reset, not refused.
+            {
+                await Task.Delay(attempt * 150, ct);
+            }
+            catch (HttpRequestException e)
+            {
+                throw new CrmException(CrmFailure.Unavailable, e.InnerException is PrivateAddressException ? "privateAddress" : e.HttpRequestError switch
+                {
+                    HttpRequestError.NameResolutionError => "addressNotFound",
+                    HttpRequestError.SecureConnectionError => "certificate",
+                    _ => "unreachable",
+                });
+            }
+        }
+    }
+
+    /// <summary>Returns no JSON when the answer is something else. Failures never carry the server's text, only a code.</summary>
+    private async Task<(HttpStatusCode Status, JsonElement? Json)> SendOnceAsync(HttpMethod method, string url, object? body, CrmAccess? access, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, url);
         if (body is not null)
@@ -172,15 +198,6 @@ internal sealed partial class OdooCrm : ICrm, IDisposable
             {
                 return (response.StatusCode, null);
             }
-        }
-        catch (HttpRequestException e)
-        {
-            throw new CrmException(CrmFailure.Unavailable, e.InnerException is PrivateAddressException ? "privateAddress" : e.HttpRequestError switch
-            {
-                HttpRequestError.NameResolutionError => "addressNotFound",
-                HttpRequestError.SecureConnectionError => "certificate",
-                _ => "unreachable",
-            });
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
