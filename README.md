@@ -1,80 +1,46 @@
 # PropSelect
 
-Buyers explore a real estate project, choose a building, floor and unit, and send an inquiry, which can go straight to the developer's own Odoo. Developers manage their projects, units, prices, inquiries and team in their own workspace. Arabic and English.
+### Interactive masterplans for real estate projects
 
-**Status: the pilot (Milestones 1 to 6) is built.** Milestone 7 (PDF masterplans, copying of building shapes, floor plans, WhatsApp, photos, branding and link previews) is built too. **Before real customers or buyer data, finish the [checklist](docs/operations/README.md#before-the-first-customer)**, which includes legal advice.
+PropSelect turns the masterplan of your project into a sales page. Buyers open a link, tap a building on your map, see which units are available and at what price, and contact your sales team. It works in Arabic and English, on phones and computers, with no app to install.
 
-## Run it
+![An interactive masterplan: buildings with units for sale are green, and a list beside the map shows availability and starting prices](docs/screenshots/map.png)
 
-Needs the .NET 10 SDK, Node.js 22.13 or later and Docker.
+*A sample project. Green buildings have units available. Grey ones have none left.*
 
-1. Copy `.env.example` to `.env` and set a password. Then start SQL Server:
+## How it works for buyers
 
-   ```bash
-   docker compose up -d
-   ```
+| 1. Tap a building | 2. Pick a unit | 3. See the details | 4. Contact sales |
+|---|---|---|---|
+| <img src="docs/screenshots/step-1-building.png" alt="The map on a phone" width="200"> | <img src="docs/screenshots/step-2-unit.png" alt="The floors of a building, with available, reserved and sold units" width="200"> | <img src="docs/screenshots/step-3-details.png" alt="A unit with its price, area and floor plan" width="200"> | <img src="docs/screenshots/step-4-request.png" alt="A form to request a call or a site visit" width="200"> |
 
-2. In the same folder, start the API. The first run creates the database and sample project. If it cannot connect, SQL Server is still starting: wait a few seconds and repeat.
+Buyers can also filter by bedrooms and price, look through project photos, and share the page of one exact unit.
 
-   ```bash
-   set -a; . ./.env; set +a
-   export ConnectionStrings__PropSelect="Server=127.0.0.1,14333;Database=PropSelect;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
-   export DemoOwner__Email=demo@example.test
-   export DemoOwner__Password='choose at least 10 characters'
-   dotnet run --project src/PropSelect.Api --launch-profile http
-   ```
+## What your team gets
 
-   The two `DemoOwner` lines are optional. They create an account that can manage the sample project, in development only.
+- **One link to share** in ads, on social media and on WhatsApp, instead of long PDFs.
+- **One place for availability.** Mark a unit as reserved or sold, and buyers see it.
+- **Quick updates from Excel.** Upload your price list and check every change before it goes live.
+- **Requests that say what the buyer wants.** Each one names the project, building or unit the buyer was looking at.
+- **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
+- **Your own look**, with your logo and main colour.
+- **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
+- **Odoo connection.** New requests can go straight into your CRM as leads.
 
-   In PowerShell, set each variable with `$env:ConnectionStrings__PropSelect = "..."` instead.
+## Arabic and English
 
-3. In a second terminal, start the web app:
+Every page works in both languages. Buyers switch with one tap.
 
-   ```bash
-   cd web
-   npm ci
-   npm run dev
-   ```
+<img src="docs/screenshots/arabic.png" alt="The same map in Arabic" width="300">
 
-4. Open:
-   - <http://localhost:5173> to sign in or create a workspace
-   - <http://localhost:5173/p/sample-gardens> for the sample buyer page. Add `?lang=ar` or `?lang=en` to choose the language
+## What you need to start
 
-## Test it
+1. Your masterplan, as a PDF or a picture
+2. Your list of units, with areas and prices
+3. Floor plans, photos and your logo, if you have them
 
-API tests need a real SQL Server. They create a temporary database and delete it afterwards.
+You mark the buildings on your own drawing, check the result in a preview, and publish when you are ready.
 
-```bash
-export PROPSELECT_TEST_SQL="Server=127.0.0.1,14333;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
-dotnet test
-```
+---
 
-## Put it online
-
-See [operations](docs/operations/README.md). Read the [threat model](docs/security/README.md) and [privacy notes](docs/privacy/README.md) first.
-
-## Known limits
-
-- **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
-- **There is no two-step sign-in**, and people cannot delete their own account.
-- **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
-- **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, buildings are drawn by hand. The editor has not been tried with real developer drawings.
-- **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. PropSelect does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
-- **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
-- **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.
-- **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
-- **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
-- **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
-- **Each unit type has one floor plan**, shown on all its units. A change is visible to buyers straight away.
-
-## Layout
-
-| Folder | Contents |
-|---|---|
-| `src/PropSelect.Domain` | Business rules, no dependencies |
-| `src/PropSelect.Application` | Use cases, public view models, interfaces |
-| `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data |
-| `src/PropSelect.Api` | HTTP endpoints |
-| `web` | React buyer pages, and management screens in `web/src/admin` |
-| `deploy` | Production setup, backup and restore |
-| `docs` | Decisions, database, API, operations, security, privacy and roadmap |
+*For developers: setup, architecture and security are in the [technical guide](docs/technical/README.md).*
