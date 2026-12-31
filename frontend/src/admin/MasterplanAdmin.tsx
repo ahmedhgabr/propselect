@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { MasterplanMap } from '../masterplan/MasterplanMap.tsx'
-import { send, useLoad } from './api.ts'
+import { send, useLoad, type Result } from './api.ts'
 import { DrawingUpload } from './DrawingUpload.tsx'
+import type { Values } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
 import { PlanEditor } from './PlanEditor.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import type { MasterplanView, PlanDetails, ProjectDetails } from './types.ts'
+import type { BuildingItem, MasterplanView, PlanDetails, ProjectDetails } from './types.ts'
 import { toShapes, useAutosave, type Shapes } from './useAutosave.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
@@ -19,9 +20,12 @@ export function MasterplanAdmin() {
   const project = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
   const load = useLoad<MasterplanView>(url)
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null)
+  const [added, setAdded] = useState<BuildingItem[]>([])
   if (!project.data) return <Pending load={project} />
   if (!load.data) return <Pending load={load} />
-  const p = project.data
+  // Kept here so that starting the editor again doesn't lose them. Reloading the project could fail, and that would close the editor.
+  const known = project.data.buildings
+  const p = { ...project.data, buildings: [...known, ...added.filter((b) => !known.some((k) => k.id === b.id))] }
   const { draft, published, earlier } = load.data
   const manage = w.can('manageProjects')
   const say = (text: string, bad = false) => setMessage(text ? { text, bad } : null)
@@ -45,7 +49,7 @@ export function MasterplanAdmin() {
 
       {draft && manage ? (
         // A new drawing or a reload after a conflict starts the editor again from what is saved.
-        <Draft key={draft.fileId + draft.rowVersion} plan={draft} url={url} project={p} live={!!published} reload={load.reload} say={say} />
+        <Draft key={draft.fileId + draft.rowVersion} plan={draft} url={url} project={p} live={!!published} reload={load.reload} say={say} added={(b) => setAdded((list) => [...list, b])} />
       ) : published ? (
         <>
           <p className="muted">{p.status === 'published' ? a.planLive : a.planLiveLater}</p>
@@ -79,9 +83,9 @@ export function MasterplanAdmin() {
   )
 }
 
-type DraftProps = { plan: PlanDetails; url: string; project: ProjectDetails; live: boolean; reload: () => void; say: (text: string, bad?: boolean) => void }
+type DraftProps = { plan: PlanDetails; url: string; project: ProjectDetails; live: boolean; reload: () => void; say: (text: string, bad?: boolean) => void; added: (building: BuildingItem) => void }
 
-function Draft({ plan, url, project, live, reload, say }: DraftProps) {
+function Draft({ plan, url, project, live, reload, say, added }: DraftProps) {
   const { a } = useAdmin()
   const w = useWorkspace()
   const save = useAutosave(url, plan)
@@ -95,6 +99,16 @@ function Draft({ plan, url, project, live, reload, say }: DraftProps) {
     const r = await send('POST', `${url}/draft/${action}`, { rowVersion: save.rowVersion })
     if (!r.ok && r.code === 'changed') say(a.planChanged, true) // The reload that follows closes the dialog.
     return r
+  }
+  const create = async (v: Values): Promise<Result<BuildingItem>> => {
+    const code = String(v.code ?? '').trim()
+    const villa = v.lowestFloor === null && v.highestFloor === null
+    const name = { en: String(v.nameEn ?? (villa ? `Villa ${code}` : `Building ${code}`)), ar: String(v.nameAr ?? (villa ? `فيلا ${code}` : `مبنى ${code}`)) }
+    const r = await send<{ id: string }>('POST', `${w.api}/projects/${project.id}/buildings`, { ...v, code, nameEn: name.en, nameAr: name.ar })
+    if (!r.ok) return r
+    const building = { id: r.data.id, code, name, sortOrder: 0, lowestFloor: v.lowestFloor as number | null, highestFloor: v.highestFloor as number | null, units: 0, available: 0 }
+    added(building)
+    return { ok: true, data: building }
   }
   return (
     <>
@@ -110,9 +124,8 @@ function Draft({ plan, url, project, live, reload, say }: DraftProps) {
           })}>{a.publish}</button>
         </div>
       </div>
-      {project.buildings.length === 0 && <p className="note">{a.planNoBuildings} <Link to={`${w.home}/projects/${project.id}`}>{a.backToProject}</Link></p>}
       {preview ? <Preview plan={plan} shapes={save.shapes} url={url} project={project} /> : (
-        <PlanEditor plan={plan} fileUrl={`${url}/files/${plan.fileId}`} buildings={project.buildings} shapes={save.shapes} change={save.change} locked={save.state === 'conflict'}
+        <PlanEditor plan={plan} fileUrl={`${url}/files/${plan.fileId}`} buildings={project.buildings} shapes={save.shapes} change={save.change} locked={save.state === 'conflict'} live={project.status === 'published'} create={create}
           status={
             <p className={save.state === 'saved' || save.state === 'saving' ? 'muted' : 'error'} role="status">
               {save.state === 'saved' ? a.planSaved : save.state === 'saving' ? a.saving : save.state === 'conflict' ? a.planConflict : save.problem}

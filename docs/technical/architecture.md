@@ -69,6 +69,12 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 
 **Photos and logos** go through the same reader. Each photo is stored twice: a JPEG of at most 1,200 pixels and about 300 KB for the page and for link previews, and a WebP of at most 2,400 pixels for full screen. Logos keep their transparent parts.
 
+**Finding buildings.** A click first looks for an outline in the file (`outline.ts`). If there is none, as in a picture, `trace.ts` finds the area of similar colour around the click, closes thin lines, ignores printed numbers, and turns its edge into corners. It runs in the browser on a small part of the drawing. Shapes that are too large, long or ragged for a building are refused.
+
+**New buildings** can be made in the editor: mark a shape, then enter the code. The building is saved first and its shape after that, so if the shape fails to save the building is still listed as not on the plan. The editor adds the building to its list itself instead of reloading the project, because a failed reload would close the editor.
+
+**Labels** shrink to fit when most buildings on a plan are small, on both the editor and the buyers' map.
+
 **Editor.** Every change is saved at once, one request at a time. `rowversion` stops two people from overwriting each other. To pick an outline, the SVG is shown in a sandboxed frame without scripts, and `outline.ts` measures the element under the pointer. A placed shape can be moved, turned, mirrored and copied to other buildings (`reshape.ts`). A copy is an ordinary shape and does not follow later changes to its original.
 
 ## Branding

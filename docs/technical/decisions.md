@@ -57,3 +57,6 @@
 | 51 | One brand per workspace, managed by owners and administrators | Chosen | It changes all public pages of the company at once |
 | 52 | The API adds link previews to the page, without rendering the app on the server | Chosen | Previews need only a few lines of text and a picture |
 | 53 | Link previews are in Arabic unless the link says otherwise | Chosen | Most apps don't say which language the reader wants, and Egypt comes first. |
+| 54 | Buildings in pictures are found by colour, in the browser, one click at a time | Chosen | No extra component or server work, and a person sees every result. Finding all at once would also find lawns and logos |
+| 55 | Buildings can be created while marking the plan | Chosen | Large projects have hundreds, and entering them first and marking them later is double work |
+| 56 | Buildings without units stay visible to buyers | Approved | The form says so when the project is already published |

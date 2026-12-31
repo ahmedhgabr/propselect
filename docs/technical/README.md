@@ -72,6 +72,12 @@ export PROPSELECT_TEST_SQL="Server=127.0.0.1,14333;User Id=sa;Password=$MSSQL_SA
 dotnet test
 ```
 
+Tests of finding buildings in pictures need nothing else. In `frontend`:
+
+```bash
+npm test
+```
+
 ## Put it online
 
 See [operations](operations.md). Read the [threat model](security.md) and [privacy notes](privacy.md) first, and finish the [checklist](operations.md#before-the-first-customer) before you take in real customers or buyers' data.
@@ -81,7 +87,8 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 - **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
 - **There is no two-step sign-in**, and people cannot delete their own account.
 - **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
-- **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, buildings are drawn by hand. The editor has not been tried with real developer drawings.
+- **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, a click finds a building by its colour. This works best with flat colours and a picture at least 4,000 pixels wide; other buildings are drawn by hand. It has been tried with the drawings of one real project.
+- **A building has no draft.** On a published project, buyers see a new building straight away, as “None available” until it has units. Its place on the plan appears when the plan is published.
 - **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. PropSelect does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
 - **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
 - **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import type { Building, Masterplan } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
-import { labelPoint } from './outline.ts'
+import { labelPoint, labelSize, widthOf } from './outline.ts'
 
 type Props = { plan: Masterplan; buildings: Building[]; linkTo: (code: string) => string; highlighted: string | null }
 
@@ -13,6 +13,9 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted }: Props) {
   const navigate = useNavigate()
   const pressedAt = useRef({ x: 0, y: 0 })
   const byCode = new Map(buildings.map((b) => [b.code, b]))
+
+  // Round labels would hide small buildings, so a plan with mostly small ones has the codes written on them instead.
+  const small = plan.shapes.filter((s) => widthOf(s.points) < 1 / 20).length > plan.shapes.length / 2
 
   const open = (e: MouseEvent, to: string) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return // Let the browser open a new tab.
@@ -24,7 +27,7 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted }: Props) {
 
   return (
     <div className="map" dir="ltr" onPointerDownCapture={(e: PointerEvent) => (pressedAt.current = { x: e.clientX, y: e.clientY })}>
-      <TransformWrapper maxScale={5} centerOnInit wheel={{ activationKeys: (keys) => keys.includes('Control') || keys.includes('Meta') }} doubleClick={{ disabled: true }}>
+      <TransformWrapper maxScale={small ? 12 : 5} centerOnInit wheel={{ activationKeys: (keys) => keys.includes('Control') || keys.includes('Meta') }} doubleClick={{ disabled: true }}>
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
             <TransformComponent wrapperClass="map-view" contentClass="map-content">
@@ -45,11 +48,11 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted }: Props) {
                         href={to}
                         onClick={(e) => open(e, to)}
                         aria-label={`${text(b.name)}, ${count}`}
-                        className={`${b.availableUnits > 0 ? 'open' : 'full'}${highlighted === b.code ? ' on' : ''}`}
+                        className={`${b.availableUnits > 0 ? 'open' : 'full'}${highlighted === b.code ? ' on' : ''}${small ? ' small' : ''}`}
                       >
                         <polygon points={points.map((p) => p.join(',')).join(' ')} />
-                        <circle cx={cx} cy={cy} r={plan.width / 42} />
-                        <text x={cx} y={cy} fontSize={plan.width / 45}>{b.code}</text>
+                        {!small && <circle cx={cx} cy={cy} r={plan.width / 42} />}
+                        <text x={cx} y={cy} fontSize={small ? plan.width * Math.min(1 / 45, labelSize(shape.points, b.code)) : plan.width / 45}>{b.code}</text>
                       </a>
                     )
                   })}

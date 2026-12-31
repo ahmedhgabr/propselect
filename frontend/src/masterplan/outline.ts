@@ -70,7 +70,7 @@ export function area(points: Point[]) {
   }, 0)) / 2
 }
 
-function contains(points: Point[], at: Point) {
+export function contains(points: Point[], at: Point) {
   let inside = false
   points.forEach((p, i) => {
     const q = points[(i + 1) % points.length]
@@ -99,6 +99,16 @@ export function labelPoint(points: Point[], ratio: number): Point {
   return best
 }
 
+/** The largest text that stays inside a shape, as a part of the drawing's width. Plans with hundreds of buildings need small labels. */
+export function labelSize(points: Point[], label: string) {
+  return widthOf(points) / Math.max(2, label.length * 0.62)
+}
+
+export function widthOf(points: Point[]) {
+  const xs = points.map((p) => p.x)
+  return Math.max(...xs) - Math.min(...xs)
+}
+
 /** Distance from a point to an edge. Widths are scaled so that both directions use the same unit. */
 function toEdge(at: Point, a: Point, b: Point, ratio: number) {
   const [dx, dy, px, py] = [(b.x - a.x) * ratio, b.y - a.y, (at.x - a.x) * ratio, at.y - a.y]
@@ -107,14 +117,14 @@ function toEdge(at: Point, a: Point, b: Point, ratio: number) {
 }
 
 /** Drops points that hardly change the outline, so a curve has a handful of corners to adjust instead of hundreds. */
-function simplify(points: Point[]): Point[] | null {
+export function simplify(points: Point[], tolerance = 0.001): Point[] | null {
   const first = points[0]
   const open = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) > 1e-6)
   while (open.length > 1 && Math.hypot(open[open.length - 1].x - first.x, open[open.length - 1].y - first.y) < 1e-3) open.pop()
   if (open.length < 3) return null
   // Split the loop at the point farthest from the start, because the method below needs two different ends.
   const far = open.reduce((best, p, i) => (distance(p, first) > distance(open[best], first) ? i : best), 0)
-  for (let tolerance = 0.001; ; tolerance *= 1.5) {
+  for (;; tolerance *= 1.5) {
     const result = [...reduce(open.slice(0, far + 1), tolerance).slice(0, -1), ...reduce([...open.slice(far), first], tolerance).slice(0, -1)]
     if (result.length <= 60) return result.length >= 3 ? result : null
   }
