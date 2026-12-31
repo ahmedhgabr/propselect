@@ -50,7 +50,7 @@ erDiagram
 
 `FloorId` is empty for villas. An empty price means "on request". Deletes never cascade.
 
-Add a migration, with the connection string set:
+Add a migration. In `backend`, with the connection string set:
 
 ```bash
 dotnet tool restore

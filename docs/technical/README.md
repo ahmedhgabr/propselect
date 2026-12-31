@@ -1,0 +1,91 @@
+# Technical guide
+
+PropSelect is a .NET 10 API with SQL Server, and a React web app.
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| `frontend` | What people see: buyer pages, and management screens in `frontend/src/admin` |
+| `backend` | The server: API, business rules, database and tests |
+| `deploy` | Putting it online: server setup, backup and restore |
+| `docs` | Guides and screenshots |
+
+Inside `backend`:
+
+| Folder | Contents |
+|---|---|
+| `src/PropSelect.Domain` | Business rules, no dependencies |
+| `src/PropSelect.Application` | Use cases, public view models, interfaces |
+| `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data, Odoo, email |
+| `src/PropSelect.Api` | HTTP endpoints |
+| `tests` | Tests of the rules, and of the API with a real database |
+
+## Guides
+
+[Architecture](architecture.md) · [Database](database.md) · [API](api.md) · [Decisions](decisions.md) · [Operations](operations.md) · [Security](security.md) · [Privacy](privacy.md)
+
+## Run it
+
+Needs the .NET 10 SDK, Node.js 22.13 or later and Docker.
+
+1. Go to the `backend` folder, copy `.env.example` to `.env` and set a password in it. Then start SQL Server:
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. In the same folder, start the API. The first run creates the database and sample project. If it cannot connect, SQL Server is still starting: wait a few seconds and repeat.
+
+   ```bash
+   set -a; . ./.env; set +a
+   export ConnectionStrings__PropSelect="Server=127.0.0.1,14333;Database=PropSelect;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+   export DemoOwner__Email=demo@example.test
+   export DemoOwner__Password='choose at least 10 characters'
+   dotnet run --project src/PropSelect.Api --launch-profile http
+   ```
+
+   The two `DemoOwner` lines are optional. They create an account that can manage the sample project, in development only.
+
+   Without Docker, use your own SQL Server: change the connection string and skip step 1.
+
+   In PowerShell, set each variable with `$env:ConnectionStrings__PropSelect = "..."` instead.
+
+3. In a second terminal, from the main folder, start the web app:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+4. Open:
+   - <http://localhost:5173> to sign in or create a workspace
+   - <http://localhost:5173/p/sample-gardens> for the sample buyer page. Add `?lang=ar` or `?lang=en` to choose the language
+
+## Test it
+
+API tests need a real SQL Server. They create a temporary database and delete it afterwards. In `backend`:
+
+```bash
+export PROPSELECT_TEST_SQL="Server=127.0.0.1,14333;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+dotnet test
+```
+
+## Put it online
+
+See [operations](operations.md). Read the [threat model](security.md) and [privacy notes](privacy.md) first, and finish the [checklist](operations.md#before-the-first-customer) before you take in real customers or buyers' data.
+
+## Known limits
+
+- **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
+- **There is no two-step sign-in**, and people cannot delete their own account.
+- **Excel import adds and updates units only.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
+- **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, buildings are drawn by hand. The editor has not been tried with real developer drawings.
+- **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. PropSelect does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
+- **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
+- **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.
+- **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
+- **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
+- **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
+- **Each unit type has one floor plan**, shown on all its units. A change is visible to buyers straight away.

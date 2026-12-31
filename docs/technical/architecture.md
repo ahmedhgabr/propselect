@@ -63,7 +63,7 @@ Shapes are polygons with coordinates from 0 to 1, drawn over the picture. Availa
 
 Files are stored in SQL Server, so one backup covers everything. Only `MasterplanService`, `FloorPlanService`, `ProjectPhotoService`, `BrandService` and `PublicProjectQueries` read them, so they can move to object storage later.
 
-**PDF.** The server never opens a PDF. The browser of the person who uploads turns the chosen page into an SVG with pdf.js (`web/src/masterplan/pdf.ts`): a picture of the page, with its closed outlines laid over it unseen, so that a click can pick a building. Hidden layers and reviewers' comments are left out. The result is uploaded and cleaned like any other SVG. A page without outlines, such as a scan, is uploaded as a plain picture. pdf.js loads its fonts and decoders from `/pdfjs`, copied there by `vite.config.ts`. It runs without WebAssembly, because the security policy blocks it.
+**PDF.** The server never opens a PDF. The browser of the person who uploads turns the chosen page into an SVG with pdf.js (`frontend/src/masterplan/pdf.ts`): a picture of the page, with its closed outlines laid over it unseen, so that a click can pick a building. Hidden layers and reviewers' comments are left out. The result is uploaded and cleaned like any other SVG. A page without outlines, such as a scan, is uploaded as a plain picture. pdf.js loads its fonts and decoders from `/pdfjs`, copied there by `vite.config.ts`. It runs without WebAssembly, because the security policy blocks it.
 
 **Floor plans.** Each unit type can have one. It is cleaned and stored like a masterplan drawing, but has no draft. `UnusedPlanFiles` deletes drawings that nothing uses, so anything new that stores a drawing must be added there.
 
@@ -73,7 +73,7 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 
 ## Branding
 
-A workspace has one logo and one main colour, used on all its public pages. `web/src/brand.ts` sets black or white text on the colour, whichever is easier to read, and one of the two always reaches a contrast of 4.5. The colours for available, reserved and sold never change. Only `#rrggbb` is accepted, because the value ends up in the page's styles.
+A workspace has one logo and one main colour, used on all its public pages. `frontend/src/brand.ts` sets black or white text on the colour, whichever is easier to read, and one of the two always reaches a contrast of 4.5. The colours for available, reserved and sold never change. Only `#rrggbb` is accepted, because the value ends up in the page's styles.
 
 ## Link previews
 
@@ -117,14 +117,4 @@ Another CRM would implement `ICrm`.
 
 One container serves the API and the web app. `Hosting.cs` holds what the public internet requires: trusted proxy, security headers, visitor addresses. `Production.Demand` refuses to start with unsafe settings. `dotnet PropSelect.Api.dll migrate` updates the database with an administrator's account, and the app itself runs with one that can only read and write rows.
 
-See [operations](../operations/README.md), [threat model](../security/README.md) and [privacy](../privacy/README.md).
-
-## Roadmap
-
-1. Buyer journey on a sample project (done)
-2. Sign-in, workspaces, roles, project, unit and inquiry management (done)
-3. Excel import with a preview of changes (done)
-4. Masterplan upload, shape editor, preview and publishing (done)
-5. **Odoo connection with reliable delivery (done)**
-6. Pilot readiness (done): email with password reset, privacy settings and deletion, deployment behind a proxy, backups with a tested restore, monitoring, threat model
-7. PDF masterplans, copying of building shapes, floor plan upload, a WhatsApp button, photos and descriptions, branding and link previews (done). More to be agreed
+See [operations](operations.md), [threat model](security.md) and [privacy](privacy.md).

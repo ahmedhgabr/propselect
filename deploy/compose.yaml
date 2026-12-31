@@ -1,4 +1,4 @@
-# The whole service on one Linux server. See docs/operations/README.md.
+# The whole service on one Linux server. See docs/technical/operations.md.
 # Not "propselect": that is what the development database uses, and one would replace the other.
 name: propselect-live
 
@@ -11,7 +11,7 @@ x-limits: &limits
 
 x-app: &app
   image: propselect
-  build: ..
+  build: { context: .., dockerfile: deploy/Dockerfile }
   read_only: true
   tmpfs: ["/tmp:size=512m"]
   cap_drop: [ALL]

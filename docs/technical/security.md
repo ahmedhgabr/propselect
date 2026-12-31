@@ -1,6 +1,6 @@
 # Threat model
 
-Reviewed for Milestone 6. This is our own review. No outside security test has been done.
+This is our own review. No outside security test has been done.
 
 ## What needs protecting
 
@@ -40,7 +40,7 @@ Bots, a competitor with a workspace of their own, a customer's current or former
 | Someone denies a change | A change history for each workspace, without buyers' details |
 | Secrets in logs | Addresses, links, keys and buyers' details are never logged |
 
-## Accepted for the pilot
+## Accepted risks
 
 | Risk | Why, and when to look again |
 |---|---|

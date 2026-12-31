@@ -1,4 +1,6 @@
-# Local development only.
+# Local development only. See docs/technical/README.md.
+name: propselect
+
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2022-latest

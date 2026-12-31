@@ -107,7 +107,7 @@ df -h /
 | Leaked | Do |
 |---|---|
 | `.env` or the server | Change every password in it, at the email service too. Delete the `keys` volume's files and restart: everyone signs in again and enters their Odoo key again. Ask customers to revoke their Odoo keys |
-| A backup and its passphrase | The same. The backup holds buyers' details, so see [privacy](../privacy/README.md) |
+| A backup and its passphrase | The same. The backup holds buyers' details, so see [privacy](privacy.md) |
 | `REGISTRATION_CODE` | Change it. Check the workspaces that were created |
 | Someone's password | They use "Forgot your password?", which ends all other sessions |
 
@@ -115,7 +115,7 @@ SQL Server's administrator password is set only when the database is first creat
 
 ## Before the first customer
 
-- [ ] Legal advice on [privacy](../privacy/README.md)
+- [ ] Legal advice on [privacy](privacy.md)
 - [ ] Server, domain and email service, with SPF, DKIM and DMARC
 - [ ] Backups copied off the server every day, and one restored on another machine
 - [ ] An outside monitor on `/health`
