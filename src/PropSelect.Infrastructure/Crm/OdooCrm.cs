@@ -31,11 +31,13 @@ internal sealed partial class OdooCrm : ICrm, IDisposable
             UseProxy = false, // A proxy would do the connecting, and the address check below would not see it.
             UseCookies = false,
             ConnectTimeout = TimeSpan.FromSeconds(10),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
         if (!_allowPrivate) handler.ConnectCallback = PublicNetworkOnly.ConnectAsync;
         _http = new(handler) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 2_000_000 };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PropSelect");
+        // Odoo 17 closes idle connections without warning, and a request sent at that moment fails.
+        // Measured at 4% of calls to a healthy server, so every request opens its own connection.
+        _http.DefaultRequestHeaders.ConnectionClose = true;
     }
 
     public void Dispose() => _http.Dispose();
