@@ -339,4 +339,32 @@ public class MasterplanTests(ApiFixture api)
         Assert.True(corner.Red > 200 && corner.Blue < 60, corner.ToString());
         Assert.True(left.Blue > 200 && left.Red < 60, left.ToString());
     }
+
+    [Fact]
+    public async Task Projects_show_a_small_picture_of_the_published_plan_to_their_own_team()
+    {
+        var (w, x) = await NewAsync();
+        async Task<JsonElement[]> PlansAsync() => [(await w.GetAsync("/projects"))[0].GetProperty("plan"), (await w.GetAsync($"/projects/{x.Project}")).GetProperty("plan")];
+        Assert.All(await PlansAsync(), p => Assert.Equal(JsonValueKind.Null, p.ValueKind));
+
+        await JsonAsync(await UploadAsync(w, x, Picture(2000, 1000)));
+        var first = (await DraftAsync(w, x)).GetProperty("fileId").GetGuid();
+        Assert.All(await PlansAsync(), p => Assert.Equal(first, p.GetProperty("fileId").GetGuid()));
+        using var small = SKBitmap.Decode(await w.Http.GetByteArrayAsync(w.Root + Url(x, $"/files/{first}/small")));
+        Assert.Equal((900, 450), (small.Width, small.Height));
+
+        // A draft doesn't replace the plan that buyers see.
+        var building = x.Building;
+        await JsonAsync(await SaveAsync(w, x, Version(await DraftAsync(w, x)), (building, Square())));
+        await PublishAsync(w, x);
+        await JsonAsync(await UploadAsync(w, x, Simple));
+        Assert.All(await PlansAsync(), p => Assert.Equal(first, p.GetProperty("fileId").GetGuid()));
+        var drawing = (await DraftAsync(w, x)).GetProperty("fileId").GetGuid();
+        Assert.Equal("image/svg+xml", (await w.Http.GetAsync(w.Root + Url(x, $"/files/{drawing}/small"))).Content.Headers.ContentType!.MediaType);
+
+        var (other, y) = await NewAsync();
+        Assert.Equal(HttpStatusCode.NotFound, await other.StatusAsync("GET", Url(x, $"/files/{first}/small")));
+        Assert.Equal(HttpStatusCode.NotFound, await other.StatusAsync("GET", Url(y, $"/files/{first}/small")));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Workspace.Browser(api).GetAsync(w.Root + Url(x, $"/files/{first}/small"))).StatusCode);
+    }
 }

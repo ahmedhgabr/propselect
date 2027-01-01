@@ -12,12 +12,15 @@ public sealed record ProjectInput(
     string? Code, string? Slug, string? NameEn, string? NameAr, string? LocationEn, string? LocationAr,
     string? Currency, bool ShowPrices, string? WhatsApp, string? DescriptionEn, string? DescriptionAr, string? ZoneWordEn, string? ZoneWordAr, string? Version);
 
-public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available);
+public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available, PlanPicture? Plan);
+
+/// <summary>The masterplan buyers see or, before the first one is published, the draft.</summary>
+public sealed record PlanPicture(Guid FileId, int Width, int Height);
 
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
     bool ShowPrices, string? WhatsApp, DescriptionText? Description, ProjectStatus Status, string Version,
-    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord);
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan);
 
 public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone);
 public sealed record PhotoItem(Guid Id, Guid SmallFileId, int Width, int Height);
@@ -34,7 +37,9 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         return await db.Projects.AsNoTracking().OrderBy(p => p.Code)
             .Select(p => new ProjectListItem(p.Id, p.Code, p.Name, p.Status,
                 db.Units.Count(u => db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == p.Id)),
-                db.Units.Count(u => u.Status == UnitStatus.Available && db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == p.Id))))
+                db.Units.Count(u => u.Status == UnitStatus.Available && db.Buildings.Any(b => b.Id == u.BuildingId && b.ProjectId == p.Id)),
+                db.Masterplans.Where(m => m.ProjectId == p.Id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
+                    .Select(m => new PlanPicture(m.FileId, m.Width, m.Height)).FirstOrDefault()))
             .ToListAsync(ct);
     }
 
@@ -54,8 +59,10 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
             .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years)).ToListAsync(ct);
         var photos = await db.ProjectPhotos.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
             .Select(x => new PhotoItem(x.Id, x.SmallFileId, x.Width, x.Height)).ToListAsync(ct);
+        var plan = await db.Masterplans.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
+            .Select(m => new PlanPicture(m.FileId, m.Width, m.Height)).FirstOrDefaultAsync(ct);
         return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, DescriptionText.Of(p), p.Status,
-            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p));
+            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan);
     }
 
     public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)

@@ -74,6 +74,7 @@ public static class WorkspaceEndpoints
         var plan = w.MapGroup("/projects/{id:guid}/masterplan");
         plan.MapGet("/", (Guid id, MasterplanService s, CancellationToken ct) => s.GetAsync(id, ct));
         plan.MapGet("/files/{fileId:guid}", async (Guid id, Guid fileId, MasterplanService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
+        plan.MapGet("/files/{fileId:guid}/small", async (Guid id, Guid fileId, MasterplanService s, CancellationToken ct) => new DrawingResult(await s.GetThumbnailAsync(id, fileId, ct), isPublic: false));
         plan.MapPost("/upload", async (Guid id, IFormFile file, [FromForm] string? rowVersion, MasterplanService s, CancellationToken ct) =>
             await s.UploadAsync(id, await ReadDrawingAsync(file, ct), rowVersion, ct)).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         plan.MapPost("/draft", (Guid id, DraftInput input, MasterplanService s, CancellationToken ct) => s.StartDraftAsync(id, input.Version, ct));
@@ -103,6 +104,7 @@ public static class WorkspaceEndpoints
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
 
         w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(Status<InquiryStatus>(status), page ?? 1, ct));
+        w.MapGet("/inquiries/new-count", (InquiryInbox s, CancellationToken ct) => s.CountNewAsync(ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
 
         w.MapDelete("/inquiries/{id:guid}", (Guid id, InquiryInbox s, CancellationToken ct) => s.DeleteAsync(id, ct));

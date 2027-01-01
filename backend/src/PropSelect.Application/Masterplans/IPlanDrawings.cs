@@ -18,6 +18,9 @@ public interface IPlanDrawings
     /// <summary>Like <see cref="Read"/>, but small, possibly wide, and with its transparent parts kept.</summary>
     PlanDrawing ReadLogo(byte[] file);
 
+    /// <summary>Shrinks a picture that <see cref="Read"/> made.</summary>
+    byte[] Thumbnail(byte[] picture);
+
     /// <summary>Makes both sizes of a photo, without the hidden data cameras add. Drawings are refused.</summary>
     Photo ReadPhoto(byte[] file);
 }

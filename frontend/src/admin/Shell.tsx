@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
-import type { Failure, Load } from './api.ts'
+import { useEffect, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { inquiriesChangedEvent, useLoad, type Failure, type Load } from './api.ts'
 import { useAdmin } from './messages.ts'
 import { useSession, useTitle, useWorkspace } from './session.ts'
 import type { Permission } from './types.ts'
@@ -21,6 +21,25 @@ export function TopBar({ children }: { children?: ReactNode }) {
   )
 }
 
+/** How many inquiries nobody has handled yet. Checked again on every page and when someone returns to the tab. */
+function NewInquiries() {
+  const { a, number } = useAdmin()
+  const { pathname } = useLocation()
+  const { data, reload } = useLoad<{ count: number }>(`${useWorkspace().api}/inquiries/new-count`)
+  useEffect(reload, [pathname, reload])
+  useEffect(() => {
+    window.addEventListener('focus', reload)
+    window.addEventListener(inquiriesChangedEvent, reload)
+    return () => {
+      window.removeEventListener('focus', reload)
+      window.removeEventListener(inquiriesChangedEvent, reload)
+    }
+  }, [reload])
+  if (!data?.count) return null
+  const shown = data.count > 99 ? `${number(99)}+` : number(data.count)
+  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {a.newInquiries(number(data.count))}</span></span>
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { a } = useAdmin()
   const session = useSession()
@@ -38,7 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <button onClick={session.signOut}>{a.signOut}</button>
       </TopBar>
       <nav className="tabs" aria-label={a.menu}>
-        {links.filter(([, , p]) => w.can(p)).map(([path, label]) => <NavLink key={path} to={`${w.home}/${path}`}>{label}</NavLink>)}
+        {links.filter(([, , p]) => w.can(p)).map(([path, label]) => <NavLink key={path} to={`${w.home}/${path}`}>{label}{path === 'inquiries' && <NewInquiries />}</NavLink>)}
       </nav>
       <main className="admin">{children}</main>
     </>

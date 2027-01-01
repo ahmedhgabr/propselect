@@ -6,7 +6,7 @@ import { useAdmin } from './messages.ts'
 import { PhotosAdmin } from './PhotosAdmin.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import { currencies, type BuildingItem, type ProjectDetails, type ProjectListItem } from './types.ts'
+import { currencies, type BuildingItem, type PlanPicture, type ProjectDetails, type ProjectListItem } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 function useProjectFields() {
@@ -28,6 +28,8 @@ function useProjectFields() {
   ]
 }
 
+const planPicture = (api: string, projectId: string, plan: PlanPicture) => `${api}/projects/${projectId}/masterplan/files/${plan.fileId}/small`
+
 export function ProjectsAdmin() {
   const { a, text, number } = useAdmin()
   const w = useWorkspace()
@@ -44,11 +46,19 @@ export function ProjectsAdmin() {
           done: (d) => void navigate((d as { id: string }).id),
         })}>{a.newProject}</button>}
       </PageHead>
-      {!load.data ? <Pending load={load} /> : load.data.length === 0 ? <p>{manage ? a.noProjects : a.noProjectsView}</p> : (
-        <ul className="rows">
+      {!load.data ? <Pending load={load} /> : load.data.length === 0 ? (manage ? (
+        <section className="first-steps">
+          <h2>{a.firstSteps}</h2>
+          <ol>{a.firstStepsList.map(([title, text]) => <li key={title}><div><strong>{title}</strong><span className="muted">{text}</span></div></li>)}</ol>
+        </section>
+      ) : <p>{a.noProjectsView}</p>) : (
+        <ul className="rows projects">
           {load.data.map((p) => (
             <li key={p.id}>
-              <Link to={p.id}><strong>{text(p.name)}</strong></Link>
+              <Link to={p.id}>
+                {p.plan ? <span className="thumb"><img src={planPicture(w.api, p.id, p.plan)} alt="" loading="lazy" /></span> : <span className="thumb" />}
+                <strong>{text(p.name)}</strong>
+              </Link>
               <span className={`tag ${p.status}`}>{a[p.status]}</span>
               <span className="muted">{a.available} {number(p.available)} / {number(p.units)}</span>
             </li>
@@ -101,6 +111,8 @@ export function ProjectAdmin() {
           <div><h2>{a.masterplan}</h2><p className="muted">{a.planAbout}</p></div>
           <Link className="button plain" to="masterplan">{manage ? a.planOpen : a.planView}</Link>
         </div>
+        {/* The button above leads to the same page, so keyboards and screen readers skip this one. */}
+        {p.plan && <Link className="plan-picture" to="masterplan" tabIndex={-1} aria-hidden="true"><img src={planPicture(w.api, p.id, p.plan)} width={p.plan.width} height={p.plan.height} alt="" /></Link>}
       </section>
 
       <PhotosAdmin project={p} url={url} manage={manage} reload={load.reload} form={form} />

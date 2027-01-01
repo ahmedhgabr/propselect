@@ -1,10 +1,11 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { send, useLoad } from './api.ts'
 import type { Field } from './Form.tsx'
-import { useAdmin } from './messages.ts'
+import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import { statuses, type BuildingInventory, type UnitItem, type UnitType } from './types.ts'
+import { statuses, type BuildingInventory, type Status, type UnitItem, type UnitType } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function BuildingAdmin() {
@@ -14,6 +15,10 @@ export function BuildingAdmin() {
   const load = useLoad<BuildingInventory>(`${w.api}/buildings/${id}`)
   const types = useLoad<UnitType[]>(`${w.api}/unit-types`)
   const form = useFormDialog(load.reload)
+  /** Statuses on their way to the server, each for the version of the unit it was chosen on. */
+  const [pending, setPending] = useState<Record<string, { version: string; status: Status }>>({})
+  const [last, setLast] = useState<{ id: string; number: string; from: Status; to: Status } | null>(null)
+  const [problem, setProblem] = useState('')
   const b = load.data
   if (!b) return <Pending load={load} />
   if (!types.data) return <Pending load={types} />
@@ -47,29 +52,52 @@ export function BuildingAdmin() {
       ? { title: a.editUnit(u.number), fields: unitFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}`, { ...withFloor(v), version: u.version }) }
       : { title: a.editUnit(u.number), fields: offerFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}/offer`, { ...v, version: u.version }) })
 
+  const waiting = (u: UnitItem) => (pending[u.id]?.version === u.version ? pending[u.id].status : null)
+  async function changeStatus(u: UnitItem, status: Status) {
+    setPending((x) => ({ ...x, [u.id]: { version: u.version, status } }))
+    setProblem('')
+    setLast(null)
+    const r = await send('PUT', `${w.api}/units/${u.id}/offer`, { price: u.price, status, version: u.version })
+    if (r.ok) setLast({ id: u.id, number: u.number, from: u.status, to: status })
+    else {
+      setProblem(failureText(r, a))
+      setPending((x) => ({ ...x, [u.id]: { version: '', status } })) // Matches no unit, so the old status shows again.
+    }
+    load.reload()
+  }
+  // Only while the unit is still as this change left it.
+  const undo = last && b.units.find((u) => u.id === last.id && u.status === last.to && !waiting(u))
+
   return (
     <>
       <PageHead title={text(b.name)} back={{ to: `${w.home}/projects/${b.projectId}`, label: text(b.projectName) }}>
         {manage && types.data.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && types.data.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/unit-types`}>{a.goTypes}</Link></p>}
+      <p role="status" className="changed">{last && <>{a.statusChanged(last.number, a.unitStatus[last.to])} {undo && <button className="link" onClick={() => void changeStatus(undo, last.from)}>{a.undo}</button>}</>}</p>
+      {problem && <p className="error" role="alert">{problem}</p>}
       {b.units.length === 0 ? <p>{a.noUnits}</p> : (
-        <div className="table">
-          <table>
-            <thead>
-              <tr><th>{a.number}</th>{b.floors.length > 0 && <th>{a.floor}</th>}<th>{a.type}</th><th>{a.area}</th><th>{a.bedrooms}</th><th>{a.price}</th><th>{a.status}</th>{offer && <th><span className="hidden">{a.actions}</span></th>}</tr>
+        <div className="table units">
+          {/* On phones each row becomes a block, and browsers would then forget that this is a table. */}
+          <table role="table">
+            <thead role="rowgroup">
+              <tr role="row"><th role="columnheader">{a.number}</th>{b.floors.length > 0 && <th role="columnheader">{a.floor}</th>}<th role="columnheader">{a.type}</th><th role="columnheader">{a.area}</th><th role="columnheader">{a.bedrooms}</th><th role="columnheader">{a.price}</th><th role="columnheader">{a.status}</th>{offer && <th role="columnheader"><span className="hidden">{a.actions}</span></th>}</tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {b.units.map((u) => (
-                <tr key={u.id}>
-                  <td><strong>{u.number}</strong></td>
-                  {b.floors.length > 0 && <td>{u.floor !== null && floorName(u.floor)}</td>}
-                  <td>{typeName(u.unitTypeId)}</td>
-                  <td>{number(u.area)}</td>
-                  <td>{number(u.bedrooms)}</td>
-                  <td>{u.price === null ? <span className="muted">{a.onRequest}</span> : money(u.price, b.currency)}</td>
-                  <td><span className={`tag ${u.status}`}>{a.unitStatus[u.status]}</span></td>
-                  {offer && <td className="row-actions">
+                <tr key={u.id} role="row">
+                  <td role="cell"><strong>{u.number}</strong></td>
+                  {b.floors.length > 0 && <td role="cell">{u.floor !== null && floorName(u.floor)}</td>}
+                  <td role="cell" className="unit-type-name">{typeName(u.unitTypeId)}</td>
+                  <td role="cell" data-label={a.area}>{number(u.area)}</td>
+                  <td role="cell" data-label={a.bedrooms}>{number(u.bedrooms)}</td>
+                  <td role="cell" className="unit-price">{u.price === null ? <span className="muted">{a.onRequest}</span> : money(u.price, b.currency)}</td>
+                  <td role="cell" className="unit-status">{offer ? (
+                    <select className={`status ${waiting(u) ?? u.status}`} aria-label={a.statusOf(u.number)} value={waiting(u) ?? u.status} disabled={!!waiting(u)} onChange={(e) => void changeStatus(u, e.target.value as Status)}>
+                      {statuses.map((s) => <option key={s} value={s}>{a.unitStatus[s]}</option>)}
+                    </select>
+                  ) : <span className={`tag ${u.status}`}>{a.unitStatus[u.status]}</span>}</td>
+                  {offer && <td role="cell" className="row-actions">
                     <button className="link" onClick={() => edit(u)}>{a.edit}<span className="hidden"> {u.number}</span></button>
                     {manage && <button className="link danger" onClick={() => form.open({ title: a.deleteUnit(u.number), fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/units/${u.id}`) })}>{a.delete}<span className="hidden"> {u.number}</span></button>}
                   </td>}

@@ -13,7 +13,7 @@ namespace PropSelect.Infrastructure.Drawings;
 internal sealed class PlanDrawings : IPlanDrawings
 {
     private const long MaxPixels = 80_000_000;
-    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000, LargePhoto = 2400, SmallPhoto = 1200, LogoSide = 800, MaxSmallPhotoBytes = 300_000;
+    private const int MaxSide = 4000, MaxSvgBytes = 5_000_000, LargePhoto = 2400, SmallPhoto = 1200, LogoSide = 800, ThumbnailSide = 900, MaxSmallPhotoBytes = 300_000;
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     public PlanDrawing Read(byte[] file) => Read(file, MaxSide, 5, SKColors.White); // Transparent drawings are made for white paper.
@@ -54,6 +54,13 @@ internal sealed class PlanDrawings : IPlanDrawings
         using (jpeg)
         using (var webp = large.Encode(SKEncodedImageFormat.Webp, 82))
             return new(jpeg.ToArray(), webp.ToArray(), small.Width, small.Height);
+    }
+
+    public byte[] Thumbnail(byte[] picture)
+    {
+        using var image = Decode(picture, ThumbnailSide, SKColors.White);
+        using var encoded = image.Encode(SKEncodedImageFormat.Webp, 80);
+        return encoded.ToArray();
     }
 
     private static SKImage Shrink(SKImage image, int maxSide)

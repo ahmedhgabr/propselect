@@ -42,6 +42,13 @@ public sealed class MasterplanService(IAppDb db, ITenantContext context, IPlanDr
             .Select(f => new DrawingFile(f.ContentType, f.Content)).SingleOrDefaultAsync(ct) ?? throw new NotFoundException();
     }
 
+    /// <summary>A small version for lists. Drawings made of lines fit any size already.</summary>
+    public async Task<DrawingFile> GetThumbnailAsync(Guid projectId, Guid fileId, CancellationToken ct)
+    {
+        var file = await GetFileAsync(projectId, fileId, ct);
+        return file.ContentType == PlanFile.Svg ? file : new(PlanFile.WebP, drawings.Thumbnail(file.Content));
+    }
+
     /// <summary>
     /// Puts a new drawing on the draft, starting one if needed. Shapes are kept when the proportions match,
     /// because a corrected drawing usually has its buildings in the same places.

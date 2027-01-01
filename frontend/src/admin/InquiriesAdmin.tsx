@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { send, useLoad } from './api.ts'
+import { inquiriesChangedEvent, send, useLoad } from './api.ts'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
@@ -15,13 +15,17 @@ export function InquiriesAdmin() {
   const status = inquiryStatuses.find((s) => s === params.get('status'))
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const load = useLoad<InquiryPage>(`${w.api}/inquiries?page=${page}${status ? `&status=${status}` : ''}`)
-  const form = useFormDialog(load.reload)
+  const refresh = () => {
+    load.reload()
+    window.dispatchEvent(new Event(inquiriesChangedEvent))
+  }
+  const form = useFormDialog(refresh)
   const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
 
   async function change(id: string, next: string) {
     const r = await send('PUT', `${w.api}/inquiries/${id}/status`, { status: next })
     setProblem(r.ok ? '' : failureText(r, a))
-    load.reload()
+    refresh()
   }
 
   const d = load.data

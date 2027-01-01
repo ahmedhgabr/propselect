@@ -165,6 +165,21 @@ public class ManagementTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task New_inquiries_are_counted_for_this_workspace_and_only_for_people_who_handle_them()
+    {
+        var w = await Workspace.RegisterAsync(api);
+        var other = await Workspace.RegisterAsync(api);
+        var x = await w.CreateInventoryAsync();
+        async Task<int> CountAsync(Workspace of) => (await of.GetAsync("/inquiries/new-count")).GetProperty("count").GetInt32();
+        Assert.Equal((1, 0), (await CountAsync(w), await CountAsync(other)));
+
+        (await w.SendAsync("PUT", $"/inquiries/{x.Inquiry}/status", new { status = "contacted" })).EnsureSuccessStatusCode();
+        Assert.Equal(0, await CountAsync(w));
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, await (await w.JoinAsync(api, "viewer")).StatusAsync("GET", "/inquiries/new-count"));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await other.Http.GetAsync(w.Root + "/inquiries/new-count")).StatusCode);
+    }
+
+    [Fact]
     public async Task Inquiries_can_be_filtered_by_status()
     {
         var a = await Workspace.RegisterAsync(api);

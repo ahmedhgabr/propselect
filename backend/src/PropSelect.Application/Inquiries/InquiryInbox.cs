@@ -15,6 +15,8 @@ public sealed record InquiryItem(
 
 public sealed record InquiryPage(IReadOnlyList<InquiryItem> Items, int Total, int Page, int PageSize);
 
+public sealed record NewInquiries(int Count);
+
 public sealed class InquiryInbox(IAppDb db, ITenantContext context)
 {
     private const int PageSize = 25;
@@ -38,6 +40,13 @@ public sealed class InquiryInbox(IAppDb db, ITenantContext context)
                 db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => d.LeadUrl).SingleOrDefault()))
             .ToListAsync(ct);
         return new(items, total, page, PageSize);
+    }
+
+    /// <summary>Asked on every page of the workspace, so it reads no buyer details.</summary>
+    public async Task<NewInquiries> CountNewAsync(CancellationToken ct)
+    {
+        context.Demand(Permission.HandleInquiries);
+        return new(await db.Inquiries.CountAsync(i => i.Status == InquiryStatus.New, ct));
     }
 
     public async Task ChangeStatusAsync(Guid id, InquiryStatus status, CancellationToken ct)
