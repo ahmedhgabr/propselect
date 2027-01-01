@@ -15,7 +15,7 @@ export function ImportAdmin() {
   const { a, lang, text, number, money, floorName } = useAdmin()
   const w = useWorkspace()
   const project = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
-  const types = useLoad<UnitType[]>(`${w.api}/unit-types`)
+  const types = useLoad<UnitType[]>(`${w.api}/projects/${id}/unit-types`)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [kind, setKind] = useState<Kind>('changed')

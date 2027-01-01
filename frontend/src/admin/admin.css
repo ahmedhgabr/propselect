@@ -134,6 +134,22 @@ span.thumb:empty { border-style: dashed; }
 .field [aria-invalid='true'] { border: 2px solid var(--danger); }
 [dir='rtl'] .field input:is([type='email'], [type='search']), [dir='rtl'] .field input[type='password'] { text-align: right; }
 dialog { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto; padding: 1.5rem; border: 0; border-radius: var(--radius); color: var(--ink); box-shadow: 0 10px 40px #20282666; }
+dialog.wide { width: min(58rem, calc(100vw - 2rem)); }
+.rooms { list-style: none; margin: 0; padding: 0; }
+.rooms li { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6rem .75rem; align-items: start; padding-block: .85rem; border-top: 1px solid var(--line); }
+.rooms .field { grid-column: span 2; min-width: 0; }
+.rooms .field.name { grid-column: span 3; }
+.rooms .field label { font-size: .875rem; font-weight: 400; color: var(--muted); }
+.rooms .row-actions { grid-column: 1 / -1; }
+.rooms .row-actions .link { min-height: 2.75rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.choices button { min-height: 2.75rem; padding: 0 .85rem; border: 1px solid var(--edge); border-radius: var(--radius); background: #fff; color: inherit; }
+.choices button:hover { background: var(--ground); }
+@media (min-width: 900px) {
+  .rooms li { grid-template-columns: 1fr 1fr 6rem 6rem 7rem 10rem; }
+  .rooms .field, .rooms .field.name, .rooms .row-actions { grid-column: auto; }
+  .rooms .row-actions { padding-top: 1.5rem; }
+}
 dialog::backdrop { background: #20282680; }
 .copy { margin: 1rem 0; }
 

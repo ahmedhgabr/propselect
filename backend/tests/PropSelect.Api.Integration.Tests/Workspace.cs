@@ -76,7 +76,7 @@ public sealed class Workspace(HttpClient http, string slug)
         var projectSlug = $"p-{Guid.NewGuid():N}"[..20];
         var project = await CreateAsync("/projects", ProjectBody(projectSlug));
         var building = await CreateAsync($"/projects/{project}/buildings", BuildingBody());
-        var type = await CreateAsync("/unit-types", TypeBody);
+        var type = await CreateAsync($"/projects/{project}/unit-types", TypeBody);
         var unit = await CreateAsync($"/buildings/{building}/units", UnitBody(type));
         (await SendAsync("POST", $"/projects/{project}/payment-plans", new { downPaymentPercent = 10, years = 5 })).EnsureSuccessStatusCode();
         (await SendAsync("POST", $"/projects/{project}/publish")).EnsureSuccessStatusCode();
@@ -107,7 +107,10 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("GET", $"/buildings/{Building}", null),
         ("PUT", $"/buildings/{Building}", Workspace.BuildingBody("X9")),
         ("DELETE", $"/buildings/{Building}", null),
+        ("GET", $"/projects/{Project}/unit-types", null),
+        ("POST", $"/projects/{Project}/unit-types", Workspace.TypeBody),
         ("PUT", $"/unit-types/{Type}", Workspace.TypeBody),
+        ("PUT", $"/unit-types/{Type}/rooms", new { rooms = Array.Empty<object>() }),
         ("DELETE", $"/unit-types/{Type}", null),
         ("POST", $"/buildings/{Building}/units", Workspace.UnitBody(ownType, "999")),
         ("PUT", $"/units/{Unit}", Workspace.UnitBody(ownType, "999", version: "AAAAAAAAAAE=")),

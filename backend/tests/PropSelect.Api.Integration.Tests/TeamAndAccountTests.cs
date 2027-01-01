@@ -34,7 +34,7 @@ public class TeamAndAccountTests(ApiFixture api)
 
         static HttpStatusCode Expect(bool allowed) => allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
         Assert.Equal(HttpStatusCode.OK, await member.StatusAsync("GET", "/projects"));
-        Assert.Equal(Expect(projects), await member.StatusAsync("POST", "/unit-types", Workspace.TypeBody));
+        Assert.Equal(Expect(projects), await member.StatusAsync("POST", $"/projects/{x.Project}/unit-types", Workspace.TypeBody));
         Assert.Equal(Expect(projects), await member.StatusAsync("POST", $"/projects/{x.Project}/unpublish"));
         Assert.Equal(Expect(offers), await member.StatusAsync("PUT", $"/units/{x.Unit}/offer", new { price = 5, status = "reserved", version }));
         Assert.Equal(Expect(inquiries), await member.StatusAsync("GET", "/inquiries"));

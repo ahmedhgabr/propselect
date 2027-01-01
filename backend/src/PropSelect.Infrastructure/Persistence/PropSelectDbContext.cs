@@ -143,7 +143,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
         {
             var changed = entry.Properties.Select(p => (p.Metadata.Name, Property: p))
                 .Concat(entry.ComplexProperties.SelectMany(c => c.Properties.Select(p => (Name: c.Metadata.Name + p.Metadata.Name, Property: p))))
-                .Where(x => x.Property.IsModified && x.Name is not ("RowVersion" or "UpdatedAt") && !record.HiddenFromHistory.Contains(x.Name) && !Equals(x.Property.OriginalValue, x.Property.CurrentValue))
+                .Where(x => x.Property.IsModified && x.Name is not ("RowVersion" or "UpdatedAt") && !record.HiddenFromHistory.Contains(x.Name) && !Same(x.Property.OriginalValue, x.Property.CurrentValue))
                 .ToDictionary(x => x.Name, x => new[] { Format(x.Property.OriginalValue), Format(x.Property.CurrentValue) });
             if (changed.Count == 0) return null;
             changes = JsonSerializer.Serialize(changed);
@@ -157,7 +157,14 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
         return new AuditEntry(tenantId, userId, action, entry.Metadata.ClrType.Name, entry.Entity.Id, record.AuditLabel, changes, DateTime.UtcNow);
     }
 
-    private static string? Format(object? value) => value is decimal d
-        ? d.ToString("0.##", CultureInfo.InvariantCulture)
-        : Convert.ToString(value, CultureInfo.InvariantCulture);
+    private static bool Same(object? before, object? after) =>
+        before is IReadOnlyList<Room> x && after is IReadOnlyList<Room> y ? x.SequenceEqual(y) : Equals(before, after);
+
+    private static string? Format(object? value) => value switch
+    {
+        decimal d => d.ToString("0.##", CultureInfo.InvariantCulture),
+        IReadOnlyList<Room> { Count: 0 } => null,
+        IReadOnlyList<Room> rooms => string.Join(", ", rooms.Select(r => $"{r.NameEn} {Format(r.Area)}")),
+        _ => Convert.ToString(value, CultureInfo.InvariantCulture),
+    };
 }

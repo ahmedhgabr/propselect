@@ -15,9 +15,9 @@ public class FloorPlanTests(ApiFixture api)
     private static Task<HttpResponseMessage> UploadAsync(Workspace w, Guid type, byte[] file) =>
         w.Http.PostAsync($"{w.Root}/unit-types/{type}/floor-plan", new MultipartFormDataContent { { new ByteArrayContent(file), "file", "plan.png" } });
 
-    private static async Task<Guid?> FileAsync(Workspace w, Guid type)
+    private static async Task<Guid?> FileAsync(Workspace w, Inventory x, Guid type)
     {
-        var found = (await w.GetAsync("/unit-types")).EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == type).GetProperty("floorPlanFileId");
+        var found = (await w.GetAsync($"/projects/{x.Project}/unit-types")).EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == type).GetProperty("floorPlanFileId");
         return found.ValueKind == JsonValueKind.Null ? null : found.GetGuid();
     }
 
@@ -28,7 +28,7 @@ public class FloorPlanTests(ApiFixture api)
     {
         var w = await Workspace.RegisterAsync(api);
         var x = await w.CreateInventoryAsync();
-        var type = await w.CreateAsync("/unit-types", new { nameEn = "Studio", nameAr = "استوديو" });
+        var type = await w.CreateAsync($"/projects/{x.Project}/unit-types", new { nameEn = "Studio", nameAr = "استوديو" });
         await w.CreateAsync($"/buildings/{x.Building}/units", Workspace.UnitBody(type, "901"));
         await w.SendAsync("POST", $"/projects/{x.Project}/publish");
         return (w, x, type);
@@ -67,9 +67,9 @@ public class FloorPlanTests(ApiFixture api)
     public async Task A_floor_plan_that_no_public_unit_uses_stays_private()
     {
         var (w, x, _) = await NewAsync();
-        var unused = await w.CreateAsync("/unit-types", new { nameEn = "Secret", nameAr = "سري" });
+        var unused = await w.CreateAsync($"/projects/{x.Project}/unit-types", new { nameEn = "Secret", nameAr = "سري" });
         (await UploadAsync(w, unused, Svg())).EnsureSuccessStatusCode();
-        var url = $"/api/v1/public/projects/{x.Slug}/floor-plans/{await FileAsync(w, unused)}";
+        var url = $"/api/v1/public/projects/{x.Slug}/floor-plans/{await FileAsync(w, x, unused)}";
         Assert.Equal(HttpStatusCode.NotFound, (await Workspace.Browser(api).GetAsync(url)).StatusCode);
 
         await w.CreateAsync($"/buildings/{x.Building}/units", Workspace.UnitBody(unused, "902", status: "notForSale"));
@@ -86,7 +86,7 @@ public class FloorPlanTests(ApiFixture api)
         (await UploadAsync(w, type, Svg())).EnsureSuccessStatusCode();
         var plan = $"/projects/{x.Project}/masterplan";
         (await w.Http.PostAsync($"{w.Root}{plan}/upload", new MultipartFormDataContent { { new ByteArrayContent(Svg()), "file", "plan.svg" } })).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.OK, await w.StatusAsync("GET", $"/unit-types/{type}/floor-plan/{await FileAsync(w, type)}"));
+        Assert.Equal(HttpStatusCode.OK, await w.StatusAsync("GET", $"/unit-types/{type}/floor-plan/{await FileAsync(w, x, type)}"));
 
         (await UploadAsync(w, type, Svg("#abc"))).EnsureSuccessStatusCode();
         var draft = (await w.GetAsync(plan)).GetProperty("draft");
@@ -94,7 +94,7 @@ public class FloorPlanTests(ApiFixture api)
 
         // Nothing is left behind once both are gone.
         (await w.SendAsync("POST", $"{plan}/draft/discard", new { rowVersion = draft.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
-        var spare = await w.CreateAsync("/unit-types", new { nameEn = "Spare", nameAr = "إضافي" });
+        var spare = await w.CreateAsync($"/projects/{x.Project}/unit-types", new { nameEn = "Spare", nameAr = "إضافي" });
         (await UploadAsync(w, spare, Svg())).EnsureSuccessStatusCode();
         (await w.SendAsync("DELETE", $"/unit-types/{spare}")).EnsureSuccessStatusCode();
         await using var db = api.CreateDb();
@@ -105,9 +105,9 @@ public class FloorPlanTests(ApiFixture api)
     [Fact]
     public async Task Roles_other_workspaces_and_unusable_files_are_refused()
     {
-        var (w, _, type) = await NewAsync();
+        var (w, x, type) = await NewAsync();
         (await UploadAsync(w, type, Svg())).EnsureSuccessStatusCode();
-        var file = await FileAsync(w, type);
+        var file = await FileAsync(w, x, type);
         var sales = await w.JoinAsync(api, "salesManager");
         Assert.Equal(HttpStatusCode.OK, await sales.StatusAsync("GET", $"/unit-types/{type}/floor-plan/{file}"));
         var (other, _, own) = await NewAsync();
@@ -122,6 +122,6 @@ public class FloorPlanTests(ApiFixture api)
         var refused = await UploadAsync(w, type, "%PDF-1.7"u8.ToArray());
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal("pdf", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").GetProperty("file")[0].GetString());
-        Assert.Equal(file, await FileAsync(w, type)); // The old plan stays.
+        Assert.Equal(file, await FileAsync(w, x, type)); // The old plan stays.
     }
 }

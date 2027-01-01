@@ -57,14 +57,19 @@ public static class SampleProject
 
         var plan = AddPlan(db, project, nowUtc);
 
-        UnitType Type(string en, string ar, string file)
+        UnitType Type(string en, string ar, string file, params Room[] rooms)
         {
-            var type = new UnitType(tenant.Id, new(en, ar), $"/samples/{file}");
+            var type = new UnitType(tenant.Id, project.Id, new(en, ar), $"/samples/{file}");
+            type.SetRooms(rooms);
             db.Add(type);
             return type;
         }
-        var two = Type("Two-bedroom apartment", "شقة غرفتين نوم", "plan-2br.svg");
-        var three = Type("Three-bedroom apartment", "شقة ثلاث غرف نوم", "plan-3br.svg");
+        var two = Type("Two-bedroom apartment", "شقة غرفتين نوم", "plan-2br.svg",
+            new("Reception", "ريسبشن", 32, null, null), new("Kitchen", "مطبخ", 9, 3, 3), new("Main bedroom", "غرفة النوم الرئيسية", 16, 4.2m, 3.8m),
+            new("Bedroom", "غرفة نوم", 12.6m, 3.6m, 3.5m), new("Bathroom", "حمام", 6, 3, 2));
+        var three = Type("Three-bedroom apartment", "شقة ثلاث غرف نوم", "plan-3br.svg",
+            new("Reception", "ريسبشن", 42, null, null), new("Kitchen", "مطبخ", 12, 4, 3), new("Main bedroom", "غرفة النوم الرئيسية", 20, 5, 4),
+            new("Bedroom", "غرفة نوم", 14, 4, 3.5m), new("Bedroom", "غرفة نوم", 14, 4, 3.5m), new("Bathroom", "حمام", 6, 3, 2), new("Bathroom", "حمام", 5, 2.5m, 2));
         var villa = Type("Standalone villa", "فيلا مستقلة", "plan-villa.svg");
 
         Building AddBuilding(string code, string en, string ar, double[] outline, int order)
@@ -88,7 +93,7 @@ public static class SampleProject
                     var large = door % 2 == 0;
                     var area = (large ? 158m : 112m) + door * 2 + (n % 3) * 3;
                     var price = Math.Round(area * (46_000m + level * 900m + n % 6 * 400m) / 1000m) * 1000m;
-                    db.Add(new Unit(tenant.Id, building.Id, floor.Id, (large ? three : two).Id, $"{level}0{door}",
+                    db.Add(new Unit(tenant.Id, project.Id, building.Id, floor.Id, (large ? three : two).Id, $"{level}0{door}",
                         area, large ? 3 : 2, large ? 3 : 2, price, Status(n), nowUtc));
                     n++;
                 }
@@ -98,7 +103,7 @@ public static class SampleProject
         foreach (var (code, outline) in Villas)
         {
             var building = AddBuilding(code, "Villa", "فيلا", outline, 1000 + n);
-            db.Add(new Unit(tenant.Id, building.Id, null, villa.Id, code, 290m + n % 4 * 15, 4, 5,
+            db.Add(new Unit(tenant.Id, project.Id, building.Id, null, villa.Id, code, 290m + n % 4 * 15, 4, 5,
                 18_500_000m + n % 5 * 650_000m, n % 3 == 0 ? UnitStatus.Sold : UnitStatus.Available, nowUtc));
             n++;
         }

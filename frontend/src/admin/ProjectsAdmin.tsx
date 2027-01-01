@@ -7,6 +7,7 @@ import { PhotosAdmin } from './PhotosAdmin.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
 import { currencies, type BuildingItem, type PlanPicture, type ProjectDetails, type ProjectListItem } from './types.ts'
+import { UnitTypes } from './UnitTypes.tsx'
 import { useFormDialog } from './useFormDialog.tsx'
 
 function useProjectFields() {
@@ -149,6 +150,8 @@ export function ProjectAdmin() {
           </div>
         )}
       </section>
+
+      <UnitTypes projectUrl={url} manage={manage} />
 
       <section>
         <div className="section-head">

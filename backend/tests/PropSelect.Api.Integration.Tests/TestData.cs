@@ -31,7 +31,7 @@ public sealed class TestData
         var building = new Building(tenant.Id, project.Id, "B1", Text, 1);
         db.Add(building);
         var floor = new Floor(tenant.Id, building.Id, 0);
-        var type = new UnitType(tenant.Id, Text, null);
+        var type = new UnitType(tenant.Id, project.Id, Text, null);
         var file = new PlanFile(tenant.Id, PlanFile.WebP, [1]);
         db.Add(file);
         var plan = new Masterplan(tenant.Id, project.Id, 1, file.Id, 100, 100, DateTime.UtcNow);
@@ -41,5 +41,5 @@ public sealed class TestData
     }
 
     public Unit Unit(string number, UnitStatus status = UnitStatus.Available, decimal? price = 1_000_000m) =>
-        new(Tenant.Id, Building.Id, Floor.Id, Type.Id, number, 100, 2, 1, price, status, DateTime.UtcNow);
+        new(Tenant.Id, Project.Id, Building.Id, Floor.Id, Type.Id, number, 100, 2, 1, price, status, DateTime.UtcNow);
 }

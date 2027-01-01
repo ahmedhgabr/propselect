@@ -47,6 +47,23 @@ export function UnitPage() {
               </figure>
             ) : <p className="muted">{t.noFloorPlan}</p>}
           </section>
+          {v.rooms.length > 0 && (
+            <section>
+              <h2>{t.rooms}</h2>
+              <table className="room-areas">
+                <thead><tr><th scope="col">{t.room}</th><th scope="col">{t.area}</th></tr></thead>
+                <tbody>
+                  {v.rooms.map((r, i) => (
+                    <tr key={i}>
+                      <th scope="row">{text({ en: r.nameEn, ar: r.nameAr })}</th>
+                      <td>{number(r.area)} {t.sqm}{r.length !== null && r.width !== null && <span className="muted small"><bdi dir="ltr">{number(r.length)} × {number(r.width)}</bdi> {t.metres}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="muted small">{t.roomsNote}</p>
+            </section>
+          )}
           {v.paymentOptions.length > 0 && (
             <section>
               <h2>{t.paymentPlans}</h2>

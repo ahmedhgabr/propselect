@@ -5,7 +5,7 @@ import type { Field } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
-import { statuses, type BuildingInventory, type Status, type UnitItem, type UnitType } from './types.ts'
+import { statuses, type BuildingInventory, type Status, type UnitItem } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function BuildingAdmin() {
@@ -13,7 +13,6 @@ export function BuildingAdmin() {
   const { a, t, text, money, number, floorName } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<BuildingInventory>(`${w.api}/buildings/${id}`)
-  const types = useLoad<UnitType[]>(`${w.api}/unit-types`)
   const form = useFormDialog(load.reload)
   /** Statuses on their way to the server, each for the version of the unit it was chosen on. */
   const [pending, setPending] = useState<Record<string, { version: string; status: Status }>>({})
@@ -23,11 +22,10 @@ export function BuildingAdmin() {
   const [only, setOnly] = useState<Status | ''>('')
   const b = load.data
   if (!b) return <Pending load={load} />
-  if (!types.data) return <Pending load={types} />
   const manage = w.can('manageProjects')
   const offer = w.can('changeOffers')
   const typeName = (typeId: string) => {
-    const type = types.data!.find((x) => x.id === typeId)
+    const type = b.unitTypes.find((x) => x.id === typeId)
     return type ? text(type.name) : ''
   }
 
@@ -40,7 +38,7 @@ export function BuildingAdmin() {
     ...(b.floors.length > 0 ? [{
       name: 'floor', label: a.floor, type: 'select' as const, value: u?.floor ?? b.floors[0], options: b.floors.map((f) => ({ value: String(f), label: floorName(f) })),
     }] : []),
-    { name: 'unitTypeId', label: a.type, type: 'select', value: u?.unitTypeId, options: [...(u ? [] : [{ value: '', label: a.choose }]), ...types.data!.map((x) => ({ value: x.id, label: text(x.name) }))] },
+    { name: 'unitTypeId', label: a.type, type: 'select', value: u?.unitTypeId, options: [...(u ? [] : [{ value: '', label: a.choose }]), ...b.unitTypes.map((x) => ({ value: x.id, label: text(x.name) }))] },
     { name: 'area', label: a.area, type: 'number', value: u?.area, min: 0 },
     { name: 'bedrooms', label: a.bedrooms, type: 'number', value: u?.bedrooms, min: 0 },
     { name: 'bathrooms', label: a.bathrooms, type: 'number', value: u?.bathrooms, min: 0 },
@@ -77,9 +75,9 @@ export function BuildingAdmin() {
   return (
     <>
       <PageHead title={text(b.name)} back={{ to: `${w.home}/projects/${b.projectId}`, label: text(b.projectName) }}>
-        {manage && types.data.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
+        {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
       </PageHead>
-      {manage && types.data.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/unit-types`}>{a.goTypes}</Link></p>}
+      {manage && b.unitTypes.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/projects/${b.projectId}#unit-types`}>{a.goTypes}</Link></p>}
       {b.units.length > 0 && (
         <div className="unit-filters">
           <div className="field"><label htmlFor="find-unit">{a.findUnit}</label><input id="find-unit" type="search" dir="ltr" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} /></div>

@@ -9,10 +9,11 @@ public sealed class Unit : IAudited
 {
     private Unit() { }
 
-    public Unit(Guid tenantId, Guid buildingId, Guid? floorId, Guid unitTypeId, string number,
+    public Unit(Guid tenantId, Guid projectId, Guid buildingId, Guid? floorId, Guid unitTypeId, string number,
         decimal area, int bedrooms, int bathrooms, decimal? price, UnitStatus status, DateTime updatedAtUtc)
     {
         TenantId = tenantId;
+        ProjectId = projectId;
         BuildingId = buildingId;
         Update(floorId, unitTypeId, number, area, bedrooms, bathrooms, updatedAtUtc);
         ChangeOffer(price, status, updatedAtUtc);
@@ -20,6 +21,8 @@ public sealed class Unit : IAudited
 
     public Guid Id { get; private set; }
     public Guid TenantId { get; private set; }
+    /// <summary>The building's project, kept here so the database can refuse another project's unit type.</summary>
+    public Guid ProjectId { get; private set; }
     public Guid BuildingId { get; private set; }
     /// <summary>Empty for villas and other homes that are not on a floor.</summary>
     public Guid? FloorId { get; private set; }

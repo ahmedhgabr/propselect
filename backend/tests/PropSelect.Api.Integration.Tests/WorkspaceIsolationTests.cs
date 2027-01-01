@@ -91,9 +91,9 @@ public class WorkspaceIsolationTests(ApiFixture api)
         var b = await Workspace.RegisterAsync(api);
         await using var db = api.CreateDb();
         var tenantA = await db.Tenants.Where(t => t.Slug == a.Slug).Select(t => t.Id).SingleAsync();
-        await b.CreateAsync("/unit-types", new { nameEn = "X", nameAr = "س", tenantId = tenantA });
-        Assert.Empty((await a.GetAsync("/unit-types")).EnumerateArray());
-        Assert.Single((await b.GetAsync("/unit-types")).EnumerateArray());
+        await b.CreateAsync("/projects", new { code = "X", slug = $"x-{Guid.NewGuid():N}"[..20], nameEn = "X", nameAr = "س", locationEn = "X", locationAr = "س", currency = "EGP", showPrices = true, tenantId = tenantA });
+        Assert.Empty((await a.GetAsync("/projects")).EnumerateArray());
+        Assert.Single((await b.GetAsync("/projects")).EnumerateArray());
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class WorkspaceIsolationTests(ApiFixture api)
         var tenant = new TenantContext();
         tenant.Enter(new Membership(Guid.NewGuid(), Guid.NewGuid(), MemberRole.Owner, DateTime.UtcNow));
         await using var db = api.CreateDb(tenant);
-        db.Add(new UnitType(other.Tenant.Id, TestData.Text, null));
+        db.Add(new UnitType(other.Tenant.Id, other.Project.Id, TestData.Text, null));
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
     }
 
@@ -124,8 +124,8 @@ public class WorkspaceIsolationTests(ApiFixture api)
     {
         var a = await Workspace.RegisterAsync(api);
         a.Http.DefaultRequestHeaders.Remove("X-PropSelect");
-        Assert.Equal(HttpStatusCode.BadRequest, await a.StatusAsync("POST", "/unit-types", Workspace.TypeBody));
-        Assert.Equal(HttpStatusCode.OK, await a.StatusAsync("GET", "/unit-types"));
+        Assert.Equal(HttpStatusCode.BadRequest, await a.StatusAsync("POST", "/projects", Workspace.ProjectBody("x")));
+        Assert.Equal(HttpStatusCode.OK, await a.StatusAsync("GET", "/projects"));
     }
 
     [Fact]

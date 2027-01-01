@@ -41,7 +41,21 @@ public class DatabaseRuleTests(ApiFixture api)
     public async Task Unit_cannot_use_another_tenants_unit_type()
     {
         var (mine, theirs) = (await NewData(), await NewData());
-        await AssertRejected(new Unit(mine.Tenant.Id, mine.Building.Id, mine.Floor.Id, theirs.Type.Id, "1", 100, 2, 1, 1, UnitStatus.Available, DateTime.UtcNow),
+        await AssertRejected(new Unit(mine.Tenant.Id, mine.Project.Id, mine.Building.Id, mine.Floor.Id, theirs.Type.Id, "1", 100, 2, 1, 1, UnitStatus.Available, DateTime.UtcNow),
+            ConstraintConflict, "FK_Units_UnitTypes");
+    }
+
+    [Fact]
+    public async Task Unit_cannot_use_another_projects_unit_type()
+    {
+        var data = await NewData();
+        await using var db = api.CreateDb();
+        var second = new Project(data.Tenant.Id, "P2", $"p-{Guid.NewGuid():N}"[..20], TestData.Text, TestData.Text, "EGP", true);
+        db.Add(second);
+        var other = new UnitType(data.Tenant.Id, second.Id, TestData.Text, null);
+        db.Add(other);
+        await db.SaveChangesAsync();
+        await AssertRejected(new Unit(data.Tenant.Id, data.Project.Id, data.Building.Id, data.Floor.Id, other.Id, "1", 100, 2, 1, 1, UnitStatus.Available, DateTime.UtcNow),
             ConstraintConflict, "FK_Units_UnitTypes");
     }
 
@@ -53,7 +67,7 @@ public class DatabaseRuleTests(ApiFixture api)
         var other = new Building(data.Tenant.Id, data.Project.Id, "B2", TestData.Text, 2);
         db.Add(other);
         await db.SaveChangesAsync();
-        await AssertRejected(new Unit(data.Tenant.Id, other.Id, data.Floor.Id, data.Type.Id, "1", 100, 2, 1, 1, UnitStatus.Available, DateTime.UtcNow),
+        await AssertRejected(new Unit(data.Tenant.Id, data.Project.Id, other.Id, data.Floor.Id, data.Type.Id, "1", 100, 2, 1, 1, UnitStatus.Available, DateTime.UtcNow),
             ConstraintConflict, "FK_Units_Floors");
     }
 

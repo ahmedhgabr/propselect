@@ -21,7 +21,6 @@ import { SessionContext, useSession, useTitle, useUnitSceneLook, WorkspaceContex
 import { Logo, Notice, Shell, TopBar } from './Shell.tsx'
 import { ActivityAdmin, TeamAdmin } from './TeamAdmin.tsx'
 import type { Account } from './types.ts'
-import { UnitTypesAdmin } from './UnitTypesAdmin.tsx'
 
 type State = { account: Account | null; loading: boolean; failed: boolean }
 
@@ -126,7 +125,8 @@ function WorkspaceRoutes() {
           <Route path="projects/:id/import" element={<ImportAdmin />} />
           <Route path="projects/:id/masterplan" element={<MasterplanAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />
-          <Route path="unit-types" element={<UnitTypesAdmin />} />
+          {/* Unit types used to have a page for the whole company. They are on each project's page now. */}
+          <Route path="unit-types" element={<Navigate to="../projects" replace />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />
           <Route path="brand" element={<BrandAdmin />} />

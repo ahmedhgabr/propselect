@@ -39,6 +39,14 @@ internal static class Shared
             (x, y) => x!.SequenceEqual(y!),
             v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
             v => v.ToArray()));
+
+    public static void AsRooms(this PropertyBuilder<IReadOnlyList<Room>> property) => property.HasConversion(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<Room[]>(v, JsonSerializerOptions.Default)!,
+        new ValueComparer<IReadOnlyList<Room>>(
+            (x, y) => x!.SequenceEqual(y!),
+            v => v.Aggregate(0, (hash, r) => HashCode.Combine(hash, r)),
+            v => v.ToArray()));
 }
 
 internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
@@ -132,12 +140,14 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
 {
     public void Configure(EntityTypeBuilder<UnitType> b)
     {
-        b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
+        b.Property(x => x.Rooms).AsRooms();
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.FloorPlanUrl).HasMaxLength(500);
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FloorPlanFileId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -152,12 +162,12 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.BuildingId, x.Number }).IsUnique();
-        b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId })
-            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.BuildingId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Floor>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.FloorId })
             .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UnitType>().WithMany().HasForeignKey(x => new { x.TenantId, x.UnitTypeId })
-            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<UnitType>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitTypeId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Units_Area", "[Area] > 0");

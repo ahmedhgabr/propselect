@@ -12,7 +12,8 @@ namespace PropSelect.Application.Inventory;
 public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor, string? Zone);
 
 public sealed record UnitTypeInput(string? NameEn, string? NameAr);
-public sealed record UnitTypeItem(Guid Id, LocalizedText Name, Guid? FloorPlanFileId, string? FloorPlanUrl);
+public sealed record UnitTypeItem(Guid Id, LocalizedText Name, Guid? FloorPlanFileId, string? FloorPlanUrl, IReadOnlyList<Room> Rooms);
+public sealed record RoomInput(string? NameEn, string? NameAr, decimal? Area, decimal? Length, decimal? Width);
 
 public sealed record UnitInput(
     string? Number, int? Floor, Guid? UnitTypeId, decimal? Area, int? Bedrooms, int? Bathrooms,
@@ -26,7 +27,7 @@ public sealed record UnitItem(
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes);
 
 public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProvider clock)
 {
@@ -79,17 +80,23 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         await db.SaveAsync(ct); // Inquiries that point here also block it.
     }
 
-    public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(Guid projectId, CancellationToken ct)
     {
         context.Demand(Permission.View);
-        return await db.UnitTypes.AsNoTracking().OrderBy(t => t.Name.En).Select(t => new UnitTypeItem(t.Id, t.Name, t.FloorPlanFileId, t.FloorPlanUrl)).ToListAsync(ct);
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
+        return await TypesOfAsync(projectId, ct);
     }
 
-    public async Task<Guid> CreateUnitTypeAsync(UnitTypeInput input, CancellationToken ct)
+    private async Task<IReadOnlyList<UnitTypeItem>> TypesOfAsync(Guid projectId, CancellationToken ct) =>
+        await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).OrderBy(t => t.Name.En)
+            .Select(t => new UnitTypeItem(t.Id, t.Name, t.FloorPlanFileId, t.FloorPlanUrl, t.Rooms)).ToListAsync(ct);
+
+    public async Task<Guid> CreateUnitTypeAsync(Guid projectId, UnitTypeInput input, CancellationToken ct)
     {
         var tenantId = context.Demand(Permission.ManageProjects);
         Validate(input);
-        var type = new UnitType(tenantId, new(input.NameEn!, input.NameAr!), null);
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
+        var type = new UnitType(tenantId, projectId, new(input.NameEn!, input.NameAr!), null);
         db.UnitTypes.Add(type);
         await db.SaveAsync(ct);
         return type.Id;
@@ -101,6 +108,25 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         Validate(input);
         var type = await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException();
         type.Rename(new(input.NameEn!, input.NameAr!));
+        await db.SaveAsync(ct);
+    }
+
+    /// <summary>Replaces the whole list, in the order buyers see it.</summary>
+    public async Task SetRoomsAsync(Guid unitTypeId, IReadOnlyList<RoomInput>? rooms, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        var check = new Check().That("rooms", rooms is not null, "required").That("rooms", rooms is null || rooms.Count <= UnitType.MaxRooms, "tooManyRooms");
+        for (var i = 0; i < Math.Min(rooms?.Count ?? 0, UnitType.MaxRooms); i++)
+        {
+            var (at, room) = ($"rooms.{i}.", rooms![i]);
+            check.Text(at + "nameEn", room.NameEn, Room.MaxName).Text(at + "nameAr", room.NameAr, Room.MaxName)
+                .That(at + "area", room.Area is not null, "required").That(at + "area", Room.ValidArea(room.Area))
+                .That(at + "length", room.Length is not null || room.Width is null, "required").That(at + "length", Room.ValidSide(room.Length))
+                .That(at + "width", room.Width is not null || room.Length is null, "required").That(at + "width", Room.ValidSide(room.Width));
+        }
+        check.Throw();
+        var type = await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == unitTypeId, ct) ?? throw new NotFoundException();
+        type.SetRooms([.. rooms!.Select(r => new Room(r.NameEn!, r.NameAr!, r.Area!.Value, r.Length, r.Width))]);
         await db.SaveAsync(ct);
     }
 
@@ -123,15 +149,16 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
             [.. floors.Values.Order()],
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
                     u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion)))
-                .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)]);
+                .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
+            await TypesOfAsync(building.ProjectId, ct));
     }
 
     public async Task<Guid> CreateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
     {
         var tenantId = context.Demand(Permission.ManageProjects);
-        if (!await db.Buildings.AnyAsync(b => b.Id == buildingId, ct)) throw new NotFoundException();
-        var floorId = await ValidateUnitAsync(buildingId, input, ct);
-        var unit = new Unit(tenantId, buildingId, floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value,
+        var projectId = await db.Buildings.Where(b => b.Id == buildingId).Select(b => (Guid?)b.ProjectId).SingleOrDefaultAsync(ct) ?? throw new NotFoundException();
+        var floorId = await ValidateUnitAsync(projectId, buildingId, input, ct);
+        var unit = new Unit(tenantId, projectId, buildingId, floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value,
             input.Bedrooms!.Value, input.Bathrooms!.Value, input.Price, input.Status!.Value, Now);
         db.Units.Add(unit);
         await db.SaveAsync(ct);
@@ -142,7 +169,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     {
         context.Demand(Permission.ManageProjects);
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
-        var floorId = await ValidateUnitAsync(unit.BuildingId, input, ct);
+        var floorId = await ValidateUnitAsync(unit.ProjectId, unit.BuildingId, input, ct);
         db.ExpectVersion(unit, input.Version);
         unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
@@ -167,11 +194,11 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     }
 
     /// <summary>Returns the floor's ID, or null for a home that is not on a floor.</summary>
-    private async Task<Guid?> ValidateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
+    private async Task<Guid?> ValidateUnitAsync(Guid projectId, Guid buildingId, UnitInput input, CancellationToken ct)
     {
         var floors = await db.Floors.Where(f => f.BuildingId == buildingId).ToDictionaryAsync(f => f.Number, f => f.Id, ct);
         Guid? floorId = input.Floor is { } n && floors.TryGetValue(n, out var found) ? found : null;
-        var typeExists = await db.UnitTypes.AnyAsync(t => t.Id == input.UnitTypeId, ct);
+        var typeExists = await db.UnitTypes.AnyAsync(t => t.Id == input.UnitTypeId && t.ProjectId == projectId, ct);
         new Check()
             .Code("number", input.Number)
             .That("floor", floors.Count == 0 ? input.Floor is null : floorId is not null)

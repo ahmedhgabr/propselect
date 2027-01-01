@@ -1,31 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { send, useLoad } from './api.ts'
 import { DrawingUpload } from './DrawingUpload.tsx'
 import { Dialog, type Field } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
+import { RoomsDialog } from './RoomsDialog.tsx'
 import { useWorkspace } from './session.ts'
-import { PageHead, Pending } from './Shell.tsx'
+import { Pending } from './Shell.tsx'
 import type { UnitType } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
-export function UnitTypesAdmin() {
+/** The part of a project's page that lists its unit types, with their floor plans and rooms. */
+export function UnitTypes({ projectUrl, manage }: { projectUrl: string; manage: boolean }) {
   const { a, text } = useAdmin()
   const w = useWorkspace()
   const url = `${w.api}/unit-types`
-  const load = useLoad<UnitType[]>(url)
+  const load = useLoad<UnitType[]>(`${projectUrl}/unit-types`)
   const form = useFormDialog(load.reload)
-  const manage = w.can('manageProjects')
   const [shown, setShown] = useState<string | null>(null)
+  const [rooms, setRooms] = useState<UnitType | null>(null)
+  const { hash } = useLocation()
+  const section = useRef<HTMLElement>(null)
+  const loaded = !!load.data
+  useEffect(() => {
+    if (loaded && hash === '#unit-types') section.current?.scrollIntoView()
+  }, [loaded, hash])
   const open = load.data?.find((x) => x.id === shown)
   const fields = (x?: UnitType): Field[] => [
     { name: 'nameEn', label: a.nameEn, value: x?.name.en, dir: 'ltr' },
     { name: 'nameAr', label: a.nameAr, value: x?.name.ar, dir: 'rtl' },
   ]
   return (
-    <>
-      <PageHead title={a.unitTypes}>
-        {manage && <button className="button" onClick={() => form.open({ title: a.newType, fields: fields(), submit: (v) => send('POST', url, v) })}>{a.newType}</button>}
-      </PageHead>
+    <section ref={section}>
+      <div className="section-head">
+        <div><h2>{a.unitTypes}</h2><p className="muted">{a.typesAbout}</p></div>
+        {manage && <button className="button plain" onClick={() => form.open({ title: a.newType, fields: fields(), submit: (v) => send('POST', `${projectUrl}/unit-types`, v) })}>{a.newType}</button>}
+      </div>
       {!load.data ? <Pending load={load} /> : load.data.length === 0 ? <p>{a.noTypes}</p> : (
         <ul className="rows">
           {load.data.map((x) => (
@@ -34,10 +44,11 @@ export function UnitTypesAdmin() {
                 {planUrl(url, x)
                   ? <button className="thumb" onClick={() => setShown(x.id)} aria-label={a.planOf(text(x.name))}><img src={planUrl(url, x)!} alt="" loading="lazy" /></button>
                   : <span className="thumb" />}
-                <span>{text(x.name)}{!planUrl(url, x) && <span className="muted small">{a.noPlan}</span>}</span>
+                <span>{text(x.name)}<span className="muted small">{[!planUrl(url, x) && a.noPlan, x.rooms.length ? a.roomCount(x.rooms.length) : a.noRooms].filter(Boolean).join(' · ')}</span></span>
               </span>
               {manage && <span className="row-actions">
                 <button className="link" onClick={() => setShown(x.id)}>{planUrl(url, x) ? a.floorPlan : a.planAdd}<span className="hidden"> {text(x.name)}</span></button>
+                <button className="link" onClick={() => setRooms(x)}>{a.rooms}<span className="hidden"> {text(x.name)}</span></button>
                 <button className="link" onClick={() => form.open({ title: a.editType, fields: fields(x), submit: (v) => send('PUT', `${url}/${x.id}`, v) })}>{a.edit}<span className="hidden"> {text(x.name)}</span></button>
                 <button className="link danger" onClick={() => form.open({ title: a.deleteType(text(x.name)), fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${url}/${x.id}`) })}>{a.delete}<span className="hidden"> {text(x.name)}</span></button>
               </span>}
@@ -47,7 +58,11 @@ export function UnitTypesAdmin() {
       )}
       {form.dialog}
       {open && <FloorPlan key={open.id} type={open} url={url} manage={manage} reload={load.reload} close={() => setShown(null)} />}
-    </>
+      {rooms && <RoomsDialog type={rooms} url={`${url}/${rooms.id}`} close={() => setRooms(null)} done={() => {
+        setRooms(null)
+        load.reload()
+      }} />}
+    </section>
   )
 }
 

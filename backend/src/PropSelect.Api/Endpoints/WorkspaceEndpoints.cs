@@ -19,6 +19,7 @@ namespace PropSelect.Api.Endpoints;
 public sealed record StatusInput(InquiryStatus Status);
 public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
 public sealed record DraftInput(int Version);
+public sealed record RoomsInput(IReadOnlyList<RoomInput>? Rooms);
 public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes, IReadOnlyList<PlanBorder>? Borders);
 public sealed record DraftVersion(string? RowVersion);
 public sealed record PhotoOrder(IReadOnlyList<Guid>? Ids);
@@ -89,9 +90,10 @@ public static class WorkspaceEndpoints
         photos.MapPut("/order", (Guid id, PhotoOrder input, ProjectPhotoService s, CancellationToken ct) => s.ReorderAsync(id, input.Ids, ct));
         photos.MapDelete("/{photoId:guid}", (Guid id, Guid photoId, ProjectPhotoService s, CancellationToken ct) => s.DeleteAsync(id, photoId, ct));
 
-        w.MapGet("/unit-types", (InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(ct));
-        w.MapPost("/unit-types", async (UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(input, ct)));
+        w.MapGet("/projects/{id:guid}/unit-types", (Guid id, InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(id, ct));
+        w.MapPost("/projects/{id:guid}/unit-types", async (Guid id, UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(id, input, ct)));
         w.MapPut("/unit-types/{id:guid}", (Guid id, UnitTypeInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitTypeAsync(id, input, ct));
+        w.MapPut("/unit-types/{id:guid}/rooms", (Guid id, RoomsInput input, InventoryService s, CancellationToken ct) => s.SetRoomsAsync(id, input.Rooms, ct));
         w.MapDelete("/unit-types/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitTypeAsync(id, ct));
         w.MapGet("/unit-types/{id:guid}/floor-plan/{fileId:guid}", async (Guid id, Guid fileId, FloorPlanService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
         w.MapPost("/unit-types/{id:guid}/floor-plan", async (Guid id, IFormFile file, FloorPlanService s, CancellationToken ct) => await s.UploadAsync(id, await ReadDrawingAsync(file, ct), ct))

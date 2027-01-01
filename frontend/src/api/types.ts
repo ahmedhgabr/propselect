@@ -60,6 +60,9 @@ export type PaymentOption = {
   installment: number
 }
 
+/** Sides in metres, if known. The area need not be their product. */
+export type Room = { nameEn: string; nameAr: string; area: number; length: number | null; width: number | null }
+
 export type UnitView = {
   unit: Unit
   buildingCode: string
@@ -68,6 +71,7 @@ export type UnitView = {
   currency: string
   showPrices: boolean
   floorPlanUrl: string | null
+  rooms: Room[]
   updatedAt: string
   paymentOptions: PaymentOption[]
   developer: Developer

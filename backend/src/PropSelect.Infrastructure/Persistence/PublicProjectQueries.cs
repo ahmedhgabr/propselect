@@ -172,7 +172,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct));
+            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Type.Rooms, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct));
     }
 
     private async Task<DeveloperView> DeveloperAsync(Project project, CancellationToken ct)

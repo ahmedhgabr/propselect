@@ -94,7 +94,7 @@ export function Form<T>({ fields, submitLabel, submit, done, onCancel }: FormPro
   )
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -103,7 +103,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     return () => dialog?.close()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => {
+    <dialog ref={ref} className={wide ? 'wide' : undefined} aria-labelledby={id} onCancel={(e) => {
       if (e.target !== e.currentTarget) return // Closing a file chooser inside the dialog is not closing the dialog.
       e.preventDefault()
       onClose()

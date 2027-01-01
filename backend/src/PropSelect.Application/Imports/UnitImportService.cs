@@ -76,7 +76,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var buildings = await db.Buildings.AsNoTracking().Where(b => b.ProjectId == projectId).OrderBy(b => b.SortOrder).ThenBy(b => b.Code).ToListAsync(ct);
         var ids = buildings.Select(b => b.Id).ToList();
         var floors = await db.Floors.AsNoTracking().Where(f => ids.Contains(f.BuildingId)).ToDictionaryAsync(f => f.Id, f => f.Number, ct);
-        var types = await db.UnitTypes.AsNoTracking().ToListAsync(ct);
+        var types = await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).ToListAsync(ct);
         var typeNames = types.ToDictionary(t => t.Id, t => arabic ? t.Name.Ar : t.Name.En);
         var units = (await db.Units.AsNoTracking().Where(u => ids.Contains(u.BuildingId)).ToListAsync(ct)).ToLookup(u => u.BuildingId);
 
@@ -120,7 +120,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var buildings = await db.Buildings.Where(b => b.ProjectId == projectId).ToListAsync(ct);
         var buildingIds = buildings.Select(b => b.Id).ToList();
         var floors = (await db.Floors.AsNoTracking().Where(f => buildingIds.Contains(f.BuildingId)).ToListAsync(ct)).ToLookup(f => f.BuildingId);
-        var types = await db.UnitTypes.AsNoTracking().ToListAsync(ct);
+        var types = await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).ToListAsync(ct);
         var units = await db.Units.Where(u => buildingIds.Contains(u.BuildingId)).ToListAsync(ct);
 
         var buildingsByName = UnitSheet.ByName(buildings, b => b.Name, b => b.Code);
@@ -247,7 +247,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             versions.Add(unit is null ? "" : Convert.ToBase64String(unit.RowVersion));
             var buildingId = building!.Id;
             if (unit is null)
-                apply.Add(now => db.Units.Add(new Unit(tenantId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now)));
+                apply.Add(now => db.Units.Add(new Unit(tenantId, projectId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now)));
             else if (unitChanged)
                 apply.Add(now =>
                 {

@@ -41,7 +41,7 @@ public sealed record UnitSummary(
 
 public sealed record UnitView(
     UnitSummary Unit, string BuildingCode, LocalizedText BuildingName, LocalizedText? Zone, string Currency, bool ShowPrices,
-    string? FloorPlanUrl, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions, DeveloperView Developer);
+    string? FloorPlanUrl, IReadOnlyList<Room> Rooms, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions, DeveloperView Developer);
 
 public sealed record PaymentOption(
     decimal DownPaymentPercent, int Years, decimal DownPayment, int InstallmentCount, decimal Installment);

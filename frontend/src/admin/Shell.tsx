@@ -47,7 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   type Page = [path: string, label: string, permission: Permission]
   const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
-  const daily = allowed([['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries'], ['unit-types', a.unitTypes, 'view']])
+  const daily = allowed([['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries']])
   const settings = allowed([
     ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ])

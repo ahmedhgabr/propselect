@@ -1,4 +1,4 @@
-import type { Text } from '../api/types.ts'
+import type { Room, Text } from '../api/types.ts'
 
 export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
 export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand'
@@ -26,12 +26,12 @@ export type ProjectDetails = {
   paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
 }
 
-export type UnitType = { id: string; name: Text; floorPlanFileId: string | null; floorPlanUrl: string | null }
+export type UnitType = { id: string; name: Text; floorPlanFileId: string | null; floorPlanUrl: string | null; rooms: Room[] }
 export type UnitItem = {
   id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
   price: number | null; status: Status; updatedAt: string; version: string
 }
-export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[] }
+export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[] }
 
 export type InquiryItem = {
   id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
