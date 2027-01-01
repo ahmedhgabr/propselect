@@ -60,7 +60,7 @@ export function ProjectsAdmin() {
                 <strong>{text(p.name)}</strong>
               </Link>
               <span className={`tag ${p.status}`}>{a[p.status]}</span>
-              <span className="muted">{a.available} {number(p.available)} / {number(p.units)}</span>
+              <span className="muted">{p.units === 0 ? a.noUnitsYet : <>{a.available} {number(p.available)} / {number(p.units)}</>}</span>
             </li>
           ))}
         </ul>
@@ -134,10 +134,10 @@ export function ProjectAdmin() {
                 {p.buildings.map((b) => (
                   <tr key={b.id}>
                     <td><Link to={`${w.home}/buildings/${b.id}`}>{b.code}</Link></td>
-                    <td>{text(b.name)}</td>
+                    <td><Link to={`${w.home}/buildings/${b.id}`}>{text(b.name)}</Link></td>
                     {p.zoneWord && <td><bdi>{b.zone ?? '–'}</bdi></td>}
                     <td>{b.lowestFloor === null ? a.noFloors : <bdi dir="ltr">{b.lowestFloor} – {b.highestFloor}</bdi>}</td>
-                    <td>{number(b.available)} / {number(b.units)}</td>
+                    <td>{b.units === 0 ? <span className="muted">{a.noUnitsYet}</span> : <>{number(b.available)} / {number(b.units)}</>}</td>
                     {manage && <td className="row-actions">
                       <button className="link" onClick={() => form.open({ title: a.editBuilding, fields: buildingFields(b), submit: (v) => send('PUT', `${w.api}/buildings/${b.id}`, v) })}>{a.edit}<span className="hidden"> {b.code}</span></button>
                       <button className="link danger" onClick={() => form.open({ title: a.deleteBuilding(b.code), fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/buildings/${b.id}`) })}>{a.delete}<span className="hidden"> {b.code}</span></button>

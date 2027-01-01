@@ -10,7 +10,7 @@ import { useFormDialog } from './useFormDialog.tsx'
 
 export function BuildingAdmin() {
   const { id } = useParams()
-  const { a, text, money, number, floorName } = useAdmin()
+  const { a, t, text, money, number, floorName } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<BuildingInventory>(`${w.api}/buildings/${id}`)
   const types = useLoad<UnitType[]>(`${w.api}/unit-types`)
@@ -19,6 +19,8 @@ export function BuildingAdmin() {
   const [pending, setPending] = useState<Record<string, { version: string; status: Status }>>({})
   const [last, setLast] = useState<{ id: string; number: string; from: Status; to: Status } | null>(null)
   const [problem, setProblem] = useState('')
+  const [find, setFind] = useState('')
+  const [only, setOnly] = useState<Status | ''>('')
   const b = load.data
   if (!b) return <Pending load={load} />
   if (!types.data) return <Pending load={types} />
@@ -68,15 +70,31 @@ export function BuildingAdmin() {
   // Only while the unit is still as this change left it.
   const undo = last && b.units.find((u) => u.id === last.id && u.status === last.to && !waiting(u))
 
+  // Arabic keyboards type ١٠١ for 101.
+  const wanted = find.trim().toLowerCase().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+  const shown = b.units.filter((u) => u.number.toLowerCase().includes(wanted) && (!only || u.status === only))
+
   return (
     <>
       <PageHead title={text(b.name)} back={{ to: `${w.home}/projects/${b.projectId}`, label: text(b.projectName) }}>
         {manage && types.data.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && types.data.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/unit-types`}>{a.goTypes}</Link></p>}
+      {b.units.length > 0 && (
+        <div className="unit-filters">
+          <div className="field"><label htmlFor="find-unit">{a.findUnit}</label><input id="find-unit" type="search" dir="ltr" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} /></div>
+          <div className="field"><label htmlFor="only-status">{a.status}</label><select id="only-status" value={only} onChange={(e) => setOnly(e.target.value as Status | '')}>
+            <option value="">{a.allStatuses}</option>
+            {statuses.map((s) => <option key={s} value={s}>{a.unitStatus[s]}</option>)}
+          </select></div>
+          <p role="status" className="muted">{a.unitsShown(number(shown.length), number(b.units.length))}</p>
+        </div>
+      )}
       <p role="status" className="changed">{last && <>{a.statusChanged(last.number, a.unitStatus[last.to])} {undo && <button className="link" onClick={() => void changeStatus(undo, last.from)}>{a.undo}</button>}</>}</p>
       {problem && <p className="error" role="alert">{problem}</p>}
-      {b.units.length === 0 ? <p>{a.noUnits}</p> : (
+      {b.units.length === 0 ? <p>{a.noUnits}</p> : shown.length === 0 ? (
+        <p>{t.noMatches} <button className="link" onClick={() => { setFind(''); setOnly('') }}>{t.clearFilters}</button></p>
+      ) : (
         <div className="table units">
           {/* On phones each row becomes a block, and browsers would then forget that this is a table. */}
           <table role="table">
@@ -84,7 +102,7 @@ export function BuildingAdmin() {
               <tr role="row"><th role="columnheader">{a.number}</th>{b.floors.length > 0 && <th role="columnheader">{a.floor}</th>}<th role="columnheader">{a.type}</th><th role="columnheader">{a.area}</th><th role="columnheader">{a.bedrooms}</th><th role="columnheader">{a.price}</th><th role="columnheader">{a.status}</th>{offer && <th role="columnheader"><span className="hidden">{a.actions}</span></th>}</tr>
             </thead>
             <tbody role="rowgroup">
-              {b.units.map((u) => (
+              {shown.map((u) => (
                 <tr key={u.id} role="row">
                   <td role="cell"><strong>{u.number}</strong></td>
                   {b.floors.length > 0 && <td role="cell">{u.floor !== null && floorName(u.floor)}</td>}

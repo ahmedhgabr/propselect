@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { inquiriesChangedEvent, useLoad, type Failure, type Load } from './api.ts'
 import { useAdmin } from './messages.ts'
 import { useSession, useTitle, useWorkspace } from './session.ts'
@@ -44,10 +44,17 @@ export function Shell({ children }: { children: ReactNode }) {
   const { a } = useAdmin()
   const session = useSession()
   const w = useWorkspace()
-  const links: [string, string, Permission][] = [
-    ['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries'], ['unit-types', a.unitTypes, 'view'],
+  const { pathname } = useLocation()
+  type Page = [path: string, label: string, permission: Permission]
+  const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
+  const daily = allowed([['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries'], ['unit-types', a.unitTypes, 'view']])
+  const settings = allowed([
     ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
-  ]
+  ])
+  const open = pathname.slice(w.home.length + 1).split('/')[0]
+  const here = open === 'buildings' ? 'projects' : open // Buildings belong to a project, whatever their address.
+  const inSettings = settings.some(([path]) => path === here)
+  const tab = (path: string, label: ReactNode, current: boolean, key = path) => <Link key={key} to={`${w.home}/${path}`} className={current ? 'active' : undefined} aria-current={current ? 'page' : undefined}>{label}</Link>
   return (
     <>
       <TopBar>
@@ -57,8 +64,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <button onClick={session.signOut}>{a.signOut}</button>
       </TopBar>
       <nav className="tabs" aria-label={a.menu}>
-        {links.filter(([, , p]) => w.can(p)).map(([path, label]) => <NavLink key={path} to={`${w.home}/${path}`}>{label}{path === 'inquiries' && <NewInquiries />}</NavLink>)}
+        {daily.map(([path, label]) => tab(path, <>{label}{path === 'inquiries' && <NewInquiries />}</>, path === here))}
+        {settings.length > 0 && tab(settings[0][0], a.settings, inSettings, 'settings')}
       </nav>
+      {inSettings && settings.length > 1 && (
+        <nav className="tabs sub" aria-label={a.settings}>{settings.map(([path, label]) => tab(path, label, path === here))}</nav>
+      )}
       <main className="admin">{children}</main>
     </>
   )
