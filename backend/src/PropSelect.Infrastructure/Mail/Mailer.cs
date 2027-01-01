@@ -68,7 +68,7 @@ internal sealed class Mailer(IConfiguration configuration, ILogger<Mailer> log) 
     {
         var section = configuration.GetSection("Email");
         using var mail = new MimeMessage();
-        mail.From.Add(new MailboxAddress(section["FromName"] ?? "PropSelect", section["From"]!));
+        mail.From.Add(new MailboxAddress(section["FromName"] ?? "UnitScene", section["From"]!));
         mail.To.Add(MailboxAddress.Parse(message.To));
         mail.Subject = message.Subject;
         mail.Body = new BodyBuilder { TextBody = message.Text, HtmlBody = message.Html }.ToMessageBody();

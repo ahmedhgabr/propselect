@@ -5,12 +5,17 @@ import { useAdmin } from './messages.ts'
 import { useSession, useTitle, useWorkspace } from './session.ts'
 import type { Permission } from './types.ts'
 
+/** The full logo, or the symbol alone beside a workspace's name. */
+export function Logo({ small }: { small?: boolean }) {
+  return <Link className="home" to="/w"><img src={small ? '/unitscene/symbol.svg' : '/unitscene/logo.svg'} alt="UnitScene" /></Link>
+}
+
 export function TopBar({ children }: { children?: ReactNode }) {
   const { t, lang, setLang } = useAdmin()
   const other = lang === 'en' ? 'ar' : 'en'
   return (
     <header className="top">
-      <div className="top-start">{children ?? <strong>PropSelect</strong>}</div>
+      <div className="top-start">{children ?? <Logo />}</div>
       <button lang={other} onClick={() => setLang(other)}>{t.otherLanguage}</button>
     </header>
   )
@@ -27,6 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <TopBar>
+        <Logo small />
         <strong>{w.name}</strong>
         {session.account!.workspaces.length > 1 && <Link to="/w">{a.switchWorkspace}</Link>}
         <button onClick={session.signOut}>{a.signOut}</button>

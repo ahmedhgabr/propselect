@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { NotFound } from '../components/Status.tsx'
 import { send, signedOutEvent } from './api.ts'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/noto-sans-arabic/arabic-400.css'
+import '@fontsource/noto-sans-arabic/arabic-600.css'
 import './admin.css'
 import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
 import { BrandAdmin } from './BrandAdmin.tsx'
@@ -13,8 +17,8 @@ import { useAdmin } from './messages.ts'
 import { OdooAdmin } from './OdooAdmin.tsx'
 import { PrivacyAdmin } from './PrivacyAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
-import { SessionContext, useSession, useTitle, WorkspaceContext } from './session.ts'
-import { Notice, Shell, TopBar } from './Shell.tsx'
+import { SessionContext, useSession, useTitle, useUnitSceneLook, WorkspaceContext } from './session.ts'
+import { Logo, Notice, Shell, TopBar } from './Shell.tsx'
 import { ActivityAdmin, TeamAdmin } from './TeamAdmin.tsx'
 import type { Account } from './types.ts'
 import { UnitTypesAdmin } from './UnitTypesAdmin.tsx'
@@ -26,6 +30,7 @@ export default function AdminApp() {
   const [state, setState] = useState<State>({ account: null, loading: true, failed: false })
   const [attempt, setAttempt] = useState(0)
   const navigate = useNavigate()
+  useUnitSceneLook()
 
   useEffect(() => {
     let current = true
@@ -92,7 +97,7 @@ function ChooseWorkspace() {
   if (account.workspaces.length === 1) return <Navigate to={`/w/${account.workspaces[0].slug}`} replace />
   return (
     <>
-      <TopBar><strong>PropSelect</strong><button onClick={signOut}>{a.signOut}</button></TopBar>
+      <TopBar><Logo /><button onClick={signOut}>{a.signOut}</button></TopBar>
       <main className="card">
         <h1>{a.chooseWorkspace}</h1>
         {account.workspaces.length === 0 && <p>{a.noWorkspaces}</p>}

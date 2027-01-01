@@ -3,7 +3,7 @@ import type { Language } from '../i18n/messages.ts'
 import type { Failure } from './api.ts'
 
 const en = {
-  signIn: 'Sign in', signOut: 'Sign out', createWorkspace: 'Create a workspace', haveAccount: 'Already have an account?', noAccount: 'New to PropSelect?',
+  signIn: 'Sign in', signOut: 'Sign out', createWorkspace: 'Create a workspace', haveAccount: 'Already have an account?', noAccount: 'New to UnitScene?',
   email: 'Email', password: 'Password', newPassword: 'Password', passwordHint: 'At least 10 characters. A few unrelated words work well.',
   yourName: 'Your name', companyName: 'Company name',
   joinTitle: (name: string) => `Join ${name}`, joinText: (email: string, role: string) => `You’re joining as ${email}. Role: ${role}.`,
@@ -31,7 +31,7 @@ const en = {
   odooConnect: 'Connect to Odoo', odooChange: 'Change connection', odooCheck: 'Check now', odooSettings: 'Lead settings', odooDisconnect: 'Disconnect',
   odooDisconnectAsk: 'Disconnect from Odoo? New inquiries will only appear here. Leads already in Odoo stay there.',
   odooIntro: 'Send every new inquiry to your own Odoo CRM as a lead, with its project, building and unit. Inquiries also stay here.',
-  odooSteps: ['You need Odoo 14 or later with the CRM app. On Odoo Online, access for other systems needs the Custom plan.', 'In Odoo, create a user just for PropSelect. Give it Sales access to all documents, and nothing more.', 'Sign in as that user and create an API key under Preferences, then Account Security. Copy it.', 'Come back here and connect. We check the details before saving them.'],
+  odooSteps: ['You need Odoo 14 or later with the CRM app. On Odoo Online, access for other systems needs the Custom plan.', 'In Odoo, create a user just for UnitScene. Give it Sales access to all documents, and nothing more.', 'Sign in as that user and create an API key under Preferences, then Account Security. Copy it.', 'Come back here and connect. We check the details before saving them.'],
   odooUrl: 'Odoo address', odooUrlHint: 'For example https://company.odoo.com', odooDatabase: 'Database', odooDatabaseHint: 'On Odoo Online, usually the first part of the address. Optional from Odoo 19.',
   odooLogin: 'Odoo user', odooLoginHint: 'The email that user signs in with. Optional from Odoo 19.', odooKey: 'API key', odooKeyHint: 'Stored encrypted and never shown again.', odooKeyKeep: 'Leave empty to keep the current key.',
   odooLanguage: 'Language of the lead text', odooTeam: 'Sales team', odooTeamHint: 'Leads arrive without a salesperson, so your team can assign them.', odooNoTeam: 'No team',
@@ -160,7 +160,7 @@ const en = {
 export type AdminMessages = typeof en
 
 const ar: AdminMessages = {
-  signIn: 'تسجيل الدخول', signOut: 'تسجيل الخروج', createWorkspace: 'إنشاء مساحة عمل', haveAccount: 'لديك حساب بالفعل؟', noAccount: 'جديد على PropSelect؟',
+  signIn: 'تسجيل الدخول', signOut: 'تسجيل الخروج', createWorkspace: 'إنشاء مساحة عمل', haveAccount: 'لديك حساب بالفعل؟', noAccount: 'جديد على UnitScene؟',
   email: 'البريد الإلكتروني', password: 'كلمة المرور', newPassword: 'كلمة المرور', passwordHint: '10 أحرف على الأقل. يمكنك استخدام عدة كلمات غير مترابطة.',
   yourName: 'اسمك', companyName: 'اسم الشركة',
   joinTitle: (name) => `الانضمام إلى ${name}`, joinText: (email, role) => `ستنضم بالبريد ${email}. الدور: ${role}.`,
@@ -188,7 +188,7 @@ const ar: AdminMessages = {
   odooConnect: 'الربط مع Odoo', odooChange: 'تعديل الربط', odooCheck: 'فحص الآن', odooSettings: 'إعدادات العملاء المحتملين', odooDisconnect: 'إلغاء الربط',
   odooDisconnectAsk: 'إلغاء الربط مع Odoo؟ ستظهر الطلبات الجديدة هنا فقط، ويبقى ما أُرسل إلى Odoo كما هو.',
   odooIntro: 'أرسل كل طلب جديد إلى نظام Odoo CRM الخاص بك كعميل محتمل، مع المشروع والمبنى والوحدة. وتبقى الطلبات هنا أيضًا.',
-  odooSteps: ['تحتاج إلى Odoo 14 أو أحدث مع تطبيق CRM. في Odoo Online يتطلب ربط الأنظمة الأخرى باقة Custom.', 'أنشئ في Odoo مستخدمًا خاصًا بـ PropSelect، وامنحه صلاحية المبيعات لكل المستندات فقط.', 'سجّل الدخول بهذا المستخدم وأنشئ مفتاح API من التفضيلات ثم أمان الحساب، وانسخه.', 'عد إلى هنا وأكمل الربط. نفحص البيانات قبل حفظها.'],
+  odooSteps: ['تحتاج إلى Odoo 14 أو أحدث مع تطبيق CRM. في Odoo Online يتطلب ربط الأنظمة الأخرى باقة Custom.', 'أنشئ في Odoo مستخدمًا خاصًا بـ UnitScene، وامنحه صلاحية المبيعات لكل المستندات فقط.', 'سجّل الدخول بهذا المستخدم وأنشئ مفتاح API من التفضيلات ثم أمان الحساب، وانسخه.', 'عد إلى هنا وأكمل الربط. نفحص البيانات قبل حفظها.'],
   odooUrl: 'عنوان Odoo', odooUrlHint: 'مثل https://company.odoo.com', odooDatabase: 'قاعدة البيانات', odooDatabaseHint: 'في Odoo Online تكون غالبًا الجزء الأول من العنوان. اختيارية من Odoo 19.',
   odooLogin: 'مستخدم Odoo', odooLoginHint: 'البريد الذي يسجّل به هذا المستخدم الدخول. اختياري من Odoo 19.', odooKey: 'مفتاح API', odooKeyHint: 'يُحفظ مشفّرًا ولا يظهر مرة أخرى.', odooKeyKeep: 'اتركه فارغًا للإبقاء على المفتاح الحالي.',
   odooLanguage: 'لغة نص الطلب', odooTeam: 'فريق المبيعات', odooTeamHint: 'تصل الطلبات بلا مندوب مبيعات ليوزعها فريقك.', odooNoTeam: 'بدون فريق',

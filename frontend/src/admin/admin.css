@@ -1,9 +1,33 @@
+/* UnitScene's own look, for the workspace only. Buyer pages carry the developer's brand and use the values in index.css.
+   Green, amber and grey keep meaning available, reserved and sold, so the brand's green never marks anything on a map. */
+.workspace {
+  --ink: #202826;
+  --parchment: #f4f1ea;
+  --mineral: #4f6a61;
+  --line: #d8d1c5;
+  --ground: #e5e8e4;
+  --muted: color-mix(in srgb, var(--ink) 75%, #fff);
+  --edge: color-mix(in srgb, var(--ink) 52%, #fff);
+  --focus: var(--mineral);
+  --radius: 4px;
+  --brand: var(--mineral);
+  --brand-hover: color-mix(in srgb, var(--mineral) 80%, var(--ink));
+  accent-color: var(--mineral);
+  font-family: Inter, 'Noto Sans Arabic', system-ui, sans-serif;
+}
+.workspace:has(main.card) { background: var(--parchment); }
+.workspace header.top { background: var(--ink); }
+.home { display: flex; padding-block: .25rem; }
+.home img { height: 1.75rem; width: auto; }
+/* Shows a buyer page, so it goes back to the buyers' values. */
+.brand-preview { --ink: #15242e; --brand: initial; --brand-hover: initial; --radius: 6px; font-family: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif; }
+
 .top-start { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; padding: .6rem 0; }
 .top-start button { padding: 0; }
 .tabs { display: flex; overflow-x: auto; gap: 1.5rem; padding: 0 clamp(1rem, 4vw, 2.5rem); border-bottom: 1px solid var(--line); }
 .tabs a { flex: none; padding: .85rem 0; text-decoration: none; border-bottom: 3px solid transparent; }
 .tabs a:hover { border-color: var(--line); }
-.tabs a.active { border-color: var(--available); font-weight: 600; }
+.tabs a.active { border-color: var(--brand); font-weight: 600; }
 .admin { padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem; max-width: 80rem; }
 .admin h1, .card h1 { font-size: 1.75rem; }
 .admin section { margin-top: 2.5rem; }
@@ -12,7 +36,7 @@
 .section-head h2 { margin: 0; }
 .page-head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 .head-actions, .form-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.button.plain { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px #8b9aa1; }
+.button.plain { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
 .button.plain:hover { background: var(--ground); }
 .notice-inline { display: grid; gap: .75rem; justify-items: start; padding: 2rem 0; }
 
@@ -30,7 +54,7 @@ span.thumb { border-style: dashed; }
 .link:disabled { opacity: .45; cursor: default; }
 .photo-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
 .photo-grid li { position: relative; }
-.photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--ground); }
+.photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--ground); }
 .photo-grid .cover { position: absolute; top: .5rem; inset-inline-start: .5rem; padding: .1rem .6rem; border-radius: 99px; background: var(--ink); color: #fff; font-size: .875rem; }
 .photo-actions { display: flex; gap: 1rem; padding-top: .4rem; }
 .photo-actions .danger { margin-inline-start: auto; }
@@ -55,14 +79,14 @@ span.thumb { border-style: dashed; }
 .field label { font-weight: 600; }
 .field.check { grid-template-columns: auto 1fr; align-items: center; gap: .6rem; }
 .field.check input { order: -1; }
-.field input:not([type='checkbox']), .field :is(select, textarea), .inbox select, .copy { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #8b9aa1; border-radius: 6px; background: #fff; }
+.field input:not([type='checkbox']), .field :is(select, textarea), .inbox select, .copy { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--edge); border-radius: var(--radius); background: #fff; }
 .field [aria-invalid='true'] { border: 2px solid var(--danger); }
 [dir='rtl'] .field input[type='email'], [dir='rtl'] .field input[type='password'] { text-align: right; }
-dialog { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto; padding: 1.5rem; border: 0; border-radius: 10px; color: var(--ink); box-shadow: 0 10px 40px #15242e66; }
-dialog::backdrop { background: #15242e80; }
+dialog { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto; padding: 1.5rem; border: 0; border-radius: var(--radius); color: var(--ink); box-shadow: 0 10px 40px #20282666; }
+dialog::backdrop { background: #20282680; }
 .copy { margin: 1rem 0; }
 
-.segments { display: inline-flex; flex-wrap: wrap; border: 1px solid #8b9aa1; border-radius: 6px; overflow: hidden; margin-bottom: 1rem; }
+.segments { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; margin-bottom: 1rem; }
 .segments button { border: 0; background: #fff; padding: .55rem 1rem; }
 .segments button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .inbox li { display: grid; gap: .5rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--line); }
@@ -78,7 +102,7 @@ dialog::backdrop { background: #15242e80; }
 .file.busy { opacity: .6; cursor: default; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
 .file input::file-selector-button { cursor: inherit; }
-.file:has(:focus-visible) { outline: 3px solid #2b7fd4; outline-offset: 2px; }
+.file:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .import-run { margin: 1rem 0; }
 .table td.wrap { white-space: normal; min-width: 11rem; overflow-wrap: anywhere; }
 .fact { display: inline-block; margin-inline-end: 1.25rem; }
@@ -96,9 +120,9 @@ dialog::backdrop { background: #15242e80; }
 .plan-list ul { list-style: none; margin-top: .5rem; padding: 0; max-height: 13rem; overflow-y: auto; border-block: 1px solid var(--line); }
 .plan-list li + li { border-top: 1px solid var(--line); }
 .plan-list li button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .6rem .75rem; border: 0; background: none; text-align: start; }
-.plan-list li button[aria-pressed='true'] { background: var(--ground); box-shadow: inset 3px 0 var(--available); }
-[dir='rtl'] .plan-list li button[aria-pressed='true'] { box-shadow: inset -3px 0 var(--available); }
-.plan-list .done { color: var(--available); font-weight: 600; white-space: nowrap; }
+.plan-list li button[aria-pressed='true'] { background: var(--ground); box-shadow: inset 3px 0 var(--ink); }
+[dir='rtl'] .plan-list li button[aria-pressed='true'] { box-shadow: inset -3px 0 var(--ink); }
+.plan-list .done { color: var(--mineral); font-weight: 600; white-space: nowrap; }
 .plan-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1.5rem; min-height: 3rem; margin-bottom: .75rem; }
 .plan-bar p { flex: 1 1 16rem; }
 .plan-bar .segments { margin: 0; }
@@ -108,8 +132,8 @@ dialog::backdrop { background: #15242e80; }
 .brand-admin h2 { margin-bottom: .25rem; }
 .brand-admin .form-actions { margin-top: .75rem; align-items: center; }
 .color { display: flex; align-items: center; gap: .6rem; margin-inline-end: .75rem; }
-.color input { width: 3.5rem; height: 2.75rem; padding: .2rem; border: 1px solid #8b9aa1; border-radius: 6px; background: #fff; cursor: pointer; }
-.brand-preview { margin-top: .75rem; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.color input { width: 3.5rem; height: 2.75rem; padding: .2rem; border: 1px solid var(--edge); border-radius: var(--radius); background: #fff; cursor: pointer; }
+.brand-preview { margin-top: .75rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .brand-preview > div:last-child { padding: 1.25rem; }
 .pdf-page { display: grid; place-items: center; height: min(60vh, 30rem); background: var(--ground); border: 1px solid var(--line); overflow: hidden; }
 .pdf-page.loading { opacity: .5; }
@@ -118,27 +142,29 @@ dialog::backdrop { background: #15242e80; }
 .plan-work > .map + p { margin-top: .6rem; }
 .map-sheet iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .map.editing .shape polygon { fill: #2b7fd4; fill-opacity: .22; stroke: #2b7fd4; stroke-width: calc(2px * var(--unit)); }
-.map.editing .shape.on polygon { fill: var(--available); fill-opacity: .3; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
+.map.editing .shape.on polygon { fill: var(--ink); fill-opacity: .3; stroke: var(--ink); stroke-width: calc(3px * var(--unit)); }
 .map.editing .shape { cursor: pointer; }
 .map.editing .shape text { pointer-events: none; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: calc(4px * var(--unit)); }
 .map.editing.adding svg { cursor: crosshair; }
 .map.editing.adding .shape { pointer-events: none; }
-.map.editing .hover { fill: var(--available); fill-opacity: .35; stroke: var(--available); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
+.map.editing .hover { fill: var(--ink); fill-opacity: .35; stroke: var(--ink); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
 .map.editing .drawing { fill: none; stroke: var(--danger); stroke-width: calc(3px * var(--unit)); pointer-events: none; }
 .map.editing .corner { fill: var(--danger); }
 .map.editing .corner:not(.first) { pointer-events: none; }
 .map.editing .corner.first { cursor: pointer; stroke: #fff; stroke-width: calc(2px * var(--unit)); }
 .map.editing g.handle { cursor: move; touch-action: none; outline: none; }
 .map.editing .touch { fill: transparent; }
-.map.editing .dot { fill: #fff; stroke: var(--available); stroke-width: calc(3px * var(--unit)); }
+/* The selection is dark, so it can't be mistaken for an available building. The white edge keeps it visible on dark pictures. */
+.map.editing .shape.on polygon, .map.editing .hover, .map.editing .border.on polygon { filter: drop-shadow(0 0 calc(1.5px * var(--unit)) #fff) drop-shadow(0 0 calc(1.5px * var(--unit)) #fff); }
+.map.editing .dot { fill: #fff; stroke: var(--ink); stroke-width: calc(3px * var(--unit)); }
 .map.editing g.handle:focus-visible .dot { fill: #2b7fd4; stroke: #fff; }
 .map.editing .body { cursor: move; touch-action: none; outline: none; }
 .map.editing .body:focus-visible { stroke-dasharray: calc(8px * var(--unit)) calc(4px * var(--unit)); fill-opacity: .5; }
-.map.editing .between { fill: var(--available); cursor: copy; }
+.map.editing .between { fill: var(--ink); cursor: copy; }
 /* Lines of the site plan only: they never catch a click meant for a building. */
 .map.editing .border { pointer-events: none; }
 .map.editing .border polygon { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: calc(1.5px * var(--unit)); stroke-dasharray: calc(7px * var(--unit)) calc(4px * var(--unit)); filter: none; }
-.map.editing .border.on polygon { fill: var(--available); fill-opacity: .12; stroke: var(--available); stroke-opacity: 1; stroke-width: calc(3px * var(--unit)); stroke-dasharray: none; }
+.map.editing .border.on polygon { fill: var(--ink); fill-opacity: .12; stroke: var(--ink); stroke-opacity: 1; stroke-width: calc(3px * var(--unit)); stroke-dasharray: none; }
 .map.editing .border text { fill: var(--ink); stroke: #fff; stroke-width: calc(4px * var(--unit)); paint-order: stroke; }
 .map.editing.looping svg { cursor: crosshair; touch-action: none; }
 .map.editing.looping .shape { pointer-events: none; }

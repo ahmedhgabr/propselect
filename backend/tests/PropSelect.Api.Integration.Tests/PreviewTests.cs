@@ -16,7 +16,7 @@ public sealed class PreviewTests : IDisposable
     public PreviewTests(ApiFixture api)
     {
         _api = api;
-        File.WriteAllText(Path.Combine(_folder, "index.html"), "<html><head><title>PropSelect</title></head><body>app</body></html>");
+        File.WriteAllText(Path.Combine(_folder, "index.html"), "<html><head><title>UnitScene</title></head><body>app</body></html>");
         _site = api.CreateFactory(1000, change: b => b.UseWebRoot(_folder).UseSetting("App:PublicUrl", "https://homes.example"));
     }
 

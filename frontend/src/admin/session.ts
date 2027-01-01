@@ -1,4 +1,4 @@
-import { createContext, use, useEffect } from 'react'
+import { createContext, use, useEffect, useLayoutEffect } from 'react'
 import type { Account, Permission, WorkspaceItem } from './types.ts'
 
 export type Session = { account: Account | null; loading: boolean; refresh: () => void; signOut: () => void }
@@ -24,6 +24,21 @@ export function useWorkspace() {
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} · PropSelect`
+    document.title = `${title} · UnitScene`
   }, [title])
+}
+
+/** Buyer pages belong to the developer, so our colours, fonts and icon are only there while the workspace is open. */
+export function useUnitSceneLook() {
+  useLayoutEffect(() => {
+    const page = document.documentElement
+    const icon = document.querySelector<HTMLLinkElement>('link[rel=icon]')
+    const before = icon?.getAttribute('href')
+    page.classList.add('workspace')
+    icon?.setAttribute('href', '/unitscene/icon.svg')
+    return () => {
+      page.classList.remove('workspace')
+      if (before) icon?.setAttribute('href', before)
+    }
+  }, [])
 }

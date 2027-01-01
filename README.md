@@ -1,8 +1,11 @@
-# PropSelect
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
+  <img src="docs/brand/logo-colour.svg" alt="UnitScene" width="300">
+</picture>
 
 ### Interactive masterplans for real estate projects
 
-PropSelect turns the masterplan of your project into a sales page. Buyers open a link, tap a building on your map, see which units are available and at what price, and contact your sales team. It works in Arabic and English, on phones and computers, with no app to install.
+UnitScene turns the masterplan of your project into a sales page. Buyers open a link, tap a building on your map, see which units are available and at what price, and contact your sales team. It works in Arabic and English, on phones and computers, with no app to install.
 
 ![An interactive masterplan: buildings with units for sale are green, and a list beside the map shows availability and starting prices](docs/screenshots/map.png)
 

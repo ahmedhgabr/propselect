@@ -20,7 +20,7 @@ What the software does with personal details, for you, your customers and a lawy
 
 Under the form: which company receives their details, that they are used only to answer the request, and a link to the company's privacy policy if one was entered. **A developer who uses the details for anything else must say so in their policy, and this sentence would then be wrong.**
 
-A project can also show a WhatsApp button. It is an ordinary link: WhatsApp learns nothing until the buyer presses it, and PropSelect stores nothing about it. From then on the chat is between the buyer, the developer and WhatsApp.
+A project can also show a WhatsApp button. It is an ordinary link: WhatsApp learns nothing until the buyer presses it, and UnitScene stores nothing about it. From then on the chat is between the buyer, the developer and WhatsApp.
 
 Uploaded photos lose their hidden data, such as the place where a phone took them, before they are stored.
 
@@ -31,10 +31,10 @@ Uploaded photos lose their hidden data, such as the place where a phone took the
 
 ## Questions for a lawyer
 
-1. Egypt's Personal Data Protection Law (No. 151 of 2020) and its executive regulations: is PropSelect a processor and the developer the controller? Which registrations, licences or permits do both need?
+1. Egypt's Personal Data Protection Law (No. 151 of 2020) and its executive regulations: is UnitScene a processor and the developer the controller? Which registrations, licences or permits do both need?
 2. May the data be hosted outside Egypt, and what does that require? This may decide where to host.
 3. Is the sentence under the form enough, or is a consent checkbox needed?
 4. Which period should be the default for deleting inquiries? Today there is none.
 5. What must the contract with developers say about processing, helpers such as hosting and email, and deletion when they leave?
 6. Who must be told about a leak, and how fast?
-7. PropSelect needs its own terms and privacy policy. There is no page for them yet.
+7. UnitScene needs its own terms and privacy policy. There is no page for them yet.

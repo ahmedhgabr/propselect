@@ -14,7 +14,7 @@ namespace PropSelect.Api;
 /// </summary>
 internal static class PagePreviews
 {
-    private const string Title = "<title>PropSelect</title>";
+    private const string Title = "<title>UnitScene</title>";
     private const int MaxDescription = 200;
     private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
 
