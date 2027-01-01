@@ -88,7 +88,7 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 
 - **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
 - **There is no two-step sign-in**, and people cannot delete their own account.
-- **Excel import adds and updates units, and the zones of buildings.** Buildings, floors and unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
+- **Excel import adds and updates units, and the zones of buildings.** Buildings, floors and the project's unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
 - **Zones have one level.** A zone can't contain other zones, and building codes stay unique in the whole project. An adjusted border is one shape without holes, and may cover a neighbour's if someone draws it that way.
 - **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, a click finds a building by its colour. This works best with flat colours and a picture at least 4,000 pixels wide; other buildings are drawn by hand. It has been tried with the drawings of one real project.
 - **A building has no draft.** On a published project, buyers see a new building straight away, as “None available” until it has units. Its place on the plan appears when the plan is published.
@@ -98,4 +98,6 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 - **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
-- **Each unit type has one floor plan**, shown on all its units. A change is visible to buyers straight away.
+- **Unit types belong to one project.** Another project adds its own.
+- **Each unit type has one floor plan and a list of rooms**, shown on all its units. A change is visible to buyers straight away. Rooms can't be imported from Excel.
+- **A floor can have a drawing of its own**, where buyers pick a unit. It is hidden until someone shows it, and every change after that is visible straight away.

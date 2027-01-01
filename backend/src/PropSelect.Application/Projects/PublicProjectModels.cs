@@ -33,7 +33,11 @@ public sealed record BuildingSummary(string Code, LocalizedText Name, int TotalU
 /// <param name="Zone">With the project's own word, such as "Zone 91".</param>
 public sealed record BuildingView(
     string Code, LocalizedText Name, LocalizedText? Zone, string Currency, bool ShowPrices,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitSummary> Units);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitSummary> Units, IReadOnlyList<FloorDrawingView> FloorDrawings);
+
+/// <summary>A floor where buyers can pick a unit on a drawing. Statuses are in the units, never here.</summary>
+public sealed record FloorDrawingView(int Floor, string ImageUrl, int Width, int Height, IReadOnlyList<UnitShapeView> Shapes);
+public sealed record UnitShapeView(string UnitNumber, IReadOnlyList<PlanPoint> Points);
 
 /// <summary>Price is present only for available units in projects that publish prices.</summary>
 public sealed record UnitSummary(

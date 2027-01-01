@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Pdf } from '../masterplan/pdf.ts'
 import { send } from './api.ts'
-import { fileProblem, useAdmin } from './messages.ts'
+import { fileProblem, usePlanWords } from './messages.ts'
 import { PdfPages } from './PdfPages.tsx'
 
 const maxBytes = 20_000_000
@@ -20,11 +20,13 @@ type Props = {
   pageQuestion: string
   /** For drawings where nothing has to be picked: a PDF page becomes a plain picture. */
   pictureOnly?: boolean
+  /** For drawings where units are marked, not buildings. */
+  units?: boolean
 }
 
 /** A button that uploads a drawing. PDFs are turned into one here first. */
-export function DrawingUpload({ url, rowVersion, label, plain, say, done, disabled, pageQuestion, pictureOnly = false }: Props) {
-  const { a } = useAdmin()
+export function DrawingUpload({ url, rowVersion, label, plain, say, done, disabled, pageQuestion, pictureOnly = false, units }: Props) {
+  const a = usePlanWords(units)
   const [busy, setBusy] = useState<'pdf' | 'upload' | null>(null)
   const [pdf, setPdf] = useState<Pdf | null>(null)
   async function choose(input: HTMLInputElement) {

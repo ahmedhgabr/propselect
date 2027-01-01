@@ -20,6 +20,8 @@ public interface IAppDb
     DbSet<PaymentPlan> PaymentPlans { get; }
     DbSet<Building> Buildings { get; }
     DbSet<Floor> Floors { get; }
+    DbSet<FloorLayout> FloorLayouts { get; }
+    DbSet<FloorLayoutShape> FloorLayoutShapes { get; }
     DbSet<UnitType> UnitTypes { get; }
     DbSet<Unit> Units { get; }
     DbSet<PlanFile> PlanFiles { get; }

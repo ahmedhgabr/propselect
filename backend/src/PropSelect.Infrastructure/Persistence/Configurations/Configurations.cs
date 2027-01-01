@@ -130,9 +130,38 @@ internal sealed class FloorConfiguration : IEntityTypeConfiguration<Floor>
     public void Configure(EntityTypeBuilder<Floor> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.BuildingId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.BuildingId, x.Number });
         b.HasIndex(x => new { x.BuildingId, x.Number }).IsUnique();
         b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class FloorLayoutConfiguration : IEntityTypeConfiguration<FloorLayout>
+{
+    public void Configure(EntityTypeBuilder<FloorLayout> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.BuildingId, x.Id });
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasIndex(x => new { x.BuildingId, x.Floor }).IsUnique();
+        b.HasOne<Floor>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.Floor })
+            .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Number }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FileId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("CK_FloorLayouts_Size", "[Width] > 0 AND [Height] > 0"));
+    }
+}
+
+internal sealed class FloorLayoutShapeConfiguration : IEntityTypeConfiguration<FloorLayoutShape>
+{
+    public void Configure(EntityTypeBuilder<FloorLayoutShape> b)
+    {
+        b.Property(x => x.Points).AsPoints();
+        b.HasIndex(x => new { x.FloorLayoutId, x.UnitId }).IsUnique();
+        b.HasOne<FloorLayout>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.FloorLayoutId })
+            .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

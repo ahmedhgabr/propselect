@@ -5,16 +5,20 @@ One `dbo` schema. Tenant-owned tables carry `TenantId`, and foreign keys include
 ```mermaid
 erDiagram
   Tenants ||--o{ Projects : owns
-  Tenants ||--o{ UnitTypes : owns
   Tenants ||--o{ Memberships : has
   AspNetUsers ||--o{ Memberships : "joins through"
   Tenants ||--o{ Invitations : sends
   Tenants ||--o{ AuditEntries : records
   Projects ||--o{ Buildings : has
+  Projects ||--o{ UnitTypes : offers
   Projects ||--o{ PaymentPlans : offers
   Projects ||--o{ Masterplans : versions
   Buildings ||--o{ Floors : has
   Buildings ||--o{ Units : contains
+  Floors ||--o| FloorLayouts : "is drawn as"
+  PlanFiles ||--o{ FloorLayouts : "is drawn in"
+  FloorLayouts ||--o{ FloorLayoutShapes : has
+  Units ||--o{ FloorLayoutShapes : "is drawn as"
   Floors |o--o{ Units : "may hold"
   UnitTypes ||--o{ Units : describes
   PlanFiles ||--o{ Masterplans : "is drawn in"
@@ -36,19 +40,24 @@ erDiagram
 |---|---|
 | Nothing links across tenants | `TenantId` in every foreign key |
 | A unit's floor is in its building | Key on `TenantId, BuildingId, FloorId` |
+| A unit's type is of its project | Keys on `TenantId, ProjectId, …`; a unit stores its building's project |
+| A shape on a floor's drawing is of a unit in that building | Keys on `TenantId, BuildingId, …` |
+| One drawing per floor, one shape per unit on it | Unique `BuildingId, Floor` and `FloorLayoutId, UnitId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
 | One masterplan draft per project | Filtered unique index. A draft has no `PublishedAt` |
 | One shape per building in a masterplan version | Unique `MasterplanId, BuildingId` |
 | A repeated submission is stored once | Unique `ProjectId, SubmissionId` |
-| Concurrent unit, project and masterplan edits are detected | `rowversion` |
+| Concurrent unit, project, masterplan and floor drawing edits are detected | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
 | CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
-`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade.
+`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade. The rooms of a unit type are JSON in `UnitTypes.Rooms`, because they are only read and replaced as a whole.
+
+`UnitTypesPerProject` moves older data: a type used by several projects is copied for each of them, and a type that no unit uses goes to the workspace's oldest project. A workspace without projects loses its types. Back up first.
 
 Add a migration. In `backend`, with the connection string set:
 

@@ -50,7 +50,11 @@ export type BuildingView = {
   showPrices: boolean
   floors: number[]
   units: Unit[]
+  /** Floors where buyers can pick a unit on a drawing. */
+  floorDrawings: FloorDrawing[]
 }
+
+export type FloorDrawing = { floor: number; imageUrl: string; width: number; height: number; shapes: { unitNumber: string; points: { x: number; y: number }[] }[] }
 
 export type PaymentOption = {
   downPaymentPercent: number

@@ -22,7 +22,7 @@
 | 16 | Without a workspace, queries return nothing | Chosen | A forgotten check hides data instead of exposing it |
 | 17 | Application services use EF Core directly, without repositories | Chosen | Less code; the shared interface already limits what they reach |
 | 18 | Project managers and viewers cannot see inquiries | Chosen | They hold buyers' personal details. |
-| 19 | Unit types are shared by all projects in a workspace | Chosen | |
+| 19 | ~~Unit types are shared by all projects in a workspace~~ | Replaced by 62 | |
 | 20 | Anyone can create a workspace | Chosen | Fine for development. |
 | 21 | ClosedXML for reading and writing Excel | Chosen | MIT licence, handles both directions |
 | 22 | Importing repeats the comparison and must match the preview | Chosen | No uploaded file or half-finished import is stored, and nothing unseen is saved |
@@ -65,3 +65,8 @@
 | 59 | An adjusted border is never changed by the system | Approved | The person's version counts until they choose “Back to automatic” |
 | 60 | On plans with small buildings, the first click brings the zone closer | Chosen | A building of a few pixels is easy to miss. Keyboards and the list go straight to the building |
 | 61 | Renaming a zone to another zone's name is refused | Chosen | It would join the two, and that can't be undone. Circling the buildings joins them on purpose |
+| 62 | Unit types belong to one project | Approved | “Type A” means something else in every project |
+| 63 | Room areas are typed in, and need not add up to the unit's area | Approved | Walls and shared areas count in the unit's area. Buyers are told so |
+| 64 | A floor's drawing has no draft, only shown or hidden | Chosen | One floor is quick to finish, and a mistake affects one floor |
+| 65 | Matches are suggested when a floor is copied, and a person confirms them | Approved | Numbering differs between buildings, and a wrong match would show a buyer the wrong flat |
+| 66 | A floor that already has a drawing is never chosen for copying by itself | Chosen | Copying replaces it |

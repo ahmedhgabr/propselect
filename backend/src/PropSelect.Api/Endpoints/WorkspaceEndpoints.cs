@@ -19,6 +19,9 @@ namespace PropSelect.Api.Endpoints;
 public sealed record StatusInput(InquiryStatus Status);
 public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
 public sealed record DraftInput(int Version);
+public sealed record FloorShapesInput(string? RowVersion, IReadOnlyList<FloorShape>? Shapes);
+public sealed record FloorVisibleInput(string? RowVersion, bool Visible);
+public sealed record FloorCopyInput(string? RowVersion, IReadOnlyList<FloorCopy>? Floors, bool Visible);
 public sealed record RoomsInput(IReadOnlyList<RoomInput>? Rooms);
 public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes, IReadOnlyList<PlanBorder>? Borders);
 public sealed record DraftVersion(string? RowVersion);
@@ -89,6 +92,16 @@ public static class WorkspaceEndpoints
             .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         photos.MapPut("/order", (Guid id, PhotoOrder input, ProjectPhotoService s, CancellationToken ct) => s.ReorderAsync(id, input.Ids, ct));
         photos.MapDelete("/{photoId:guid}", (Guid id, Guid photoId, ProjectPhotoService s, CancellationToken ct) => s.DeleteAsync(id, photoId, ct));
+
+        var floors = w.MapGroup("/buildings/{id:guid}/floor-drawings");
+        floors.MapGet("/", (Guid id, FloorLayoutService s, CancellationToken ct) => s.ListAsync(id, ct));
+        floors.MapGet("/files/{fileId:guid}", async (Guid id, Guid fileId, FloorLayoutService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
+        floors.MapPost("/{floor:int}/upload", async (Guid id, int floor, IFormFile file, [FromForm] string? rowVersion, FloorLayoutService s, CancellationToken ct) =>
+            await s.UploadAsync(id, floor, await ReadDrawingAsync(file, ct), rowVersion, ct)).DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
+        floors.MapPut("/{floor:int}/shapes", (Guid id, int floor, FloorShapesInput input, FloorLayoutService s, CancellationToken ct) => s.SaveShapesAsync(id, floor, input.RowVersion, input.Shapes, ct));
+        floors.MapPut("/{floor:int}/visible", (Guid id, int floor, FloorVisibleInput input, FloorLayoutService s, CancellationToken ct) => s.ShowAsync(id, floor, input.RowVersion, input.Visible, ct));
+        floors.MapPost("/{floor:int}/copy", (Guid id, int floor, FloorCopyInput input, FloorLayoutService s, CancellationToken ct) => s.CopyAsync(id, floor, input.RowVersion, input.Floors, input.Visible, ct));
+        floors.MapPost("/{floor:int}/remove", (Guid id, int floor, DraftVersion input, FloorLayoutService s, CancellationToken ct) => s.RemoveAsync(id, floor, input.RowVersion, ct));
 
         w.MapGet("/projects/{id:guid}/unit-types", (Guid id, InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(id, ct));
         w.MapPost("/projects/{id:guid}/unit-types", async (Guid id, UnitTypeInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitTypeAsync(id, input, ct)));

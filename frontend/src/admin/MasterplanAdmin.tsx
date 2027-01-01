@@ -6,10 +6,11 @@ import { DrawingUpload } from './DrawingUpload.tsx'
 import type { Values } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
 import { PlanEditor } from './PlanEditor.tsx'
+import { SaveStatus } from './SaveStatus.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
 import type { BuildingItem, MasterplanView, PlanDetails, ProjectDetails } from './types.ts'
-import { toMarks, useAutosave, type Marks } from './useAutosave.ts'
+import { draftBody, toMarks, useAutosave, type Marks } from './useAutosave.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function MasterplanAdmin() {
@@ -89,7 +90,7 @@ type DraftProps = { plan: PlanDetails; url: string; project: ProjectDetails; liv
 function Draft({ plan, url, project, live, reload, say, setBuildings }: DraftProps) {
   const { a } = useAdmin()
   const w = useWorkspace()
-  const save = useAutosave(url, plan)
+  const save = useAutosave(`${url}/draft`, { marks: toMarks(plan), rowVersion: plan.rowVersion }, draftBody)
   const [preview, setPreview] = useState(false)
   const form = useFormDialog(reload)
   const saved = save.state === 'saved'
@@ -143,13 +144,7 @@ function Draft({ plan, url, project, live, reload, say, setBuildings }: DraftPro
       </div>
       {preview ? <Preview plan={plan} marks={save.marks} url={url} project={project} /> : (
         <PlanEditor plan={plan} fileUrl={`${url}/files/${plan.fileId}`} buildings={project.buildings} marks={save.marks} change={save.change} locked={save.state === 'conflict'} live={project.status === 'published'} create={create} zoneWord={project.zoneWord} assign={assign} rename={rename}
-          status={
-            <p className={save.state === 'saved' || save.state === 'saving' ? 'muted' : 'error'} role="status">
-              {save.state === 'saved' ? a.planSaved : save.state === 'saving' ? a.saving : save.state === 'conflict' ? a.planConflict : save.problem}
-              {save.state === 'failed' && <> <button className="link" onClick={save.retry}>{a.retry}</button></>}
-              {save.state === 'conflict' && <> <button className="link" onClick={reload}>{a.planReload}</button></>}
-            </p>
-          } />
+          status={<SaveStatus save={save} reload={reload} />} />
       )}
       {form.dialog}
     </>

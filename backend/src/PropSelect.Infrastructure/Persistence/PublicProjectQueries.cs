@@ -121,8 +121,9 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
     {
         var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
         if (project is null) return null;
-        // Only the plan of a unit that buyers can open in this project.
-        var shown = await PublicUnits().AnyAsync(x => x.Type.FloorPlanFileId == fileId && db.AcrossTenants<Building>().Any(b => b.Id == x.Unit.BuildingId && b.ProjectId == project.Id), ct);
+        // Only the plan of a unit that buyers can open in this project, or of a floor they can pick one on.
+        var shown = await PublicUnits().AnyAsync(x => x.Type.FloorPlanFileId == fileId && x.Unit.ProjectId == project.Id, ct)
+            || await ShownShapes().AnyAsync(x => x.Layout.FileId == fileId && x.Unit.ProjectId == project.Id, ct);
         return !shown ? null
             : await db.AcrossTenants<PlanFile>().Where(f => f.Id == fileId).Select(f => new DrawingFile(f.ContentType, f.Content)).SingleOrDefaultAsync(ct);
     }
@@ -147,7 +148,13 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal).ToList();
 
         return new BuildingView(building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
-            [.. units.Where(u => u.Floor is not null).Select(u => u.Floor!.Value).Distinct().Order()], units);
+            [.. units.Where(u => u.Floor is not null).Select(u => u.Floor!.Value).Distinct().Order()], units,
+            [.. (await ShownShapes().Where(x => x.Unit.BuildingId == building.Id).ToListAsync(ct)).GroupBy(x => x.Layout.Id).Select(g =>
+            {
+                var l = g.First().Layout;
+                return new FloorDrawingView(l.Floor, $"/api/v1/public/projects/{project.Slug}/floor-plans/{l.FileId}", l.Width, l.Height,
+                    [.. g.Select(x => new UnitShapeView(x.Unit.Number, x.Shape.Points)).OrderBy(s => s.UnitNumber, StringComparer.Ordinal)]);
+            }).OrderBy(d => d.Floor)]);
     }
 
     public async Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct)
@@ -185,6 +192,22 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }).SingleAsync(ct);
         return new(x.Name, x.PolicyUrl, x.Brand?.LogoFileId is { } logo ? $"/api/v1/public/projects/{project.Slug}/logo/{logo}" : null, x.Brand?.Color);
     }
+
+    private sealed class ShapeRow
+    {
+        public required FloorLayout Layout { get; init; }
+        public required FloorLayoutShape Shape { get; init; }
+        public required Unit Unit { get; init; }
+    }
+
+    /// <summary>Shapes on floors that are shown to buyers, of units that are for sale and still on that floor.</summary>
+    private IQueryable<ShapeRow> ShownShapes() =>
+        from s in db.AcrossTenants<FloorLayoutShape>().AsNoTracking()
+        join l in db.AcrossTenants<FloorLayout>().AsNoTracking() on s.FloorLayoutId equals l.Id
+        join u in db.AcrossTenants<Unit>().AsNoTracking() on s.UnitId equals u.Id
+        join f in db.AcrossTenants<Floor>().AsNoTracking() on u.FloorId equals f.Id
+        where l.IsVisible && f.Number == l.Floor && u.Status != UnitStatus.NotForSale
+        select new ShapeRow { Layout = l, Shape = s, Unit = u };
 
     private sealed class UnitRow
     {

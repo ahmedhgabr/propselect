@@ -50,6 +50,7 @@ builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<FloorPlanService>();
 builder.Services.AddScoped<UnitImportService>();
 builder.Services.AddScoped<MasterplanService>();
+builder.Services.AddScoped<FloorLayoutService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<CrmService>();

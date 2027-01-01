@@ -62,6 +62,7 @@ export type PlanDetails = {
   shapes: { buildingId: string; points: { x: number; y: number }[] }[]
   borders: { zone: string; points: { x: number; y: number }[] }[]
 }
+export type FloorDrawingItem = { floor: number; fileId: string; isSvg: boolean; width: number; height: number; isVisible: boolean; rowVersion: string; shapes: { unitId: string; points: { x: number; y: number }[] }[] }
 export type MasterplanView = { draft: PlanDetails | null; published: PlanDetails | null; earlier: { version: number; publishedAt: string }[] }
 
 export type DeliveryStatus = 'waiting' | 'sent' | 'failed'

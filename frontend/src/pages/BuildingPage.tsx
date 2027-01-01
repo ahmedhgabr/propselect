@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectData } from '../api/client.ts'
 import type { BuildingView, ProjectView, Unit } from '../api/types.ts'
@@ -5,6 +6,7 @@ import { Layout } from '../components/Layout.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
+import { FloorMap } from '../masterplan/FloorMap.tsx'
 
 const priceStep = 100_000
 
@@ -13,6 +15,15 @@ export function BuildingPage() {
   const { t, text, money, number, floorName } = useLanguage()
   // Filters live in the address, so a filtered view can be shared and survives going back.
   const [params, setParams] = useSearchParams()
+  const list = useRef<HTMLElement>(null)
+  const clicked = useRef(false)
+  const asked = params.get('floor')
+  useEffect(() => {
+    if (!clicked.current) return
+    clicked.current = false
+    // On a phone the drawing is below the floors.
+    if (matchMedia('(max-width: 899px)').matches) list.current?.querySelector('.floor-map')?.scrollIntoView({ block: 'start' })
+  }, [asked])
   const project = useProjectData<ProjectView>(slug)
   const result = useProjectData<BuildingView>(slug, 'buildings', building)
   if (project.state !== 'ready') return <PageStatus result={project} />
@@ -31,8 +42,8 @@ export function BuildingPage() {
       return next
     }, { replace: true })
 
-  const floorParam = params.get('floor')
-  const floor = floorParam !== null && b.floors.includes(Number(floorParam)) ? Number(floorParam) : null
+  const floor = asked !== null && b.floors.includes(Number(asked)) ? Number(asked) : null
+  const drawing = b.floorDrawings.find((d) => d.floor === (b.floors.length === 1 ? b.floors[0] : floor))
   const beds = params.get('beds')
   const max = params.get('max')
   const onlyAvailable = params.get('available') === '1'
@@ -56,13 +67,17 @@ export function BuildingPage() {
       <div className="split">
         <section className="elevation" aria-labelledby="floors">
           <h2 id="floors">{t.floors}</h2>
+          {!drawing && b.floorDrawings.length > 0 && <p className="muted">{t.floorPick}</p>}
           <div className="storeys">
             <button className="all" aria-pressed={floor === null} onClick={() => set('floor', null)}>{t.allFloors}</button>
             {[...b.floors].reverse().map((f) => {
               const onFloor = b.units.filter((u) => u.floor === f)
               const free = onFloor.filter((u) => u.status === 'available').length
               return (
-                <button key={f} aria-pressed={floor === f} onClick={() => set('floor', String(f))}>
+                <button key={f} aria-pressed={floor === f} onClick={() => {
+                  clicked.current = true
+                  set('floor', String(f))
+                }}>
                   <span className="storey-name">{floorName(f)}</span>
                   <span className="windows" aria-hidden="true">{onFloor.map((u) => <i key={u.number} className={u.status} />)}</span>
                   <span className="muted small">{free > 0 ? `${free} ${t.available}` : t.noneAvailable}</span>
@@ -75,7 +90,15 @@ export function BuildingPage() {
           </p>
         </section>
 
-        <section aria-labelledby="units">
+        <section aria-labelledby="units" ref={list}>
+          {drawing && (
+            <div className="floor-map">
+              <h2>{floorName(drawing.floor)}</h2>
+              <FloorMap key={drawing.floor} drawing={drawing} units={b.units} linkTo={(n) => `/p/${slug}/${b.code}/${n}`} fits={(n) => units.some((u) => u.number === n)} />
+              <p className="key" aria-hidden="true">{(['available', 'reserved', 'sold'] as const).map((s) => <span key={s}><i className={s} />{t[s]}</span>)}</p>
+              <p className="muted small">{t.floorTap}</p>
+            </div>
+          )}
           <h2 id="units">{t.units} <span className="muted">({units.length})</span></h2>
           <div className="filters">
             <label>

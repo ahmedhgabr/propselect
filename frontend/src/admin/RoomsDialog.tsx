@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { roomArea } from '../rooms.ts'
 import { send, type Failure } from './api.ts'
 import { Dialog } from './Form.tsx'
@@ -19,6 +19,14 @@ export function RoomsDialog({ type, url, done, close }: { type: UnitType; url: s
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
 
+  /** The field of a new room where typing goes on. */
+  const startAt = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (startAt.current === null) return
+    list.current?.lastElementChild?.querySelectorAll('input')[startAt.current]?.focus()
+    startAt.current = null
+  }, [rows])
+
   const set = (key: number, next: Partial<Row>) => setRows((all) => all.map((r) => {
     if (r.key !== key) return r
     const row = { ...r, ...next }
@@ -28,8 +36,7 @@ export function RoomsDialog({ type, url, done, close }: { type: UnitType; url: s
   const add = (nameEn: string, nameAr: string) => {
     setFailure(null)
     setRows((all) => [...all, { key: nextKey.current++, nameEn, nameAr, ...empty }])
-    // To the first field that is still empty.
-    requestAnimationFrame(() => list.current?.lastElementChild?.querySelectorAll('input')[nameEn ? 2 : 0]?.focus())
+    startAt.current = nameEn ? 2 : 0 // The first field that is still empty.
   }
   const change = (next: Row[]) => {
     setFailure(null) // Problems are reported by position, which has just changed.
@@ -84,7 +91,7 @@ export function RoomsDialog({ type, url, done, close }: { type: UnitType; url: s
         )}
         <div>
           <p id="add-room"><strong>{a.roomAdd}</strong></p>
-          <div className="choices" role="group" aria-labelledby="add-room">
+          <div className="room-names" role="group" aria-labelledby="add-room">
             {commonRooms.map((c) => <button key={c.en} type="button" onClick={() => add(c.en, c.ar)}>{text(c)}</button>)}
             <button type="button" onClick={() => add('', '')}>{a.roomOther}</button>
           </div>

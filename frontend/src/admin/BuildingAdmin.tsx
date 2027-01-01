@@ -75,6 +75,7 @@ export function BuildingAdmin() {
   return (
     <>
       <PageHead title={text(b.name)} back={{ to: `${w.home}/projects/${b.projectId}`, label: text(b.projectName) }}>
+        {b.floors.length > 0 && b.units.length > 0 && <Link className="button plain" to={`${w.home}/buildings/${b.id}/floors`}>{a.floorDrawings}</Link>}
         {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && b.unitTypes.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/projects/${b.projectId}#unit-types`}>{a.goTypes}</Link></p>}

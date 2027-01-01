@@ -69,6 +69,8 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 
 **Floor plans.** Each unit type can have one. It is cleaned and stored like a masterplan drawing, but has no draft. `UnusedPlanFiles` deletes drawings that nothing uses, so anything new that stores a drawing must be added there.
 
+**Floor drawings.** `FloorLayoutService` keeps one drawing per floor, with a shape per unit. The editor is the masterplan's (`PlanEditor`), with units in place of buildings. Copying a floor reuses its stored file; `floorMatch.ts` suggests which unit goes where, and the server accepts only matches whose units are still on those floors. Buyers get shapes only of units that are for sale and still on that floor, and the colour always comes from the unit's status.
+
 **Photos and logos** go through the same reader. Each photo is stored twice: a JPEG of at most 1,200 pixels and about 300 KB for the page and for link previews, and a WebP of at most 2,400 pixels for full screen. Logos keep their transparent parts.
 
 **Finding buildings.** A click first looks for an outline in the file (`outline.ts`). If there is none, as in a picture, `trace.ts` finds the area of similar colour around the click, closes thin lines, ignores printed numbers, and turns its edge into corners. It runs in the browser on a small part of the drawing. Shapes that are too large, long or ragged for a building are refused. Once three buildings are marked, so is anything more than four times the largest of them.

@@ -63,9 +63,11 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var removed = existing.Where(f => !wanted.Contains(f.Number)).ToList();
         var removedIds = removed.Select(f => (Guid?)f.Id).ToList();
         if (await db.Units.AnyAsync(u => removedIds.Contains(u.FloorId), ct)) throw new ConflictException("floorInUse");
+        await RemoveFloorLayoutsAsync(id, [.. removed.Select(f => f.Number)], ct);
         db.Floors.RemoveRange(removed);
         foreach (var number in wanted.Except(existing.Select(f => f.Number))) db.Floors.Add(new Floor(tenantId, id, number));
         await db.SaveAsync(ct);
+        if (removed.Count > 0) await db.DeleteUnusedPlanFilesAsync(ct);
     }
 
     public async Task DeleteBuildingAsync(Guid id, CancellationToken ct)
@@ -73,11 +75,22 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         context.Demand(Permission.ManageProjects);
         var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
         if (await db.Units.AnyAsync(u => u.BuildingId == id, ct)) throw new ConflictException("inUse");
-        db.Floors.RemoveRange(await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct));
+        var floors = await db.Floors.Where(f => f.BuildingId == id).ToListAsync(ct);
+        await RemoveFloorLayoutsAsync(id, [.. floors.Select(f => f.Number)], ct);
+        db.Floors.RemoveRange(floors);
         // Including earlier versions, which would otherwise keep an unwanted building forever.
         db.MasterplanShapes.RemoveRange(await db.MasterplanShapes.Where(s => s.BuildingId == id).ToListAsync(ct));
         db.Buildings.Remove(building);
         await db.SaveAsync(ct); // Inquiries that point here also block it.
+        await db.DeleteUnusedPlanFilesAsync(ct);
+    }
+
+    private async Task RemoveFloorLayoutsAsync(Guid buildingId, List<int> floors, CancellationToken ct)
+    {
+        var layouts = await db.FloorLayouts.Where(l => l.BuildingId == buildingId && floors.Contains(l.Floor)).ToListAsync(ct);
+        var ids = layouts.ConvertAll(l => l.Id);
+        db.FloorLayoutShapes.RemoveRange(await db.FloorLayoutShapes.Where(s => ids.Contains(s.FloorLayoutId)).ToListAsync(ct));
+        db.FloorLayouts.RemoveRange(layouts);
     }
 
     public async Task<IReadOnlyList<UnitTypeItem>> ListUnitTypesAsync(Guid projectId, CancellationToken ct)
@@ -190,6 +203,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     {
         context.Demand(Permission.ManageProjects);
         db.Units.Remove(await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException());
+        db.FloorLayoutShapes.RemoveRange(await db.FloorLayoutShapes.Where(s => s.UnitId == id).ToListAsync(ct));
         await db.SaveAsync(ct);
     }
 

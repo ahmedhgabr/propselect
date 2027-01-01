@@ -7,35 +7,45 @@ import { loadPicture, outlinesIn, type Picture } from '../masterplan/picture.ts'
 import { fits, flip, moveBy, moveTo, turn } from '../masterplan/reshape.ts'
 import type { Result } from './api.ts'
 import { Dialog, Form, type Values } from './Form.tsx'
-import { useAdmin } from './messages.ts'
+import { useAdmin, usePlanWords } from './messages.ts'
 import { NewBuilding } from './NewBuilding.tsx'
-import type { BuildingItem, PlanDetails } from './types.ts'
+import type { BuildingItem } from './types.ts'
 import { round, type Marks, type Shapes } from './useAutosave.ts'
 
 const rounded = (outline: Point[]) => outline.map((p) => ({ x: round(p.x), y: round(p.y) }))
 
-type Props = {
-  plan: PlanDetails; fileUrl: string; buildings: BuildingItem[]; marks: Marks; change: (next: Marks) => void; locked: boolean; status: ReactNode; live: boolean
+type Place = Pick<BuildingItem, 'id' | 'code' | 'name' | 'zone'>
+/** Only a masterplan has new buildings and zones. */
+type ForBuildings = {
+  units?: false; buildings: BuildingItem[]
   create: (values: Values) => Promise<Result<BuildingItem>>
   /** What the project calls its zones, or null if it has none. */
   zoneWord: Text | null
   assign: (buildingIds: string[], zone: string | null) => Promise<Result<unknown>>
   rename: (from: string, to: Values[string]) => Promise<Result<{ zone: string }>>
 }
+/** On the drawing of a floor, the places to mark are its units. */
+type ForUnits = { units: true; buildings: Place[]; zoneWord: null; create?: undefined; assign?: undefined; rename?: undefined }
+type Props = (ForBuildings | ForUnits) & {
+  plan: { isSvg: boolean; width: number; height: number }; fileUrl: string; marks: Marks; change: (next: Marks) => void; locked: boolean; status: ReactNode; live: boolean
+}
 
-export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, status, live, create, zoneWord, assign, rename }: Props) {
+export function PlanEditor(props: Props) {
+  const { plan, fileUrl, marks, change, locked, status, live, zoneWord, units } = props
+  const buildings: Place[] = props.buildings
   const { shapes, borders } = marks
-  const { a, t, text, number } = useAdmin()
+  const { t, text, number } = useAdmin()
+  const a = usePlanWords(units)
   const [selected, setSelected] = useState<string | null>(() => buildings.find((b) => !shapes[b.id])?.id ?? null)
   const [tool, setTool] = useState<'pick' | 'draw' | 'copy'>('pick')
   /** Every shape that is marked now becomes a new building. */
-  const [making, setMaking] = useState(buildings.length === 0)
+  const [making, setMaking] = useState(!units && buildings.length === 0)
   /** The shape of a new building while its details are asked for. */
   const [fresh, setFresh] = useState<{ outline: Point[]; options: Point[][]; adjust: boolean } | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
   const [hover, setHover] = useState<Point[] | null>(null)
   const [moving, setMoving] = useState<Point[] | null>(null)
-  const [picked, setPicked] = useState<{ building: BuildingItem; options: Point[][]; index: number } | null>(null)
+  const [picked, setPicked] = useState<{ building: Place; options: Point[][]; index: number } | null>(null)
   /** The building whose shape is copied, and how the copy is turned. Follows later changes to that shape. */
   const [copied, setCopied] = useState<{ id: string; degrees: number; flipped: boolean } | null>(null)
   const [notice, setNotice] = useState('')
@@ -45,7 +55,7 @@ export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, st
   const [looping, setLooping] = useState(false)
   const [loop, setLoop] = useState<Point[] | null>(null)
   /** The buildings inside the last loop, while their zone is asked for. */
-  const [caught, setCaught] = useState<BuildingItem[] | null>(null)
+  const [caught, setCaught] = useState<Place[] | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [unit, setUnit] = useState(2) // Drawing units per screen pixel, so handles stay the same size at any zoom.
   const svg = useRef<SVGSVGElement>(null)
@@ -128,7 +138,7 @@ export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, st
     choose(null)
     setMaking(true)
   }
-  const created = (made: BuildingItem) => {
+  const created = (made: Place) => {
     if (!fresh) return
     updateShapes({ ...shapes, [made.id]: fresh.outline })
     if (using !== 'copy') setCopied({ id: made.id, degrees: 0, flipped: false })
@@ -324,7 +334,7 @@ export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, st
       <div className="plan-list">
         <div className="section-head">
           <h2>{a.buildings}</h2>
-          {!locked && <button className="button plain" aria-pressed={making} onClick={startNew}>{a.newBuilding}</button>}
+          {!locked && !units && <button className="button plain" aria-pressed={making} onClick={startNew}>{a.newBuilding}</button>}
         </div>
         <p className="muted">{buildings.length === 0 ? a.noBuildings : a.planCount(number(count), number(buildings.length))}</p>
         <ul>
@@ -472,22 +482,22 @@ export function PlanEditor({ plan, fileUrl, buildings, marks, change, locked, st
         </div>
         {picked && !locked && <p>{a.planPicked(picked.building.code)} <button className="link" onClick={tryAnother}>{a.planAnother}</button></p>}
         {status}
-        {fresh && <NewBuilding buildings={buildings} live={live} zoneWord={zoneWord} create={create} done={created} cancel={() => setFresh(null)} />}
-        {caught && zoneWord && (
+        {fresh && !props.units && <NewBuilding buildings={props.buildings} live={live} zoneWord={zoneWord} create={props.create} done={created} cancel={() => setFresh(null)} />}
+        {caught && zoneWord && !props.units && (
           <Dialog title={a.planLoopTitle(number(caught.length))} onClose={endLoop}>
             <Form
               fields={[{ name: 'zone', label: text(zoneWord), value: new Set(caught.map((b) => b.zone)).size === 1 ? caught[0].zone : null, suggestions: zones, hint: a.zoneClear }]}
-              submitLabel={a.planLoopSave} onCancel={endLoop} submit={(v) => assign(caught.map((b) => b.id), String(v.zone ?? '').trim() || null)}
+              submitLabel={a.planLoopSave} onCancel={endLoop} submit={(v) => props.assign(caught.map((b) => b.id), String(v.zone ?? '').trim() || null)}
               done={() => {
                 endLoop()
                 setNotice(a.planLoopDone)
               }} />
           </Dialog>
         )}
-        {renaming && zone !== null && (
+        {renaming && zone !== null && !props.units && (
           <Dialog title={`${a.zoneRename}: ${text(zoneWord!)} ${zone}`} onClose={() => setRenaming(false)}>
             <Form fields={[{ name: 'to', label: a.zoneName, value: zone }]} submitLabel={a.save} onCancel={() => setRenaming(false)}
-              submit={(v) => rename(zone, v.to)} done={(r) => renamed(zone, (r as { zone: string }).zone)} />
+              submit={(v) => props.rename(zone, v.to)} done={(r) => renamed(zone, (r as { zone: string }).zone)} />
           </Dialog>
         )}
       </div>

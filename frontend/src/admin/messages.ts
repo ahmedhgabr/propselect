@@ -87,6 +87,20 @@ const en = {
   paymentPlans: 'Payment plans', newPlan: 'New payment plan', noPlans: 'No payment plans yet.', downPayment: 'Down payment %', years: 'Years', deletePlan: 'Delete this payment plan?',
   newUnit: 'New unit', editUnit: (n: string) => `Unit ${n}`, noUnits: 'No units yet.', deleteUnit: (n: string) => `Delete unit ${n}?`, number: 'Number', floor: 'Floor', type: 'Type', area: 'Area (m²)',
   bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', price: 'Price', priceHint: 'Leave empty for “Price on request”.', status: 'Status', onRequest: 'On request',
+  floorDrawings: 'Floor drawings', floorDrawingsAbout: 'Buyers choose a floor, see its drawing, and pick a unit on it. Colours always follow each unit’s status.', floorDrawingsNone: 'This building has no floors.',
+  floorShown: 'Shown', floorHidden: 'Hidden', floorNoDrawing: 'No drawing', floorNoUnits: 'This floor has no units yet. Add them first, then mark them on a drawing.', floorGoUnits: 'Go to units',
+  floorIntro: 'This floor has no drawing yet. Buyers see a list of its units instead.', floorOrCopy: 'If this floor looks like one that is done, open that floor and choose “Copy to other floors”.', floorPage: 'Which page is this floor?',
+  floorLive: 'Buyers can pick units on this drawing. Your changes show straight away.', floorNotLive: 'Only your team can see this drawing.', floorShow: 'Show to buyers', floorHide: 'Hide from buyers', floorShowAsk: (f: string) => `Show this drawing to buyers? ${f}`, floorMissing: (n: string) => `Not on the drawing yet: ${n}. Buyers still find them in the list.`,
+  floorRemove: 'Remove drawing', floorRemoveAsk: (f: string) => `Remove this drawing and its shapes? ${f}`, floorCopy: 'Copy to other floors', floorCopyTitle: (f: string) => `Copy to other floors: ${f}`, floorCopyHint: 'Each chosen floor gets this drawing and these shapes. Check that every unit lands on the right one.', floorCopyNone: 'No other floor has units yet.',
+  floorAll: 'Choose all', floorNone: 'Choose none', floorUnmatched: (n: number) => (n === 1 ? '1 unit has no match here.' : `${n} units have no match here.`), floorReplaces: 'Replaces the drawing this floor has now.', floorChangeMatch: 'Change matches', floorNoMatch: 'No match', floorShowCopies: 'Show the chosen floors to buyers now',
+  floorCopyEmpty: (f: string) => `Match at least one unit: ${f}.`, floorCopyTo: (n: string) => `Copy to floors (${n})`, floorCopied: (n: string) => `Done. Floors copied: ${n}.`, floorCopyChanged: 'Something in this building changed, so nothing was copied. This is the latest version. Check it, then try again.',
+  /** Said instead of the masterplan's words where units are marked. */
+  unitPlan: {
+    buildings: 'Units', noBuildings: 'No units yet.', masterplan: 'Floor drawing', planCount: (x: string, y: string) => `${x} of ${y} on the drawing`, planOn: 'Marked', planTool: 'How to mark the unit', planRemove: 'Remove shape',
+    planChoose: 'Choose a unit to mark or adjust.', planPickHint: 'Click this unit on the drawing.', planDrawHint: 'Click each corner of this unit on the drawing.', planCopyHint: (code: string) => `Click where this unit goes. It gets the shape of ${code}.`,
+    planNothingHere: 'There’s no outline to pick here. Try another spot inside the unit, or draw its corners.', pdfNoOutlines: 'This PDF is a picture inside. Click a unit to find its outline by colour. If that doesn’t work, draw its corners.',
+    planShapesRemoved: 'This drawing has different proportions, so the unit shapes were removed and the floor is hidden from buyers.', planConflict: 'Someone else changed this drawing. Your last change was not saved.', planChanged: 'Someone else changed this drawing, so nothing was done. This is the latest version. Check it, then try again.',
+  },
   rooms: 'Rooms', noRooms: 'No rooms', roomCount: (n: number) => `${n} ${n === 1 ? 'room' : 'rooms'}`, roomsOf: (n: string) => `Rooms: ${n}`, roomsHint: 'Buyers see these on every unit of this type, straight away. Length and width are optional. If you enter both, the area is worked out, and you can still change it.',
   roomNumber: (n: string) => `Room ${n}`, roomLength: 'Length (m)', roomWidth: 'Width (m)', roomAdd: 'Add a room', roomOther: 'Other…', roomRemove: 'Remove', roomsTotal: (n: string) => `All rooms together: ${n} m²`, moveUp: 'Move up',
   needType: 'Add a unit type first.', goTypes: 'Go to unit types',
@@ -146,9 +160,9 @@ const en = {
   inquiryStatus: { new: 'New', contacted: 'Contacted', closed: 'Closed' },
   inquiryType: { information: 'Information', callback: 'Call back', siteVisit: 'Site visit' },
   actionNames: { created: 'added', updated: 'changed', deleted: 'deleted' },
-  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo', Brand: 'logo and colour' } as Record<string, string>,
+  entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', FloorLayout: 'drawing of floor', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo', Brand: 'logo and colour' } as Record<string, string>,
   fields: {
-    ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', FloorPlanFileId: 'Floor plan', Rooms: 'Rooms', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
+    ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', IsVisible: 'Shown to buyers', FloorPlanFileId: 'Floor plan', Rooms: 'Rooms', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
     Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', LogoFileId: 'Logo', Color: 'Main colour', CurrencyCode: 'Currency',
     Zone: 'Zone', ZoneWordEn: 'Word for zones, in English', ZoneWordAr: 'Word for zones, in Arabic', SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
@@ -160,7 +174,7 @@ const en = {
     unreachable: 'Odoo didn’t answer.', timeout: 'Odoo took too long to answer.', addressNotFound: 'This address doesn’t exist. Check the spelling.', certificate: 'This server’s security certificate isn’t valid.', privateAddress: 'This address isn’t on the public internet, so we can’t reach it.',
     redirected: 'This address leads to another one. Open it in a browser and copy the address you end up at.', notOdoo: 'There’s no Odoo at this address.', oldVersion: 'This Odoo is older than version 14 and can’t be connected.', unexpected: 'Odoo gave an answer we don’t understand.',
     database: 'Odoo doesn’t have this database.', keyRefused: 'Odoo refused the API key. It may have expired, or belong to another user.', keyUnreadable: 'The saved API key can’t be read any more. Enter it again.', noAccess: 'This Odoo user isn’t allowed to create leads.', noCrm: 'The CRM app isn’t installed in this Odoo.', rejected: 'Odoo refused this lead.',
-    noShapes: 'Mark at least one building on the plan before publishing.', tooManyRooms: 'A type can have up to 40 rooms.', tooManyPhotos: 'A project can have up to 12 photos. Delete one first.',
+    noUnitShapes: 'Mark at least one unit on the drawing first.', noShapes: 'Mark at least one building on the plan before publishing.', tooManyRooms: 'A type can have up to 40 rooms.', tooManyPhotos: 'A project can have up to 12 photos. Delete one first.',
     floorInUse: 'Some of the floors you’re removing still have units.', noUnits: 'Add at least one unit that is for sale before publishing.', lastOwner: 'A workspace needs at least one owner. Make someone else an owner first.',
     forbidden: 'Your role doesn’t allow this.', tooMany: 'Too many attempts. Wait a minute, then try again.', gone: 'This no longer exists. Reload the page.', failed: 'That didn’t work. Check your connection and try again.',
   } as Record<string, string>,
@@ -253,6 +267,19 @@ const ar: AdminMessages = {
   paymentPlans: 'أنظمة السداد', newPlan: 'نظام سداد جديد', noPlans: 'لا توجد أنظمة سداد بعد.', downPayment: 'المقدم %', years: 'السنوات', deletePlan: 'حذف نظام السداد؟',
   newUnit: 'وحدة جديدة', editUnit: (n) => `وحدة ${n}`, noUnits: 'لا توجد وحدات بعد.', deleteUnit: (n) => `حذف الوحدة ${n}؟`, number: 'الرقم', floor: 'الدور', type: 'النوع', area: 'المساحة (م²)',
   bedrooms: 'غرف النوم', bathrooms: 'الحمامات', price: 'السعر', priceHint: 'اتركه فارغًا ليظهر «السعر عند الطلب».', status: 'الحالة', onRequest: 'عند الطلب',
+  floorDrawings: 'رسومات الأدوار', floorDrawingsAbout: 'يختار المشتري الدور ويرى رسمه ويختار الوحدة منه. الألوان تتبع دائمًا حالة كل وحدة.', floorDrawingsNone: 'هذا المبنى ليس به أدوار.',
+  floorShown: 'ظاهر', floorHidden: 'مخفي', floorNoDrawing: 'بدون رسم', floorNoUnits: 'لا توجد وحدات في هذا الدور بعد. أضفها أولًا ثم حدّدها على الرسم.', floorGoUnits: 'الذهاب إلى الوحدات',
+  floorIntro: 'لا يوجد رسم لهذا الدور بعد. يرى المشترون قائمة بوحداته بدلًا منه.', floorOrCopy: 'إذا كان هذا الدور يشبه دورًا جاهزًا، فافتح ذلك الدور واختر «نسخ إلى أدوار أخرى».', floorPage: 'أي صفحة تحتوي على هذا الدور؟',
+  floorLive: 'يمكن للمشترين اختيار الوحدات من هذا الرسم. تظهر تغييراتك فورًا.', floorNotLive: 'هذا الرسم لا يراه إلا فريقك.', floorShow: 'إظهار للمشترين', floorHide: 'إخفاء عن المشترين', floorShowAsk: (f) => `إظهار هذا الرسم للمشترين؟ ${f}`, floorMissing: (n) => `ليست على الرسم بعد: ${n}. سيجدها المشترون في القائمة.`,
+  floorRemove: 'إزالة الرسم', floorRemoveAsk: (f) => `إزالة هذا الرسم والأشكال المحددة عليه؟ ${f}`, floorCopy: 'نسخ إلى أدوار أخرى', floorCopyTitle: (f) => `نسخ إلى أدوار أخرى: ${f}`, floorCopyHint: 'يحصل كل دور تختاره على هذا الرسم وهذه الأشكال. تأكد من أن كل وحدة تقابل الوحدة الصحيحة.', floorCopyNone: 'لا توجد وحدات في أي دور آخر بعد.',
+  floorAll: 'اختيار الكل', floorNone: 'إلغاء الاختيار', floorUnmatched: (n) => `وحدات بدون مقابل هنا: ${n}.`, floorReplaces: 'سيحل محل الرسم الحالي لهذا الدور.', floorChangeMatch: 'تغيير المطابقة', floorNoMatch: 'بدون مقابل', floorShowCopies: 'إظهار الأدوار المختارة للمشترين الآن',
+  floorCopyEmpty: (f) => `حدّد مقابلًا لوحدة واحدة على الأقل: ${f}.`, floorCopyTo: (n) => `نسخ إلى الأدوار (${n})`, floorCopied: (n) => `تم. الأدوار المنسوخة: ${n}.`, floorCopyChanged: 'تغيّر شيء في هذا المبنى، لذلك لم يُنسخ أي شيء. هذه أحدث نسخة. راجعها ثم حاول مرة أخرى.',
+  unitPlan: {
+    buildings: 'الوحدات', noBuildings: 'لا توجد وحدات بعد.', masterplan: 'رسم الدور', planCount: (x, y) => `${x} من ${y} على الرسم`, planOn: 'محددة', planTool: 'طريقة تحديد الوحدة', planRemove: 'إزالة الشكل',
+    planChoose: 'اختر وحدة لتحديدها أو تعديلها.', planPickHint: 'اضغط على هذه الوحدة في الرسم.', planDrawHint: 'اضغط على كل ركن من أركان الوحدة في الرسم.', planCopyHint: (code) => `اضغط على مكان هذه الوحدة. ستأخذ شكل ${code}.`,
+    planNothingHere: 'لا توجد حدود يمكن التقاطها هنا. جرّب مكانًا آخر داخل الوحدة، أو ارسم أركانها.', pdfNoOutlines: 'هذا الملف عبارة عن صورة. اضغط على الوحدة للعثور على حدودها من لونها، وإن لم ينجح ذلك فارسم أركانها.',
+    planShapesRemoved: 'أبعاد هذا الرسم مختلفة، لذلك أزيلت أشكال الوحدات وأُخفي الدور عن المشترين.', planConflict: 'عدّل شخص آخر هذا الرسم. لم يُحفظ آخر تغيير لك.', planChanged: 'عدّل شخص آخر هذا الرسم، لذلك لم يُنفذ أي شيء. هذه أحدث نسخة. راجعها ثم حاول مرة أخرى.',
+  },
   rooms: 'الغرف', noRooms: 'بدون غرف', roomCount: (n) => `الغرف: ${n}`, roomsOf: (n) => `الغرف: ${n}`, roomsHint: 'تظهر للمشترين فورًا في كل وحدة من هذا النوع. الطول والعرض اختياريان. إذا أدخلتهما تُحسب المساحة، ويمكنك تعديلها.',
   roomNumber: (n) => `غرفة ${n}`, roomLength: 'الطول (م)', roomWidth: 'العرض (م)', roomAdd: 'إضافة غرفة', roomOther: 'أخرى…', roomRemove: 'إزالة', roomsTotal: (n) => `مجموع الغرف: ${n} م²`, moveUp: 'تحريك لأعلى',
   needType: 'أضف نوع وحدة أولًا.', goTypes: 'أنواع الوحدات',
@@ -312,9 +339,9 @@ const ar: AdminMessages = {
   inquiryStatus: { new: 'جديد', contacted: 'تم التواصل', closed: 'مغلق' },
   inquiryType: { information: 'معلومات', callback: 'مكالمة', siteVisit: 'زيارة الموقع' },
   actionNames: { created: 'إضافة', updated: 'تعديل', deleted: 'حذف' },
-  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع', Brand: 'الشعار واللون' },
+  entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', FloorLayout: 'رسم الدور', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع', Brand: 'الشعار واللون' },
   fields: {
-    ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', FloorPlanFileId: 'مسقط الوحدة', Rooms: 'الغرف', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
+    ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', IsVisible: 'ظاهر للمشترين', FloorPlanFileId: 'مسقط الوحدة', Rooms: 'الغرف', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
     Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', LogoFileId: 'الشعار', Color: 'اللون الأساسي', CurrencyCode: 'العملة',
     Zone: 'المنطقة', ZoneWordEn: 'اسم التقسيم بالإنجليزية', ZoneWordAr: 'اسم التقسيم بالعربية', SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },
@@ -326,7 +353,7 @@ const ar: AdminMessages = {
     unreachable: 'لم يستجب Odoo.', timeout: 'استغرق Odoo وقتًا أطول من اللازم.', addressNotFound: 'هذا العنوان غير موجود. راجع كتابته.', certificate: 'شهادة أمان هذا الخادم غير صالحة.', privateAddress: 'هذا العنوان ليس على الإنترنت العام، لذلك لا يمكننا الوصول إليه.',
     redirected: 'هذا العنوان يحوّل إلى عنوان آخر. افتحه في المتصفح وانسخ العنوان الذي تصل إليه.', notOdoo: 'لا يوجد Odoo على هذا العنوان.', oldVersion: 'إصدار Odoo هذا أقدم من 14 ولا يمكن ربطه.', unexpected: 'أرسل Odoo إجابة غير مفهومة.',
     database: 'لا توجد قاعدة بيانات بهذا الاسم في Odoo.', keyRefused: 'رفض Odoo مفتاح API. ربما انتهى أو يخص مستخدمًا آخر.', keyUnreadable: 'تعذّرت قراءة المفتاح المحفوظ. أدخله مرة أخرى.', noAccess: 'هذا المستخدم لا يملك صلاحية إنشاء عملاء محتملين في Odoo.', noCrm: 'تطبيق CRM غير مثبت في Odoo هذا.', rejected: 'رفض Odoo هذا الطلب.',
-    noShapes: 'حدّد مبنى واحدًا على الأقل على المخطط قبل النشر.', tooManyRooms: 'يمكن إضافة 40 غرفة كحد أقصى للنوع الواحد.', tooManyPhotos: 'يمكن إضافة 12 صورة بحد أقصى. احذف صورة أولًا.',
+    noUnitShapes: 'حدّد وحدة واحدة على الأقل على الرسم أولًا.', noShapes: 'حدّد مبنى واحدًا على الأقل على المخطط قبل النشر.', tooManyRooms: 'يمكن إضافة 40 غرفة كحد أقصى للنوع الواحد.', tooManyPhotos: 'يمكن إضافة 12 صورة بحد أقصى. احذف صورة أولًا.',
     floorInUse: 'بعض الأدوار التي تزيلها ما زالت بها وحدات.', noUnits: 'أضف وحدة واحدة معروضة للبيع على الأقل قبل النشر.', lastOwner: 'تحتاج مساحة العمل إلى مالك واحد على الأقل. عيّن مالكًا آخر أولًا.',
     forbidden: 'دورك لا يسمح بهذا.', tooMany: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.', gone: 'لم يعد هذا موجودًا. أعد تحميل الصفحة.', failed: 'لم تنجح العملية. تحقق من اتصالك وحاول مرة أخرى.',
   },
@@ -337,6 +364,12 @@ const all: Record<Language, AdminMessages> = { en, ar }
 export function useAdmin() {
   const language = useLanguage()
   return { ...language, a: all[language.lang] }
+}
+
+/** The words of a drawing's editor: about buildings, or about units on the drawing of a floor. */
+export function usePlanWords(units = false): AdminMessages {
+  const { a } = useAdmin()
+  return units ? { ...a, ...a.unitPlan } : a
 }
 
 /** Why an uploaded file was refused. */

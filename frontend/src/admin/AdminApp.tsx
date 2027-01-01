@@ -10,6 +10,7 @@ import './admin.css'
 import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
 import { BrandAdmin } from './BrandAdmin.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
+import { FloorDrawings } from './FloorDrawings.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
 import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { MasterplanAdmin } from './MasterplanAdmin.tsx'
@@ -125,6 +126,7 @@ function WorkspaceRoutes() {
           <Route path="projects/:id/import" element={<ImportAdmin />} />
           <Route path="projects/:id/masterplan" element={<MasterplanAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />
+          <Route path="buildings/:id/floors" element={<FloorDrawings />} />
           {/* Unit types used to have a page for the whole company. They are on each project's page now. */}
           <Route path="unit-types" element={<Navigate to="../projects" replace />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />

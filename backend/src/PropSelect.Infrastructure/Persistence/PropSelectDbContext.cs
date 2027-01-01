@@ -34,6 +34,8 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<Building> Buildings => Set<Building>();
     public DbSet<Floor> Floors => Set<Floor>();
+    public DbSet<FloorLayout> FloorLayouts => Set<FloorLayout>();
+    public DbSet<FloorLayoutShape> FloorLayoutShapes => Set<FloorLayoutShape>();
     public DbSet<UnitType> UnitTypes => Set<UnitType>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<PlanFile> PlanFiles => Set<PlanFile>();

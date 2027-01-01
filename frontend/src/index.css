@@ -89,6 +89,23 @@ img { display: block; max-width: 100%; }
 .map-back { position: absolute; left: .75rem; top: .75rem; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: var(--radius); background: #fff; font-weight: 600; box-shadow: 0 1px 6px #15242e55; }
 .map-tools { position: absolute; right: .75rem; bottom: .75rem; display: grid; border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 6px #15242e55; }
 .map-tools button { width: 2.75rem; height: 2.75rem; border: 0; border-bottom: 1px solid var(--line); background: #fff; font-size: 1.25rem; }
+.map.floor { background: #fff; border: 1px solid var(--line); }
+.map.floor .available { --c: var(--available); }
+.map.floor .reserved { --c: var(--reserved); }
+.map.floor .sold { --c: #6d7b82; }
+.map.floor polygon { fill: var(--c); fill-opacity: .34; stroke: var(--c); stroke-linejoin: round; }
+.map.floor .reserved polygon { stroke-dasharray: 2% .8%; }
+.map.floor .sold polygon { fill-opacity: .5; }
+.map.floor a:hover polygon, .map.floor a:focus-visible polygon { fill-opacity: .7; stroke: var(--ink); }
+.map.floor .pale { opacity: .3; }
+.map.floor text { fill: var(--ink); stroke: #fff; stroke-linejoin: round; paint-order: stroke; }
+.floor-map { margin-bottom: 2rem; }
+/* The key looks like the drawing above it. */
+.floor-map .key i { width: 1.1rem; }
+.floor-map .key i.available { background: color-mix(in srgb, var(--available) 34%, #fff); }
+.floor-map .key i.reserved { background: color-mix(in srgb, var(--reserved) 34%, #fff); border-style: dashed; }
+.floor-map .key i.sold { background: color-mix(in srgb, #6d7b82 50%, #fff); border-color: #6d7b82; }
+.floor-map .small { margin-top: .5rem; }
 .map-hint { padding: .6rem clamp(1rem, 4vw, 2.5rem); }
 
 .buildings { padding: 1.25rem clamp(1rem, 4vw, 1.75rem); }
@@ -174,6 +191,12 @@ figure img { width: 100%; border: 1px solid var(--line); margin: .75rem 0 .5rem;
 @media (max-width: 899px) {
   .map { height: 20rem; }
   .map-sheet { width: auto; height: 20rem; }
+  /* A floor fits the page, because people compare its units. */
+  .map.floor { height: auto; }
+  .map.floor .map-content { width: 100%; }
+  .map.floor .map-sheet { width: 100%; height: auto; }
+  .map.floor .map-tools { position: static; grid-auto-flow: column; justify-content: end; border-radius: 0; border-top: 1px solid var(--line); box-shadow: none; }
+  .map.floor .map-tools button { border-block: 0; border-inline-start: 1px solid var(--line); }
 }
 @media (min-width: 900px) {
   .explore { grid-template-columns: minmax(0, 1fr) 22rem; }

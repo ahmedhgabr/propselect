@@ -231,6 +231,91 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.ToTable("Floors");
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Buildings.FloorLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuildingId", "Floor")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "FileId");
+
+                    b.HasIndex("TenantId", "BuildingId", "Floor");
+
+                    b.ToTable("FloorLayouts", t =>
+                        {
+                            t.HasCheckConstraint("CK_FloorLayouts_Size", "[Width] > 0 AND [Height] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Buildings.FloorLayoutShape", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BuildingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FloorLayoutId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Points")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FloorLayoutId", "UnitId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "BuildingId", "FloorLayoutId");
+
+                    b.HasIndex("TenantId", "BuildingId", "UnitId");
+
+                    b.ToTable("FloorLayoutShapes");
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Crm.CrmConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1166,6 +1251,40 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "BuildingId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Buildings.FloorLayout", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Masterplans.PlanFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Buildings.Floor", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BuildingId", "Floor")
+                        .HasPrincipalKey("TenantId", "BuildingId", "Number")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Buildings.FloorLayoutShape", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Buildings.FloorLayout", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BuildingId", "FloorLayoutId")
+                        .HasPrincipalKey("TenantId", "BuildingId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Inventory.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BuildingId", "UnitId")
+                        .HasPrincipalKey("TenantId", "BuildingId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
