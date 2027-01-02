@@ -28,6 +28,7 @@ public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess, bo
 public sealed record DraftInput(int Version);
 public sealed record FloorShapesInput(string? RowVersion, IReadOnlyList<FloorShape>? Shapes);
 public sealed record FloorVisibleInput(string? RowVersion, bool Visible);
+public sealed record BuildingCopyInput(IReadOnlyList<BuildingCopy>? Buildings, bool Visible);
 public sealed record FloorCopyInput(string? RowVersion, IReadOnlyList<FloorCopy>? Floors, bool Visible);
 public sealed record RoomsInput(IReadOnlyList<RoomInput>? Rooms);
 public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? Shapes, IReadOnlyList<PlanBorder>? Borders);
@@ -70,6 +71,11 @@ public static class WorkspaceEndpoints
         w.MapPut("/buildings/{id:guid}", (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => s.UpdateBuildingAsync(id, input, ct));
         w.MapDelete("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteBuildingAsync(id, ct));
 
+        w.MapGet("/projects/{id:guid}/units-template.xlsx", async (Guid id, string? lang, UnitImportService s, CancellationToken ct) =>
+        {
+            var file = await s.TemplateAsync(id, lang == "ar", ct);
+            return Results.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+        });
         w.MapGet("/projects/{id:guid}/units.xlsx", async (Guid id, string? lang, UnitImportService s, CancellationToken ct) =>
         {
             var file = await s.ExportAsync(id, lang == "ar", ct);
@@ -127,6 +133,8 @@ public static class WorkspaceEndpoints
         floors.MapPut("/{floor:int}/shapes", (Guid id, int floor, FloorShapesInput input, FloorLayoutService s, CancellationToken ct) => s.SaveShapesAsync(id, floor, input.RowVersion, input.Shapes, ct));
         floors.MapPut("/{floor:int}/visible", (Guid id, int floor, FloorVisibleInput input, FloorLayoutService s, CancellationToken ct) => s.ShowAsync(id, floor, input.RowVersion, input.Visible, ct));
         floors.MapPost("/{floor:int}/copy", (Guid id, int floor, FloorCopyInput input, FloorLayoutService s, CancellationToken ct) => s.CopyAsync(id, floor, input.RowVersion, input.Floors, input.Visible, ct));
+        floors.MapGet("/buildings", (Guid id, BuildingCopyService s, CancellationToken ct) => s.ListAsync(id, ct));
+        floors.MapPost("/buildings", (Guid id, BuildingCopyInput input, BuildingCopyService s, CancellationToken ct) => s.CopyAsync(id, input.Buildings, input.Visible, ct));
         floors.MapPost("/{floor:int}/remove", (Guid id, int floor, DraftVersion input, FloorLayoutService s, CancellationToken ct) => s.RemoveAsync(id, floor, input.RowVersion, ct));
 
         w.MapGet("/projects/{id:guid}/unit-types", (Guid id, InventoryService s, CancellationToken ct) => s.ListUnitTypesAsync(id, ct));

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { FloorMap } from '../masterplan/FloorMap.tsx'
 import { send, useLoad } from './api.ts'
+import { CopyBuilding } from './CopyBuilding.tsx'
 import { CopyFloor } from './CopyFloor.tsx'
 import { DrawingUpload } from './DrawingUpload.tsx'
 import { failureText, useAdmin } from './messages.ts'
@@ -15,6 +16,9 @@ import { useFormDialog } from './useFormDialog.tsx'
 
 const marksOf = (d: FloorDrawingItem): Marks => ({ shapes: Object.fromEntries(d.shapes.map((s) => [s.unitId, s.points])), borders: {} })
 const shapesBody = (m: Marks) => ({ shapes: Object.entries(m.shapes).map(([unitId, points]) => ({ unitId, points })) })
+
+/** Whether any floor has a marked unit. The open floor counts as it is in the editor. */
+const marksOnAny = (drawings: FloorDrawingItem[], open: FloorDrawingItem, shapes: Marks['shapes']) => Object.keys(shapes).length > 0 || drawings.some((d) => d.floor !== open.floor && d.shapes.length > 0)
 
 /** The drawings of a building's floors, where buyers pick a unit. */
 export function FloorDrawings() {
@@ -87,15 +91,16 @@ export function FloorDrawings() {
 type EditorProps = { drawing: FloorDrawingItem; drawings: FloorDrawingItem[]; url: string; building: BuildingInventory; reload: () => void; say: (text: string, bad?: boolean) => void }
 
 function Editor({ drawing, drawings, url, building, reload, say }: EditorProps) {
-  const { a, floorName, number } = useAdmin()
+  const { a, text, floorName, number } = useAdmin()
   const at = `${url}/${drawing.floor}`
   const save = useAutosave(`${at}/shapes`, { marks: marksOf(drawing), rowVersion: drawing.rowVersion }, shapesBody)
   const [preview, setPreview] = useState(false)
-  const [copying, setCopying] = useState(false)
+  const [copying, setCopying] = useState<'floors' | 'buildings' | null>(null)
   const form = useFormDialog(reload)
   const saved = save.state === 'saved'
   const { shapes } = save.marks
   const units = building.units.filter((u) => u.floor === drawing.floor)
+  const any = marksOnAny(drawings, drawing, shapes)
   const marked = units.filter((u) => shapes[u.id])
   const missing = units.filter((u) => !shapes[u.id] && u.status !== 'notForSale').map((u) => u.number)
   const types = new Map(building.unitTypes.map((t) => [t.id, t.name]))
@@ -113,7 +118,8 @@ function Editor({ drawing, drawings, url, building, reload, say }: EditorProps) 
           <DrawingUpload units url={`${at}/upload`} pageQuestion={a.floorPage} rowVersion={save.rowVersion} label={a.planNewDrawing} plain say={say} done={reload} disabled={!saved} />
           <button className="button plain" disabled={!saved} onClick={() => form.open({ title: a.floorRemoveAsk(floorName(drawing.floor)), fields: [], submitLabel: a.floorRemove, submit: () => send('POST', `${at}/remove`, { rowVersion: save.rowVersion }), done: () => say('') })}>{a.floorRemove}</button>
           <button className="button plain" disabled={marked.length === 0} onClick={() => setPreview(!preview)}>{preview ? a.planBack : a.preview}</button>
-          {building.floors.length > 1 && <button className="button plain" disabled={!saved || marked.length === 0} onClick={() => setCopying(true)}>{a.floorCopy}</button>}
+          {building.floors.length > 1 && <button className="button plain" disabled={!saved || marked.length === 0} onClick={() => setCopying('floors')}>{a.floorCopy}</button>}
+          <button className="button plain" disabled={!saved || !any} onClick={() => setCopying('buildings')}>{a.buildingCopy}</button>
           {drawing.isVisible ? <button className="button plain" disabled={!saved} onClick={() => void hide()}>{a.floorHide}</button> : (
             <button className="button" disabled={!saved || marked.length === 0} onClick={() => form.open({
               title: a.floorShowAsk(floorName(drawing.floor)), text: missing.length ? a.floorMissing(missing.slice(0, 8).join(', ') + (missing.length > 8 ? '…' : '')) : undefined, fields: [], submitLabel: a.floorShow,
@@ -127,13 +133,21 @@ function Editor({ drawing, drawings, url, building, reload, say }: EditorProps) 
           buildings={units.map((u) => ({ id: u.id, code: u.number, name: types.get(u.unitTypeId)!, zone: null }))} zoneWord={null} status={<SaveStatus units save={save} reload={reload} />} />
       )}
       {form.dialog}
-      {copying && <CopyFloor drawing={drawing} rowVersion={save.rowVersion} marked={marked} drawings={drawings} building={building} url={`${at}/copy`} close={() => setCopying(false)} done={(count) => {
-        setCopying(false)
+      {copying === 'floors' && <CopyFloor drawing={drawing} rowVersion={save.rowVersion} marked={marked} drawings={drawings} building={building} url={`${at}/copy`} close={() => setCopying(null)} done={(count) => {
+        setCopying(null)
         say(a.floorCopied(number(count)))
         reload()
       }} changed={() => {
-        setCopying(false)
+        setCopying(null)
         say(a.floorCopyChanged, true)
+        reload()
+      }} />}
+      {copying === 'buildings' && <CopyBuilding title={a.buildingCopyTitle(text(building.name))} url={url} visible={drawings.every((d) => d.isVisible)} close={() => setCopying(null)} done={(count) => {
+        setCopying(null)
+        say(a.buildingCopied(number(count)))
+      }} changed={() => {
+        setCopying(null)
+        say(a.buildingCopyChanged, true)
         reload()
       }} />}
     </>

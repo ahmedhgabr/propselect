@@ -139,6 +139,8 @@ export type PlanDetails = {
   borders: { zone: string; points: { x: number; y: number }[] }[]
 }
 export type FloorDrawingItem = { floor: number; fileId: string; isSvg: boolean; width: number; height: number; isVisible: boolean; rowVersion: string; shapes: { unitId: string; points: { x: number; y: number }[] }[] }
+/** What another building would get from this one's floor drawings. `byOrder` has examples of matches that the numbers don't confirm. */
+export type BuildingMatch = { id: string; code: string; name: Text; marked: number; matched: number; otherType: number; replaces: number; byOrder: { from: string; to: string }[]; token: string }
 export type MasterplanView = { draft: PlanDetails | null; published: PlanDetails | null; earlier: { version: number; publishedAt: string }[] }
 
 export type DeliveryStatus = 'waiting' | 'sent' | 'failed'

@@ -114,3 +114,5 @@
 | 108 | Another system sends its whole list every time | Chosen | Missing units can be reported, and a lost message repairs itself with the next one |
 | 109 | A key opens one project and is saved only as a hash | Chosen | A leak reaches as little as possible |
 | 110 | A source stops when its price or status columns change | Chosen | An empty column would otherwise turn every price into "on request" |
+| 111 | Copying floor drawings suggests only buildings with the same unit numbers and types | Chosen | The others are listed with the reason, and a person chooses them. A wrong match would show a buyer the wrong flat |
+| 112 | The Excel template uses building names nobody has, such as “Example building” | Chosen | A row left in by mistake can't change a real unit |

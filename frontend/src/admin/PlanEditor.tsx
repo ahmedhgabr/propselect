@@ -246,12 +246,13 @@ export function PlanEditor(props: Props) {
     const at = position(e)
     setNotice('')
     if (using === 'draw') return setCorners([...corners, at])
+    // Otherwise the building that is next in line would get the same place as this one.
+    const marked = buildings.find((b) => shapes[b.id] && contains(shapes[b.id], at))
+    if (marked) return setNotice(a.planTaken(marked.code))
     if (using === 'copy') {
       const next = copyAt(at)
       return next ? place(next) : setNotice(a.planNoRoom)
     }
-    const marked = making && buildings.find((b) => shapes[b.id] && contains(shapes[b.id], at))
-    if (marked) return setNotice(a.planTaken(marked.code))
     let options = find(at)
     if (!options.length) {
       // No outline in the file here, so look for one in the colours.

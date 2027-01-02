@@ -51,7 +51,7 @@ public sealed record UnitFile(string FileName, byte[] Content);
 /// Compares a unit list with the project. Nothing is kept between preview and import: importing
 /// works the outcome out again and stops if it is not the one that was previewed.
 /// </summary>
-public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpreadsheets spreadsheets, TimeProvider clock)
+public sealed partial class UnitImportService(IAppDb db, ITenantContext context, ISpreadsheets spreadsheets, TimeProvider clock)
 {
     public const int MaxRows = 5000;
 
@@ -202,13 +202,9 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var plans = await db.PricedPlansAsync(projectId, ct);
         var planPrices = await db.PaymentPlanPrices.AsNoTracking().Where(p => p.ProjectId == projectId).ToDictionaryAsync(p => (p.UnitId, p.PaymentPlanId), p => (object?)p.Price, ct);
 
-        // Beside the building, under the project's own word if that is read back as a zone.
-        var word = arabic ? project.ZoneWordAr : project.ZoneWordEn;
-        var zoneHeader = word is null ? null : UnitSheet.FindHeader(word, [word]) == UnitField.Zone ? word : UnitSheet.Header(UnitField.Zone, arabic);
+        var zoneHeader = ZoneHeader(project, arabic);
         IReadOnlyList<object?> WithZone(object? building, object? zone, params object?[] rest) => zoneHeader is null ? [building, .. rest] : [building, zone, .. rest];
-        List<IReadOnlyList<object?>> rows = [WithZone(UnitSheet.Header(UnitField.Building, arabic), zoneHeader,
-            [.. Enum.GetValues<UnitField>().Where(f => f is not (UnitField.Building or UnitField.Zone or UnitField.PlanPrice)).Select(f => (object?)UnitSheet.Header(f, arabic)),
-            .. plans.Select(p => UnitSheet.PlanHeader(p, arabic))])];
+        List<IReadOnlyList<object?>> rows = [HeaderRow(zoneHeader, plans, arabic)];
         foreach (var b in buildings)
             rows.AddRange(units[b.Id].Select(u => (Floor: u.FloorId is { } f ? floors[f] : (int?)null, Unit: u))
                 .OrderBy(x => x.Floor).ThenBy(x => x.Unit.Number, StringComparer.Ordinal)
@@ -225,6 +221,21 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 
         return new($"{project.Code}-units.xlsx", spreadsheets.Write([new(arabic ? "الوحدات" : "Units", rows), new(arabic ? "القيم المقبولة" : "Accepted values", lists)], arabic));
     }
+
+    /// <summary>The project's own word if that is read back as a zone. Empty if the project has no zones.</summary>
+    private static string? ZoneHeader(Project project, bool arabic)
+    {
+        var word = arabic ? project.ZoneWordAr : project.ZoneWordEn;
+        return word is null ? null : UnitSheet.FindHeader(word, [word]) == UnitField.Zone ? word : UnitSheet.Header(UnitField.Zone, arabic);
+    }
+
+    /// <summary>The headings of every file we write, with the zone beside the building.</summary>
+    private static IReadOnlyList<object?> HeaderRow(string? zoneHeader, IReadOnlyList<PaymentPlan> plans, bool arabic) =>
+    [
+        UnitSheet.Header(UnitField.Building, arabic), .. zoneHeader is null ? Array.Empty<object?>() : [zoneHeader],
+        .. Enum.GetValues<UnitField>().Where(f => f is not (UnitField.Building or UnitField.Zone or UnitField.PlanPrice)).Select(f => (object?)UnitSheet.Header(f, arabic)),
+        .. plans.Select(p => UnitSheet.PlanHeader(p, arabic)),
+    ];
 
     internal async Task<Plan> PlanAsync(Guid tenantId, ImportAccess access, Guid projectId, UnitList list, CancellationToken ct)
     {
