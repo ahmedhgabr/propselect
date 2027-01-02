@@ -1409,6 +1409,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AllowedSites")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -1429,6 +1433,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("Domain")
+                        .HasMaxLength(253)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<DateTime?>("DomainCheckedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("MapUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1436,6 +1448,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<string>("Nearby")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreviewKey")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime?>("PreviewOpenedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1511,6 +1531,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Domain")
+                        .IsUnique()
+                        .HasFilter("[DomainCheckedAt] IS NOT NULL");
 
                     b.HasIndex("Slug")
                         .IsUnique();

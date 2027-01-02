@@ -1,20 +1,26 @@
 import { useEffect, useState } from 'react'
-import { useVia } from '../via.ts'
+import { usePreview, useVia } from '../via.ts'
 import type { InquiryType, ProjectView } from './types.ts'
 
 const root = '/api/v1/public/projects/'
 
 export type Loaded<T> = { state: 'loading' } | { state: 'ready'; data: T } | { state: 'notFound' } | { state: 'error'; retry: () => void }
 
+/** Without the ones that are missing. */
+function query(values: Record<string, string | null>): string {
+  const given = new URLSearchParams(Object.entries(values).flatMap(([name, value]) => (value ? [[name, value]] : []))).toString()
+  return given && `?${given}`
+}
+
 /** Loads a project path built from the given segments, and reloads when they change. Without segments it loads nothing. */
 export function useProjectData<T>(...segments: string[]): Loaded<T> {
-  return useLoaded<T>(root + segments.map(encodeURIComponent).join('/'))
+  return useLoaded<T>(root + segments.map(encodeURIComponent).join('/') + query({ preview: usePreview() }))
 }
 
 /** The project itself. The link the buyer came through decides whose WhatsApp number it has. */
 export function useProject(slug: string): Loaded<ProjectView> {
   const via = useVia()
-  return useLoaded<ProjectView>(`${root}${encodeURIComponent(slug)}${via ? `?via=${encodeURIComponent(via)}` : ''}`)
+  return useLoaded<ProjectView>(`${root}${encodeURIComponent(slug)}${query({ via, preview: usePreview() })}`)
 }
 
 /** Counts that WhatsApp was pressed after coming through a named link. It says nothing about the buyer. */
@@ -28,7 +34,7 @@ function useLoaded<T>(url: string): Loaded<T> {
   const [result, setResult] = useState<{ key: string; value: Loaded<T> } | null>(null)
 
   useEffect(() => {
-    if (url === root) return
+    if (url.split('?')[0] === root) return
     const abort = new AbortController()
     const finish = (value: Loaded<T>) => {
       if (!abort.signal.aborted) setResult({ key, value })

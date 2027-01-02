@@ -12,7 +12,7 @@ Api ──► Infrastructure ──► Application ──► Domain
 
 ## Public access
 
-`PublishedProjects()` in `PublicProjectQueries.cs` is the only route from an anonymous request to a project. It requires a published project and an active tenant. Any new public query must start there.
+`PublishedProjects()` in `PublicProjectQueries.cs` is the only route from an anonymous request to a project. It requires a published project and an active tenant. The one exception is `Visible()` in the same file, which also lets in the project whose `PreviewKey` came with the request (`PreviewPass`). Any new public query must start there.
 
 ## Project search
 
@@ -163,6 +163,13 @@ Another CRM would implement `ICrm`.
 - Confirming an address needs the link **and** the password. Otherwise someone could register another person's address, wait for them to open the link, and share the account.
 - With email on, an invitation's link goes only to the invited person. Following it proves they own the address.
 - **Without a mail server** (development only) addresses are not checked, and invitation links are shown to the inviter. Production refuses to start that way.
+
+## On the developer's own website
+
+- **Embedding.** `PagePreviews` names the project's `AllowedSites` in `frame-ancestors`. Every other page keeps `'none'`.
+- **Own address.** `UseOwnAddresses` in `Hosting.cs` finds the project by the request's host, through `IWebAddresses`, which remembers known ones for a minute. Only that project's page, its API and the app's files are served. Everything else leads to the project. `Domain` counts only after `DomainCheckedAt`, and is unique from then on.
+- **Certificates.** Caddy gets one on the first visit, after asking `/own-address`.
+- **Private preview.** `via.ts` keeps the key in the address while someone moves around, and the page never puts it in an address that it offers to share. The form sends nothing.
 
 ## Running it
 

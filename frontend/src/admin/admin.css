@@ -329,3 +329,5 @@ td .change { display: block; }
   .sources .now { display: none; }
   .weeks { min-width: 6rem; }
 }
+.row-actions.start { justify-content: flex-start; }
+p.head-actions { margin-top: .75rem; }

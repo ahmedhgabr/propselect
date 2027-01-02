@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using PropSelect.Application.Projects;
 
 namespace PropSelect.Api;
 
@@ -37,6 +38,40 @@ internal static class Hosting
         return new IPAddress(bytes).ToString();
     }
 
+    private const string Policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors ";
+
+    /// <summary>Lets only these websites show the page inside their own.</summary>
+    public static void AllowFraming(this HttpResponse response, IReadOnlyList<string> sites)
+    {
+        if (sites.Count > 0) response.Headers.ContentSecurityPolicy = Policy + string.Join(' ', sites);
+    }
+
+    private const string OwnAddress = "own address";
+
+    /// <summary>The address to put in shared links: the developer's own one if the visitor came through it. It was looked up, so a forged host never gets here.</summary>
+    public static string SiteOf(this HttpContext context, string usual) => context.Items[OwnAddress] is string host ? "https://" + host : usual;
+
+    /// <summary>A developer's own address shows their project and nothing else, above all no page that asks for a password.</summary>
+    public static void UseOwnAddresses(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    {
+        var host = context.Request.Host.Host;
+        if (await context.RequestServices.GetRequiredService<IWebAddresses>().ProjectAtAsync(host, context.RequestAborted) is not { } slug)
+        {
+            await next(context);
+            return;
+        }
+        context.Items[OwnAddress] = host;
+        var path = context.Request.Path;
+        var file = Path.HasExtension(path.Value) && !path.StartsWithSegments("/api") && !path.StartsWithSegments("/p");
+        if (file || path.StartsWithSegments("/p/" + slug) || path.StartsWithSegments("/api/v1/public/projects/" + slug)) await next(context);
+        else if (path.StartsWithSegments("/api") || !HttpMethods.IsGet(context.Request.Method)) context.Response.StatusCode = StatusCodes.Status404NotFound;
+        else context.Response.Redirect($"/p/{slug}{(path == "/" ? context.Request.QueryString : "")}");
+    });
+
+    /// <summary>The proxy asks before it gets a certificate for a name. Without this anyone could make it collect certificates for any name they point at us.</summary>
+    public static void MapAddressCheck(this WebApplication app) => app.MapGet("/own-address", async (string domain, IWebAddresses addresses, CancellationToken ct) =>
+        await addresses.ProjectAtAsync(domain, ct) is null ? Results.NotFound() : Results.Ok()).ExcludeFromDescription();
+
     public static void UseSecurityHeaders(this IApplicationBuilder app) => app.Use((context, next) =>
     {
         context.Response.OnStarting(() =>
@@ -47,7 +82,7 @@ internal static class Hosting
             h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
             // Uploaded drawings bring a stricter policy of their own.
             if (h.ContentSecurityPolicy.Count == 0)
-                h.ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+                h.ContentSecurityPolicy = Policy + "'none'";
             if (context.Request.Path.StartsWithSegments("/api") && h.CacheControl.Count == 0) h.CacheControl = "no-store";
             return Task.CompletedTask;
         });

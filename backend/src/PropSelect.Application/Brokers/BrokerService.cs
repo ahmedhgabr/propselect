@@ -13,7 +13,7 @@ using PropSelect.Domain.Projects;
 namespace PropSelect.Application.Brokers;
 
 /// <param name="LinkCode">Empty until the link works.</param>
-public sealed record BrokerProjectItem(Guid Id, string Slug, LocalizedText Name, LocalizedText Location, BrokerSwitches Switches, string? LinkCode, int Requests, int Presses);
+public sealed record BrokerProjectItem(Guid Id, string Slug, LocalizedText Name, LocalizedText Location, BrokerSwitches Switches, string? LinkCode, int Requests, int Presses, string? Domain);
 
 public enum AskState { Waiting, Reserved, Declined, Ended }
 
@@ -147,12 +147,12 @@ public sealed class BrokerService(IAppDb db, ITenantContext context, IUserDirect
 
     private async Task<List<BrokerProjectItem>> ProjectsAsync(Guid? id, CancellationToken ct)
     {
-        var rows = await (from a in Mine() where id == null || a.ProjectId == id join p in db.Projects on a.ProjectId equals p.Id orderby p.Name.En select new { Access = a, p.Id, p.Slug, p.Name, p.Location }).AsNoTracking().ToListAsync(ct);
+        var rows = await (from a in Mine() where id == null || a.ProjectId == id join p in db.Projects on a.ProjectId equals p.Id orderby p.Name.En select new { Access = a, p.Id, p.Slug, p.Name, p.Location, Domain = p.DomainCheckedAt == null ? null : p.Domain }).AsNoTracking().ToListAsync(ct);
         var links = await db.BrokerLinksAsync(Me, ct);
         return rows.ConvertAll(r =>
         {
             var link = links.GetValueOrDefault((r.Id, Me));
-            return new BrokerProjectItem(r.Id, r.Slug, r.Name, r.Location, r.Access.Switches, link is { Link.IsActive: true } ? link.Link.Code : null, link?.Requests ?? 0, link?.Link.Presses ?? 0);
+            return new BrokerProjectItem(r.Id, r.Slug, r.Name, r.Location, r.Access.Switches, link is { Link.IsActive: true } ? link.Link.Code : null, link?.Requests ?? 0, link?.Link.Presses ?? 0, r.Domain);
         });
     }
 

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,18 +14,18 @@ public sealed class Workspace(HttpClient http, string slug)
     public string Slug => slug;
     public string Root => $"/api/v1/workspaces/{slug}";
 
-    public static HttpClient Browser(ApiFixture api)
+    public static HttpClient Browser(ApiFixture api, WebApplicationFactory<Program>? site = null)
     {
-        var http = api.Factory.CreateClient();
+        var http = (site ?? api.Factory).CreateClient();
         http.DefaultRequestHeaders.Add("X-PropSelect", "1");
         return http;
     }
 
     public static string NewEmail() => $"{Guid.NewGuid():N}@example.test";
 
-    public static async Task<Workspace> RegisterAsync(ApiFixture api)
+    public static async Task<Workspace> RegisterAsync(ApiFixture api, WebApplicationFactory<Program>? site = null)
     {
-        var http = Browser(api);
+        var http = Browser(api, site);
         (await http.PostAsJsonAsync("/api/v1/account/register", new { fullName = "Test Owner", email = NewEmail(), password = Password, workspaceName = "Test Homes" })).EnsureSuccessStatusCode();
         var account = await http.GetFromJsonAsync<JsonElement>("/api/v1/account");
         return new(http, account.GetProperty("workspaces")[0].GetProperty("slug").GetString()!);
@@ -124,6 +125,11 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("PUT", $"/units/{Unit}/offer", new { price = 1, status = "sold", version = "AAAAAAAAAAE=" }),
         ("PUT", $"/units/{Unit}/reservation", new { holderId = Guid.NewGuid(), endsOn = "2030-01-01", version = "AAAAAAAAAAE=" }),
         ("POST", $"/units/{Unit}/release", new { version = "AAAAAAAAAAE=" }),
+        ("GET", $"/projects/{Project}/website", null),
+        ("PUT", $"/projects/{Project}/website", new { domain = "stolen.example.com" }),
+        ("POST", $"/projects/{Project}/website/check", null),
+        ("POST", $"/projects/{Project}/preview-link", null),
+        ("DELETE", $"/projects/{Project}/preview-link", null),
         ("GET", $"/projects/{Project}/links", null),
         ("POST", $"/projects/{Project}/links", new { name = "Stolen" }),
         ("PUT", $"/projects/{Project}/import/headings", new { headings = new[] { new { key = "a", field = "building" }, new { key = "b", field = "number" } } }),

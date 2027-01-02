@@ -139,6 +139,8 @@ While Odoo is in charge, other ways of changing a price or status it holds get `
 | `PUT …/units/{id}/reservation` | `holderId`, `endsOn`, `note` and the unit's `version`. Reserves an available unit, or changes who holds it and until when. `POST …/units/{id}/release` makes it available again |
 | `GET …/reservations` | Every reserved unit, soonest end first. Those without a `reservation` were marked in a file or form that doesn't say by whom. `…/reservations/people` lists who may hold a unit |
 | `GET`, `POST …/projects/{id}/links` | Named links, each with a `code` for `?via=` in the project's address. `PUT`, `DELETE …/links/{id}`; one that brought requests can only be switched off |
+| `GET`, `PUT …/projects/{id}/website` | Websites that may embed the project, and its own web address. `PUT` needs `version`. `POST …/website/check` looks up where the address leads: `409 addressElsewhere` if not here |
+| `POST`, `DELETE …/projects/{id}/preview-link` | Creates or replaces, and stops, the private preview |
 | `GET …/brokers` | Brokers with their projects, `switches` and counts, and open invitations. `POST …/brokers/invitations` takes `email` and `projects`, each with `projectId` and `switches`. Owners and administrators |
 | `PUT …/brokers/{id}/projects/{projectId}` | The switches `seePlan`, `seePrices`, `shareLink`, `askReservations` and `seeBuyers`. Opens the project if it was closed; `DELETE` closes it. `PUT …/brokers/{id}/whatsapp`, `DELETE …/brokers/{id}` |
 | `POST …/reservations/asks/{id}/decline` | To approve, send the ask's id as `askId` when reserving the unit |
@@ -168,6 +170,10 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
 | `POST /inquiries` | `202` when accepted. `via` is the code of a named link; an unknown one is ignored. `brokerNamed` says that the form named the broker, and without it the broker never sees the request |
 | `POST /links/{code}/whatsapp` | Adds one to the link's count. Always `204` |
+
+`?preview={key}` on any `GET` above opens an unpublished project, with its draft masterplan. A wrong key changes nothing. Files in the answer carry the key. Requests can't be sent from a preview of an unpublished project.
+
+`GET /own-address?domain=` (no `/api`) answers `200` for a developer's working address and `404` for any other. The proxy asks it before getting a certificate.
 
 - Unpublished projects, unknown codes and units not for sale all return `404`.
 - `price` is `null` when prices are hidden, not set, or the unit is not available.

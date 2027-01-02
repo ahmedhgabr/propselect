@@ -46,6 +46,7 @@ builder.Services.AddTrustedProxy(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<WebsiteService>();
 builder.Services.AddScoped<ProjectPhotoService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ReservationService>();
@@ -113,6 +114,7 @@ app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseResponseCompression();
+app.UseOwnAddresses();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 // The names of these files change with their content, so browsers may keep them.
@@ -129,6 +131,7 @@ app.MapPublicProjects();
 app.MapAccounts();
 app.MapWorkspaces();
 app.MapHealth();
+app.MapAddressCheck();
 app.MapWebApp();
 
 if (app.Environment.IsDevelopment())

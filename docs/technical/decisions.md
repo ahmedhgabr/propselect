@@ -106,3 +106,7 @@
 | 100 | The overview uses list prices | Approved | Final sale prices aren't recorded |
 | 101 | Requests that reached Odoo are followed up there | Approved | Two places for the same work would disagree |
 | 102 | The team's notes on requests stay out of the change history | Chosen | They may describe a buyer, and must disappear with the request |
+| 103 | Websites that may embed a project are named one by one | Chosen | Otherwise anyone could put the page inside a misleading one |
+| 104 | A developer's own address shows only that project, without sign-in | Chosen | People shouldn't type passwords at addresses we don't control |
+| 105 | An own address works after its DNS leads here | Chosen | Naming an address proves nothing, and two developers can't both have it |
+| 106 | A preview link is a random key in the address, and can be replaced | Chosen | The developer's partners have no account. It shows nothing that publishing would not |

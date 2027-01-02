@@ -29,6 +29,8 @@ export type ProjectDetails = {
   photos: PhotoItem[]
   spots: SpotItem[]
   mapUrl: string | null
+  /** The developer's own address, once it works. */
+  domain: string | null
   nearby: NearbyPlace[]
   plan: PlanPicture | null
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
@@ -158,7 +160,8 @@ export type BrokerItem = { id: string; fullName: string; email: string; whatsApp
 export type BrokersView = { brokers: BrokerItem[]; invitations: { id: string; email: string; expiresAt: string; projectIds: string[] }[]; projects: { id: string; name: Text }[] }
 
 /** What a broker gets for themselves. */
-export type BrokerProject = { id: string; slug: string; name: Text; location: Text; switches: BrokerSwitches; linkCode: string | null; requests: number; presses: number }
+export type BrokerProject = { id: string; slug: string; name: Text; location: Text; switches: BrokerSwitches; linkCode: string | null; requests: number; presses: number; domain: string | null }
+export type Website = { allowedSites: string[]; domain: string | null; domainWorks: boolean; siteHost: string; previewKey: string | null; version: string }
 export type BrokerHome = {
   whatsApp: string | null; projects: BrokerProject[]
   asks: { id: string; projectName: Text; buildingCode: string; unitNumber: string; state: 'waiting' | 'reserved' | 'declined' | 'ended'; endsOn: string | null; createdAt: string }[]

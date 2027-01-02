@@ -49,6 +49,8 @@ public static class DependencyInjection
         services.AddHostedService<CrmSender>();
 
         services.AddMemoryCache();
+        services.AddSingleton<IWebAddresses, WebAddresses>();
+        services.AddScoped<PreviewPass>();
         services.AddSingleton<Mailer>();
         services.AddSingleton<IMailer>(s => s.GetRequiredService<Mailer>());
         services.AddHostedService(s => s.GetRequiredService<Mailer>());

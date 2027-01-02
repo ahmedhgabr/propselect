@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { Developer } from '../api/types.ts'
 import { brandStyle } from '../brand.ts'
 import { useShortlist } from '../shortlist.ts'
+import { usePreview } from '../via.ts'
 import { useLanguage } from '../i18n/language.ts'
 
 type Crumb = { label: string; to: string }
@@ -10,6 +11,7 @@ type Crumb = { label: string; to: string }
 export function Layout({ title, crumbs = [], developer, children }: { title: string; developer: Developer; crumbs?: Crumb[]; children: ReactNode }) {
   const { t, lang, number, setLang } = useLanguage()
   const { slug = '' } = useParams()
+  const preview = usePreview()
   const saved = useShortlist(slug).units.length
   useEffect(() => {
     document.title = [title, ...crumbs.map((c) => c.label).reverse()].join(' · ')
@@ -33,6 +35,7 @@ export function Layout({ title, crumbs = [], developer, children }: { title: str
           <button lang={other} onClick={() => setLang(other)}>{t.otherLanguage}</button>
         </div>
       </header>
+      {preview && <p className="preview-bar">{t.previewBar}</p>}
       <main>{children}</main>
     </div>
   )

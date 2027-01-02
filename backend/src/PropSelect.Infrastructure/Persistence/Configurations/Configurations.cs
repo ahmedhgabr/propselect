@@ -82,6 +82,10 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.MapUrl).HasMaxLength(Project.MaxMapUrl);
         b.Property(x => x.Nearby).AsJsonList();
         b.Property(x => x.SheetHeadings).AsJsonList();
+        b.Property(x => x.AllowedSites).AsJsonList();
+        b.Property(x => x.Domain).HasMaxLength(Project.MaxDomain).IsUnicode(false);
+        b.HasIndex(x => x.Domain).IsUnique().HasFilter("[DomainCheckedAt] IS NOT NULL");
+        b.Property(x => x.PreviewKey).HasMaxLength(40).IsUnicode(false);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();

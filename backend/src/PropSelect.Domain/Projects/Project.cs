@@ -7,7 +7,7 @@ public enum ProjectStatus { Draft, Published, Archived }
 
 public sealed class Project : IAudited
 {
-    public const int MaxDescription = 1000, MaxZoneWord = 30, MaxMapUrl = 500, MaxPlaces = 15;
+    public const int MaxDescription = 1000, MaxZoneWord = 30, MaxMapUrl = 500, MaxPlaces = 15, MaxSites = 10, MaxDomain = 253;
 
     private Project() { }
 
@@ -39,12 +39,21 @@ public sealed class Project : IAudited
     public IReadOnlyList<NearbyPlace> Nearby { get; private set; } = [];
     /// <summary>How the developer's own unit lists name their columns.</summary>
     public IReadOnlyList<SheetHeading> SheetHeadings { get; private set; } = [];
+    /// <summary>Websites that may show the project inside their own pages, each as https://host.</summary>
+    public IReadOnlyList<string> AllowedSites { get; private set; } = [];
+    /// <summary>The developer's own web address for this project, such as homes.company.com.</summary>
+    public string? Domain { get; private set; }
+    /// <summary>When the address was seen to lead here. Until then it does nothing, so nobody can block an address that isn't theirs.</summary>
+    public DateTime? DomainCheckedAt { get; private set; }
+    /// <summary>The secret in the private preview link. Empty when there is none.</summary>
+    public string? PreviewKey { get; private set; }
+    public DateTime? PreviewOpenedAt { get; private set; }
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
     public string AuditLabel => Code;
     public IReadOnlySet<string> HiddenFromHistory => Hidden;
-    private static readonly HashSet<string> Hidden = [nameof(SheetHeadings)];
+    private static readonly HashSet<string> Hidden = [nameof(SheetHeadings), nameof(PreviewKey)];
 
     public void Update(string code, string slug, LocalizedText name, LocalizedText location, string currencyCode, bool showPrices)
     {
@@ -81,6 +90,23 @@ public sealed class Project : IAudited
         MapUrl = string.IsNullOrWhiteSpace(mapUrl) ? null : Guard.Text(mapUrl, "Map address", MaxMapUrl);
         Nearby = [.. nearby];
     }
+
+    public void AllowSites(IReadOnlyList<string> sites)
+    {
+        if (sites.Count > MaxSites) throw new DomainException("Too many websites.");
+        AllowedSites = [.. sites];
+    }
+
+    public void SetDomain(string? domain)
+    {
+        if (domain == Domain) return;
+        (Domain, DomainCheckedAt) = (domain is null ? null : Guard.Text(domain, "Web address", MaxDomain).ToLowerInvariant(), null);
+    }
+
+    public void ConfirmDomain(DateTime? now) => DomainCheckedAt = Domain is null ? null : now;
+
+    /// <summary>A new key ends the earlier link. No key ends the preview.</summary>
+    public void OpenPreview(string? key, DateTime now) => (PreviewKey, PreviewOpenedAt) = (key, key is null ? null : now);
 
     public void MatchHeadings(IReadOnlyList<SheetHeading> headings) => SheetHeadings = [.. headings];
 

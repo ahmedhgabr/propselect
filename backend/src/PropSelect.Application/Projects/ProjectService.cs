@@ -21,10 +21,11 @@ public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, P
 /// <summary>The masterplan buyers see or, before the first one is published, the draft.</summary>
 public sealed record PlanPicture(Guid FileId, int Width, int Height);
 
+/// <param name="Domain">The developer's own address, once it works.</param>
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
     bool ShowPrices, string? WhatsApp, DescriptionText? Description, ProjectStatus Status, string Version,
-    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan, IReadOnlyList<SpotItem> Spots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby);
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan, IReadOnlyList<SpotItem> Spots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby, string? Domain);
 
 public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone, int? DeliveryYear, int? DeliveryQuarter);
 public sealed record PhotoItem(
@@ -71,7 +72,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         var plan = await db.Masterplans.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
             .Select(m => new PlanPicture(m.FileId, m.Width, m.Height)).FirstOrDefaultAsync(ct);
         return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, DescriptionText.Of(p), p.Status,
-            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan, spots, p.MapUrl, p.Nearby);
+            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan, spots, p.MapUrl, p.Nearby, p.DomainCheckedAt is null ? null : p.Domain);
     }
 
     public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)

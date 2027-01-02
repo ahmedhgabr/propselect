@@ -35,7 +35,7 @@ export function BrokerHomePage() {
             {seesUnits(p) && <Link className="button plain" to={`${w.home}/broker/projects/${p.id}`}>{a.seeUnits}<span className="hidden">: {text(p.name)}</span></Link>}
           </div>
           {p.linkCode ? <>
-            <CopyText value={viaAddress(p.slug, p.linkCode)} label={`${a.myLink}: ${text(p.name)}`} />
+            <CopyText value={viaAddress(p.slug, p.linkCode, p.domain)} label={`${a.myLink}: ${text(p.name)}`} />
             <p className="muted small">{a.linkCounts(number(p.requests), number(p.presses))}</p>
           </> : p.switches.shareLink && <p className="muted">{a.myLinkWaits}</p>}
         </section>
@@ -87,7 +87,7 @@ export function BrokerProjectPage() {
   return (
     <>
       <PageHead title={text(d.project.name)} back={{ to: `${w.home}/broker`, label: a.myProjects }}>
-        {d.project.linkCode && <a className="button plain" href={viaAddress(d.project.slug, d.project.linkCode)} target="_blank" rel="noreferrer">{a.viewPage}</a>}
+        {d.project.linkCode && <a className="button plain" href={viaAddress(d.project.slug, d.project.linkCode, d.project.domain)} target="_blank" rel="noreferrer">{a.viewPage}</a>}
       </PageHead>
       {d.masterplan && (
         <div className="broker-plan">

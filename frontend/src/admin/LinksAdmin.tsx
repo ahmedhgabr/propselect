@@ -31,7 +31,7 @@ export function LinksAdmin({ project, url }: { project: ProjectDetails; url: str
             <li key={x.id}>
               <span>
                 <strong>{x.name}</strong>{!x.isActive && <> <span className="tag draft">{a.linkOff}</span></>}
-                <CopyText value={viaAddress(project.slug, x.code)} label={`${a.links}: ${x.name}`} />
+                <CopyText value={viaAddress(project.slug, x.code, project.domain)} label={`${a.links}: ${x.name}`} />
                 <span className="change">{a.linkCounts(number(x.requests), number(x.presses))}{x.whatsApp && <> · {a.whatsAppShort} <bdi dir="ltr">{x.whatsApp}</bdi></>}</span>
               </span>
               <span className="row-actions">

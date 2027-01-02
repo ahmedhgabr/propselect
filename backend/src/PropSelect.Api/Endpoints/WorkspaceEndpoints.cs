@@ -53,6 +53,11 @@ public static class WorkspaceEndpoints
         w.MapGet("/projects/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.GetAsync(id, ct));
         w.MapPut("/projects/{id:guid}", (Guid id, ProjectInput input, ProjectService s, CancellationToken ct) => s.UpdateAsync(id, input, ct));
         w.MapPost("/projects/{id:guid}/publish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, true, ct));
+        w.MapGet("/projects/{id:guid}/website", (Guid id, WebsiteService s, CancellationToken ct) => s.GetAsync(id, ct));
+        w.MapPut("/projects/{id:guid}/website", (Guid id, WebsiteInput input, WebsiteService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        w.MapPost("/projects/{id:guid}/website/check", (Guid id, WebsiteService s, CancellationToken ct) => s.CheckDomainAsync(id, ct)).RequireRateLimiting(AccountEndpoints.AccountRateLimit);
+        w.MapPost("/projects/{id:guid}/preview-link", (Guid id, WebsiteService s, CancellationToken ct) => s.OpenPreviewAsync(id, true, ct));
+        w.MapDelete("/projects/{id:guid}/preview-link", (Guid id, WebsiteService s, CancellationToken ct) => s.OpenPreviewAsync(id, false, ct));
         w.MapPost("/projects/{id:guid}/unpublish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, false, ct));
         w.MapPost("/projects/{id:guid}/payment-plans", (Guid id, PaymentPlanInput input, ProjectService s, CancellationToken ct) => s.AddPaymentPlanAsync(id, input, ct));
         w.MapDelete("/payment-plans/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.DeletePaymentPlanAsync(id, ct));

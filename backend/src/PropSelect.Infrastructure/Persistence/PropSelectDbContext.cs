@@ -131,6 +131,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     private static readonly (string Index, string Field)[] UniqueFields =
     [
         ("IX_Projects_Slug", "slug"),
+        ("IX_Projects_Domain", "domain"),
         ("IX_Projects_TenantId_Code", "code"),
         ("IX_Buildings_ProjectId_Code", "code"),
         ("IX_Units_BuildingId_Number", "number"),

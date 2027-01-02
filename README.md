@@ -30,6 +30,8 @@ Buyers can also search the whole project by bedrooms, price, area and type, see 
 - **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
 - **Brokers, on your terms.** Each broker sees only the projects you open to them, and you choose what they may do there. Their link starts a chat with them.
 - **Your own look**, with your logo and main colour.
+- **Your own website.** Show the project inside your site, or open it at your own web address.
+- **A private preview** to show your partners everything before you publish.
 - **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
 - **Price changes in one step.** Raise or lower many prices by a percentage or an amount, today or on a date you choose.
 - **Odoo connection.** New requests can go straight into your CRM as leads, and units, prices and availability can come from it.

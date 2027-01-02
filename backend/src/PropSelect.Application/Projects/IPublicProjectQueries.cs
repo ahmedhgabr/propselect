@@ -2,8 +2,17 @@ using PropSelect.Application.Masterplans;
 namespace PropSelect.Application.Projects;
 
 /// <summary>Reads for anonymous buyers. Every method returns null unless the project is published.</summary>
+/// <summary>The key of a private preview link that came with this request, if any.</summary>
+public sealed class PreviewPass
+{
+    public string? Key { get; set; }
+}
+
 public interface IPublicProjectQueries
 {
+    /// <summary>Websites that may show this project inside their pages.</summary>
+    Task<IReadOnlyList<string>> GetAllowedSitesAsync(string slug, CancellationToken ct);
+
     /// <param name="via">The code of the named link the buyer came through, if any. It decides who answers on WhatsApp.</param>
     Task<ProjectView?> GetProjectAsync(string slug, string? via, CancellationToken ct);
 

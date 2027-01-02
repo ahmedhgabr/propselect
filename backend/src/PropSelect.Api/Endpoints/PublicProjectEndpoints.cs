@@ -14,6 +14,11 @@ public static class PublicProjectEndpoints
     public static void MapPublicProjects(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/public/projects/{slug}").WithTags("Public projects").RequireRateLimiting(ReadRateLimit);
+        group.AddEndpointFilter((c, next) =>
+        {
+            c.HttpContext.RequestServices.GetRequiredService<PreviewPass>().Key = c.HttpContext.Request.Query["preview"];
+            return next(c);
+        });
 
         group.MapGet("/", async (string slug, string? via, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetProjectAsync(slug, via, ct))).Produces<ProjectView>();

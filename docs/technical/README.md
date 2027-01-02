@@ -95,6 +95,8 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 - **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. UnitScene does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
 - **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
 - **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.
+- **Embedding, own web addresses and the check behind them work only in production**, for the same reason. Own addresses were tried with a local Caddy and test names, not with real DNS. In browsers that block storage inside other websites, saved units are forgotten when the page closes.
+- **A private preview shows the project as it is now.** Anyone who has the link can open it until it is replaced or stopped.
 - **Leads go to Odoo one way.** Changes made to a lead in Odoo do not come back, and inquiries from before the connection are not sent.
 - **Units can be read from Odoo, but are never written to it.** A unit reserved here is not reserved in Odoo.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.

@@ -7,28 +7,33 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
  */
 const known = new Map<string, string>()
 
-function remember(slug: string, given: string | null): string | null {
-  if (given) known.set(slug, given)
-  return known.get(slug) ?? null
-}
-
-export function useVia(): string | null {
+function useRemembered(name: 'via' | 'preview'): string | null {
   const { slug = '' } = useParams()
-  const [params] = useSearchParams()
-  return remember(slug, params.get('via'))
+  const given = useSearchParams()[0].get(name)
+  const key = `${name} ${slug}`
+  if (given) known.set(key, given)
+  return known.get(key) ?? null
 }
 
-/** Puts the code back into the address after moving to another page, so that whoever copies the address shares the same link. */
+export const useVia = () => useRemembered('via')
+
+/** The key of a private preview link. It is never part of an address that the page offers to share. */
+export const usePreview = () => useRemembered('preview')
+
+/** Puts the codes back into the address after moving to another page, so that whoever copies the address shares the same link. */
 export function KeepVia() {
   const via = useVia()
+  const preview = usePreview()
   const { pathname, search, hash } = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
     const params = new URLSearchParams(search)
-    if (!via || params.get('via') === via) return
-    params.set('via', via)
+    const before = params.toString()
+    if (via) params.set('via', via)
+    if (preview) params.set('preview', preview)
+    if (params.toString() === before) return
     void navigate(`${pathname}?${params}${hash}`, { replace: true, preventScrollReset: true })
-  }, [via, pathname, search, hash, navigate])
+  }, [via, preview, pathname, search, hash, navigate])
   return null
 }
 
@@ -40,5 +45,8 @@ export function useSharedUrl(url?: string): string {
   return full.href
 }
 
+/** A project's whole address, on the developer's own domain if that works. */
+export const publicAddress = (slug: string, domain: string | null) => `${domain ? `https://${domain}` : window.location.origin}/p/${slug}`
+
 /** A named link's whole address. */
-export const viaAddress = (slug: string, code: string) => `${window.location.origin}/p/${slug}?via=${code}`
+export const viaAddress = (slug: string, code: string, domain: string | null) => `${publicAddress(slug, domain)}?via=${code}`

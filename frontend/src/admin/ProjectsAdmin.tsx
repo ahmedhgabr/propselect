@@ -12,6 +12,8 @@ import { PageHead, Pending } from './Shell.tsx'
 import { currencies, type BuildingItem, type PlanPicture, type ProjectDetails, type ProjectListItem, type UnitType } from './types.ts'
 import { UnitTypes } from './UnitTypes.tsx'
 import { useFormDialog } from './useFormDialog.tsx'
+import { publicAddress } from '../via.ts'
+import { WebsiteAdmin } from './WebsiteAdmin.tsx'
 
 function useProjectFields() {
   const { a } = useAdmin()
@@ -103,7 +105,7 @@ export function ProjectAdmin() {
   return (
     <>
       <PageHead title={text(p.name)} back={{ to: `${w.home}/projects`, label: a.projects }} tag={<span className={`tag ${p.status}`}>{a[p.status]}</span>}>
-        {published && <a className="button plain" href={`/p/${p.slug}`} target="_blank" rel="noreferrer">{a.viewPage}</a>}
+        {published && <a className="button plain" href={publicAddress(p.slug, p.domain)} target="_blank" rel="noreferrer">{a.viewPage}</a>}
         {manage && <>
           <button className="button plain" onClick={() => form.open({ title: a.editProject, fields: fields(p), submit: (v) => send('PUT', url, { ...v, version: p.version }) })}>{a.edit}</button>
           <button className={published ? 'button plain' : 'button'} onClick={() => form.open({
@@ -188,6 +190,7 @@ export function ProjectAdmin() {
         )}
       </section>
       {w.can('changeOffers') && <LinksAdmin project={p} url={url} />}
+      {manage && <WebsiteAdmin project={p} url={url} reload={load.reload} />}
       {form.dialog}
     </>
   )

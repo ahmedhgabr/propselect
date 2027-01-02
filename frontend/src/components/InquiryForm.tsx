@@ -3,7 +3,7 @@ import { newId, sendInquiry } from '../api/client.ts'
 import { dayFromNow } from '../day.ts'
 import type { DayPart, Developer, InquiryType } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
-import { useVia } from '../via.ts'
+import { usePreview, useVia } from '../via.ts'
 import { WhatsAppLink } from './WhatsAppLink.tsx'
 
 type Props = { slug: string; title: string; subject: string; developer: Developer; broker: string | null; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode
@@ -16,6 +16,7 @@ const dayParts: DayPart[] = ['morning', 'afternoon', 'evening']
 export function InquiryForm({ slug, title, subject, developer, broker, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children, reserved = false }: Props) {
   const { t, lang } = useLanguage()
   const via = useVia()
+  const preview = usePreview()
   const id = useId()
   const submissionId = useRef<string>(null) // Kept across retries so the server saves one request.
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
@@ -36,6 +37,7 @@ export function InquiryForm({ slug, title, subject, developer, broker, whatsApp,
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (state === 'sending') return
+    if (preview) return setFailure(t.previewNoRequests)
     const form = e.currentTarget
     const value = (name: string) => String(new FormData(form).get(name) ?? '')
     setState('sending')

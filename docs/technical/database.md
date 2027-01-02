@@ -59,6 +59,7 @@ erDiagram
 |---|---|
 | Nothing links across tenants | `TenantId` in every foreign key |
 | A unit's floor is in its building | Key on `TenantId, BuildingId, FloorId` |
+| A web address opens one project | Unique index on `Projects.Domain` where `DomainCheckedAt` is set. `AllowedSites` is a JSON list, and `PreviewKey` is kept out of the change history |
 | A unit's type is of its project | Keys on `TenantId, ProjectId, …`; a unit stores its building's project |
 | A shape on a floor's drawing is of a unit in that building | Keys on `TenantId, BuildingId, …` |
 | A plan's price is for a unit of the same project, once | Keys on `TenantId, ProjectId, …`, unique `UnitId, PaymentPlanId` |
