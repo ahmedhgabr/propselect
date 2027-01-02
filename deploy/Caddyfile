@@ -1,8 +1,12 @@
 {
 	admin off
+	# Developers can use their own web address. The app knows which ones are real, so nobody can make us collect certificates.
+	on_demand_tls {
+		ask http://app:8080/own-address
+	}
 }
 
-{$SITE_HOST} {
+(app) {
 	request_body {
 		max_size 25MB
 	}
@@ -13,4 +17,16 @@
 		# While a new version starts, visitors wait a few seconds instead of seeing an error.
 		lb_try_duration 30s
 	}
+}
+
+{$SITE_HOST} {
+	import app
+}
+
+# Any other name that leads here.
+https:// {
+	tls {
+		on_demand
+	}
+	import app
 }

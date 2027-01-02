@@ -9,6 +9,8 @@ import '@fontsource/noto-sans-arabic/arabic-600.css'
 import './admin.css'
 import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
 import { BrandAdmin } from './BrandAdmin.tsx'
+import { BrokerBuyersPage, BrokerHomePage, BrokerProjectPage } from './BrokerPages.tsx'
+import { BrokersAdmin } from './BrokersAdmin.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
 import { FloorDrawings } from './FloorDrawings.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
@@ -16,10 +18,14 @@ import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { OdooAdmin } from './OdooAdmin.tsx'
+import { OdooUnitsAdmin } from './OdooUnitsAdmin.tsx'
+import { OverviewAdmin } from './OverviewAdmin.tsx'
+import { PricesAdmin } from './PricesAdmin.tsx'
 import { PrivacyAdmin } from './PrivacyAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
 import { SessionContext, useSession, useTitle, useUnitSceneLook, WorkspaceContext } from './session.ts'
 import { Logo, Notice, Shell, TopBar } from './Shell.tsx'
+import { ReservationsAdmin } from './ReservationsAdmin.tsx'
 import { ActivityAdmin, TeamAdmin } from './TeamAdmin.tsx'
 import type { Account } from './types.ts'
 
@@ -120,19 +126,27 @@ function WorkspaceRoutes() {
     <WorkspaceContext value={current}>
       <Shell>
         <Routes>
-          <Route path="/" element={<Navigate to="projects" replace />} />
+          <Route path="/" element={<Navigate to={current.role === 'broker' ? 'broker' : 'projects'} replace />} />
           <Route path="projects" element={<ProjectsAdmin />} />
           <Route path="projects/:id" element={<ProjectAdmin />} />
           <Route path="projects/:id/import" element={<ImportAdmin />} />
+          <Route path="projects/:id/odoo" element={<OdooUnitsAdmin />} />
+          <Route path="projects/:id/prices" element={<PricesAdmin />} />
           <Route path="projects/:id/masterplan" element={<MasterplanAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />
           <Route path="buildings/:id/floors" element={<FloorDrawings />} />
           {/* Unit types used to have a page for the whole company. They are on each project's page now. */}
           <Route path="unit-types" element={<Navigate to="../projects" replace />} />
+          <Route path="overview" element={<OverviewAdmin />} />
+          <Route path="reservations" element={<ReservationsAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />
           <Route path="brand" element={<BrandAdmin />} />
           <Route path="privacy" element={<PrivacyAdmin />} />
+          <Route path="brokers" element={<BrokersAdmin />} />
+          <Route path="broker" element={<BrokerHomePage />} />
+          <Route path="broker/projects/:id" element={<BrokerProjectPage />} />
+          <Route path="broker/buyers" element={<BrokerBuyersPage />} />
           <Route path="team" element={<TeamAdmin />} />
           <Route path="activity" element={<ActivityAdmin />} />
           <Route path="*" element={<Notice title={t.notFoundTitle} text={a.errors.gone} />} />

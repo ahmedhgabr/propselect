@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
+using PropSelect.Application.Inquiries;
 using PropSelect.Application.Masterplans;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
@@ -9,7 +10,7 @@ using PropSelect.Domain.Inventory;
 namespace PropSelect.Application.Inventory;
 
 /// <summary>Leave both floors empty for a villa.</summary>
-public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor, string? Zone);
+public sealed record BuildingInput(string? Code, string? NameEn, string? NameAr, int? SortOrder, int? LowestFloor, int? HighestFloor, string? Zone, int? DeliveryYear = null, int? DeliveryQuarter = null);
 
 public sealed record UnitTypeInput(string? NameEn, string? NameAr);
 public sealed record UnitTypeItem(Guid Id, LocalizedText Name, Guid? FloorPlanFileId, string? FloorPlanUrl, IReadOnlyList<Room> Rooms);
@@ -17,21 +18,23 @@ public sealed record RoomInput(string? NameEn, string? NameAr, decimal? Area, de
 
 public sealed record UnitInput(
     string? Number, int? Floor, Guid? UnitTypeId, decimal? Area, int? Bedrooms, int? Bathrooms,
-    decimal? Price, UnitStatus? Status, string? Version);
+    decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null, Finishing? Finishing = null);
 
-public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version);
+public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null);
 
+/// <param name="Waiting">How many buyers asked to be told when it is available. Empty for roles that can't open inquiries.</param>
+/// <param name="Reservation">Empty for roles that can't reserve.</param>
 public sealed record UnitItem(
     Guid Id, string Number, int? Floor, Guid UnitTypeId, decimal Area, int Bedrooms, int Bathrooms,
-    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version);
+    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices, Finishing? Finishing, int? Waiting, ReservationView? Reservation);
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes, IReadOnlyList<PricedPlan> PricedPlans, ManagedFields Managed);
 
-public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProvider clock)
+public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
 {
-    private const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
+    internal const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<Guid> CreateBuildingAsync(Guid projectId, BuildingInput input, CancellationToken ct)
@@ -42,6 +45,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var order = input.SortOrder ?? (await db.Buildings.Where(b => b.ProjectId == projectId).MaxAsync(b => (int?)b.SortOrder, ct) ?? 0) + 1;
         var building = new Building(tenantId, projectId, input.Code!, new(input.NameEn!, input.NameAr!), order);
         building.SetZone(await db.SpellZoneAsync(projectId, input.Zone, ct));
+        building.SetDelivery(input.DeliveryYear, input.DeliveryQuarter);
         db.Buildings.Add(building);
         foreach (var number in FloorRange(input)) db.Floors.Add(new Floor(tenantId, building.Id, number));
         await db.SaveAsync(ct);
@@ -55,6 +59,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         Validate(input);
         var building = await db.Buildings.SingleOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException();
         building.Update(input.Code!, new(input.NameEn!, input.NameAr!), input.SortOrder ?? building.SortOrder);
+        building.SetDelivery(input.DeliveryYear, input.DeliveryQuarter);
         // The form has no zone while the project doesn't use zones. The names are kept in case it does again.
         if (await db.Projects.AnyAsync(p => p.Id == building.ProjectId && p.ZoneWordEn != null, ct)) building.SetZone(await db.SpellZoneAsync(building.ProjectId, input.Zone, ct));
 
@@ -80,6 +85,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         db.Floors.RemoveRange(floors);
         // Including earlier versions, which would otherwise keep an unwanted building forever.
         db.MasterplanShapes.RemoveRange(await db.MasterplanShapes.Where(s => s.BuildingId == id).ToListAsync(ct));
+        db.ProjectPhotos.RemoveRange(await db.ProjectPhotos.Where(p => p.BuildingId == id).ToListAsync(ct));
         db.Buildings.Remove(building);
         await db.SaveAsync(ct); // Inquiries that point here also block it.
         await db.DeleteUnusedPlanFilesAsync(ct);
@@ -146,6 +152,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
     public async Task DeleteUnitTypeAsync(Guid id, CancellationToken ct)
     {
         context.Demand(Permission.ManageProjects);
+        db.ProjectPhotos.RemoveRange(await db.ProjectPhotos.Where(p => p.UnitTypeId == id).ToListAsync(ct));
         db.UnitTypes.Remove(await db.UnitTypes.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException());
         await db.SaveAsync(ct);
         await db.DeleteUnusedPlanFilesAsync(ct);
@@ -158,12 +165,17 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == building.ProjectId, ct);
         var floors = await db.Floors.AsNoTracking().Where(f => f.BuildingId == id).ToDictionaryAsync(f => f.Id, f => f.Number, ct);
         var units = await db.Units.AsNoTracking().Where(u => u.BuildingId == id).ToListAsync(ct);
+        var planPrices = (await db.PaymentPlanPrices.AsNoTracking().Where(p => db.Units.Any(u => u.Id == p.UnitId && u.BuildingId == id)).ToListAsync(ct)).ToLookup(p => p.UnitId);
+        var waiting = context.Role?.Allows(Permission.HandleInquiries) != true ? null : await db.Inquiries.Where(InquiryInbox.Waiting).Where(i => i.BuildingId == id)
+            .GroupBy(i => i.UnitId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var reservations = context.Role?.Allows(Permission.ChangeOffers) != true ? null
+            : await db.ViewReservationsAsync(db.Reservations.Where(r => db.Units.Any(u => u.Id == r.UnitId && u.BuildingId == id)), context, users, ct);
         return new(building.Id, building.ProjectId, building.Code, building.Name, project.Name, project.CurrencyCode,
             [.. floors.Values.Order()],
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
-                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion)))
+                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing, waiting?.GetValueOrDefault(u.Id), reservations?.GetValueOrDefault(u.Id)))
                 .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
-            await TypesOfAsync(building.ProjectId, ct));
+            await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))], await db.ManagedFieldsAsync(building.ProjectId, ct));
     }
 
     public async Task<Guid> CreateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
@@ -173,7 +185,9 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var floorId = await ValidateUnitAsync(projectId, buildingId, input, ct);
         var unit = new Unit(tenantId, projectId, buildingId, floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value,
             input.Bedrooms!.Value, input.Bathrooms!.Value, input.Price, input.Status!.Value, Now);
+        unit.SetFinishing(input.Finishing);
         db.Units.Add(unit);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
         return unit.Id;
     }
@@ -184,19 +198,35 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         var floorId = await ValidateUnitAsync(unit.ProjectId, unit.BuildingId, input, ct);
         db.ExpectVersion(unit, input.Version);
+        await RefuseManagedAsync(unit, input.Price, input.Status!.Value, input.PlanPrices, ct);
         unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
+        unit.SetFinishing(input.Finishing);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.EndReservationAsync(unit, ct);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
     }
 
     public async Task ChangeOfferAsync(Guid id, OfferInput input, CancellationToken ct)
     {
         context.Demand(Permission.ChangeOffers);
-        new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").Throw();
+        new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").PlanPriceFields(input.PlanPrices).Throw();
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         db.ExpectVersion(unit, input.Version);
+        await RefuseManagedAsync(unit, input.Price, input.Status!.Value, input.PlanPrices, ct);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.EndReservationAsync(unit, ct);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
+    }
+
+    /// <summary>The form sends every value back, so only a different one is a change.</summary>
+    private async Task RefuseManagedAsync(Unit unit, decimal? price, UnitStatus status, IReadOnlyList<PlanPriceInput>? planPrices, CancellationToken ct)
+    {
+        var managed = await db.ManagedFieldsAsync(unit.ProjectId, ct);
+        if (!managed.Any) return;
+        var current = await db.PaymentPlanPrices.AsNoTracking().Where(p => p.UnitId == unit.Id).ToDictionaryAsync(p => p.PaymentPlanId, p => (decimal?)p.Price, ct);
+        managed.Refuse(price != unit.Price, status != unit.Status, planPrices?.Where(p => current.GetValueOrDefault(p.PlanId) != p.Price).Select(p => p.PlanId));
     }
 
     public async Task DeleteUnitAsync(Guid id, CancellationToken ct)
@@ -222,6 +252,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
             .That("bathrooms", UnitRules.ValidRooms(input.Bathrooms))
             .That("price", UnitRules.ValidPrice(input.Price))
             .That("status", input.Status is not null, "required")
+            .PlanPriceFields(input.PlanPrices)
             .Throw();
         return floorId;
     }
@@ -233,6 +264,9 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         .Code("code", input.Code).Text("nameEn", input.NameEn).Text("nameAr", input.NameAr)
         .That("lowestFloor", input.LowestFloor is null == input.HighestFloor is null && input.LowestFloor is null or >= LowestAllowedFloor and <= HighestAllowedFloor)
         .That("highestFloor", input.HighestFloor is null || input.HighestFloor <= HighestAllowedFloor && input.HighestFloor >= input.LowestFloor)
+        .That("deliveryQuarter", input.DeliveryYear is null == input.DeliveryQuarter is null, "required")
+        .That("deliveryQuarter", input.DeliveryQuarter is null or >= 1 and <= 4)
+        .That("deliveryYear", input.DeliveryYear is null or >= 2000 and <= 2100)
         .That("zone", input.Zone is null || input.Zone.Trim().Length <= Building.MaxZone, "tooLong")
         .Throw();
 

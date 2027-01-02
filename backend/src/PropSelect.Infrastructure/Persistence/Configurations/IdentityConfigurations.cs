@@ -16,8 +16,9 @@ internal sealed class MembershipConfiguration : IEntityTypeConfiguration<Members
     public void Configure(EntityTypeBuilder<Membership> b)
     {
         b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.ImportAccess).HasConversion<string>().HasMaxLength(20);
-        b.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
+        b.HasAlternateKey(x => new { x.TenantId, x.UserId });
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -29,6 +30,7 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
     {
         b.Property(x => x.Email).HasMaxLength(256);
         b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Grants).AsJsonList();
         b.Property(x => x.TokenHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         b.HasIndex(x => x.TokenHash).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);

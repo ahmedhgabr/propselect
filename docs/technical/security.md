@@ -19,7 +19,10 @@ Bots, a competitor with a workspace of their own, a customer's current or former
 | Threat | Answer |
 |---|---|
 | Reading or changing another workspace's data | Workspace from the signed-in membership, a permission check in each use case, a filter on every query, and `TenantId` in every foreign key. Tested by role and across workspaces |
-| Seeing unpublished projects or hidden prices | One route for anonymous requests, which needs a published project |
+| Seeing unpublished projects or hidden prices | One route for anonymous requests, which needs a published project or the project's own preview key |
+| Putting a project inside a misleading page | `frame-ancestors` names only the websites the developer chose. Team pages can never be embedded |
+| Using a developer's own address to get passwords or other projects | It serves that one project. The workspace, sign-in and other projects aren't there |
+| Making us collect certificates for names pointed at us | The proxy asks the app first, which knows only checked addresses |
 | Guessing passwords | 10 characters or more, a lock after five wrong ones, 20 attempts a minute per address |
 | Stealing a session | `HttpOnly`, `Secure` and `SameSite` cookies, HTTPS only, a content security policy. A new password ends all sessions |
 | Taking over an account through email | Links work for 2 hours, a password link once. Built from a fixed address, with the secret after `#`. Confirming also needs the password |
@@ -52,3 +55,5 @@ Bots, a competitor with a workspace of their own, a customer's current or former
 | Someone who knows an address can keep its account locked | "Forgot your password?" unlocks it |
 | A removed member may have copied data before | Nothing technical prevents it |
 | Traffic between the app and its database uses a certificate that is not checked | Both are on one private network on one machine |
+| A developer's own address keeps working while its DNS leads here, also after they sell the domain | It shows only their published project. They can remove it at any time |
+| A preview key is part of an address, so it can be passed on | It shows nothing that publishing would not, and can be replaced. It is never logged |

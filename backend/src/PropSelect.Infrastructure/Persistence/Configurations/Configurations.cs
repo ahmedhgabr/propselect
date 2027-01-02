@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PropSelect.Domain.Branding;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
@@ -12,6 +13,7 @@ using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
 using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
+using PropSelect.Infrastructure.Identity;
 
 namespace PropSelect.Infrastructure.Persistence.Configurations;
 
@@ -40,10 +42,16 @@ internal static class Shared
             v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
             v => v.ToArray()));
 
-    public static void AsRooms(this PropertyBuilder<IReadOnlyList<Room>> property) => property.HasConversion(
+    /// <summary>Replaced as a whole, never changed in place.</summary>
+    public static void AsJson<T>(this PropertyBuilder<T> property) => property.HasConversion(
         v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
-        v => JsonSerializer.Deserialize<Room[]>(v, JsonSerializerOptions.Default)!,
-        new ValueComparer<IReadOnlyList<Room>>(
+        v => JsonSerializer.Deserialize<T>(v, JsonSerializerOptions.Default)!);
+
+    /// <summary>A short list that is only read and replaced as a whole.</summary>
+    public static void AsJsonList<T>(this PropertyBuilder<IReadOnlyList<T>> property) => property.HasConversion(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<T[]>(v, JsonSerializerOptions.Default)!,
+        new ValueComparer<IReadOnlyList<T>>(
             (x, y) => x!.SequenceEqual(y!),
             v => v.Aggregate(0, (hash, r) => HashCode.Combine(hash, r)),
             v => v.ToArray()));
@@ -71,6 +79,13 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.DescriptionAr).HasMaxLength(Project.MaxDescription);
         b.Property(x => x.ZoneWordEn).HasMaxLength(Project.MaxZoneWord);
         b.Property(x => x.ZoneWordAr).HasMaxLength(Project.MaxZoneWord);
+        b.Property(x => x.MapUrl).HasMaxLength(Project.MaxMapUrl);
+        b.Property(x => x.Nearby).AsJsonList();
+        b.Property(x => x.SheetHeadings).AsJsonList();
+        b.Property(x => x.AllowedSites).AsJsonList();
+        b.Property(x => x.Domain).HasMaxLength(Project.MaxDomain).IsUnicode(false);
+        b.HasIndex(x => x.Domain).IsUnique().HasFilter("[DomainCheckedAt] IS NOT NULL");
+        b.Property(x => x.PreviewKey).HasMaxLength(40).IsUnicode(false);
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -88,6 +103,16 @@ internal sealed class ProjectPhotoConfiguration : IEntityTypeConfiguration<Proje
     {
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.NoteEn).HasMaxLength(ProjectPhoto.MaxNote);
+        b.Property(x => x.NoteAr).HasMaxLength(ProjectPhoto.MaxNote);
+        b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.BuildingId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<UnitType>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitTypeId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PhotoSpot>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.SpotId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("CK_ProjectPhotos_Real", "([Kind] = 'Real' AND [TakenOn] IS NOT NULL) OR (([Kind] IS NULL OR [Kind] = 'Render') AND [TakenOn] IS NULL AND [IsProgress] = 0)"));
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.SmallFileId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.LargeFileId })
@@ -95,10 +120,23 @@ internal sealed class ProjectPhotoConfiguration : IEntityTypeConfiguration<Proje
     }
 }
 
+internal sealed class PhotoSpotConfiguration : IEntityTypeConfiguration<PhotoSpot>
+{
+    public void Configure(EntityTypeBuilder<PhotoSpot> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
+        b.Localized(x => x.Name, "Name");
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("CK_PhotoSpots_Point", "([X] IS NULL AND [Y] IS NULL) OR ([X] BETWEEN 0 AND 1 AND [Y] BETWEEN 0 AND 1)"));
+    }
+}
+
 internal sealed class PaymentPlanConfiguration : IEntityTypeConfiguration<PaymentPlan>
 {
     public void Configure(EntityTypeBuilder<PaymentPlan> b)
     {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.Property(x => x.DownPaymentPercent).HasPrecision(5, 2);
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -107,6 +145,22 @@ internal sealed class PaymentPlanConfiguration : IEntityTypeConfiguration<Paymen
             t.HasCheckConstraint("CK_PaymentPlans_DownPayment", "[DownPaymentPercent] >= 0 AND [DownPaymentPercent] < 100");
             t.HasCheckConstraint("CK_PaymentPlans_Years", "[Years] BETWEEN 1 AND 30");
         });
+    }
+}
+
+internal sealed class PaymentPlanPriceConfiguration : IEntityTypeConfiguration<PaymentPlanPrice>
+{
+    public void Configure(EntityTypeBuilder<PaymentPlanPrice> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Price).HasPrecision(18, 2);
+        b.HasIndex(x => new { x.UnitId, x.PaymentPlanId }).IsUnique();
+        // The exception to restricted deletes: a price means nothing without its plan and unit, and a plan can have thousands.
+        b.HasOne<PaymentPlan>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.PaymentPlanId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.ToTable(t => t.HasCheckConstraint("CK_PaymentPlanPrices_Price", "[Price] > 0"));
     }
 }
 
@@ -120,6 +174,7 @@ internal sealed class BuildingConfiguration : IEntityTypeConfiguration<Building>
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.Zone).HasMaxLength(Building.MaxZone);
         b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+        b.ToTable(t => t.HasCheckConstraint("CK_Buildings_Delivery", "([DeliveryYear] IS NULL AND [DeliveryQuarter] IS NULL) OR ([DeliveryYear] IS NOT NULL AND [DeliveryQuarter] BETWEEN 1 AND 4)"));
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
@@ -170,7 +225,7 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
     public void Configure(EntityTypeBuilder<UnitType> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
-        b.Property(x => x.Rooms).AsRooms();
+        b.Property(x => x.Rooms).AsJsonList();
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.FloorPlanUrl).HasMaxLength(500);
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FloorPlanFileId })
@@ -185,9 +240,11 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
     public void Configure(EntityTypeBuilder<Unit> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.BuildingId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.Property(x => x.Number).HasMaxLength(40);
         b.Property(x => x.Area).HasPrecision(10, 2);
         b.Property(x => x.Price).HasPrecision(18, 2);
+        b.Property(x => x.Finishing).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.BuildingId, x.Number }).IsUnique();
@@ -203,6 +260,102 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
             t.HasCheckConstraint("CK_Units_Price", "[Price] IS NULL OR [Price] > 0");
             t.HasCheckConstraint("CK_Units_Rooms", "[Bedrooms] >= 0 AND [Bathrooms] >= 0");
         });
+    }
+}
+
+internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
+{
+    public void Configure(EntityTypeBuilder<Reservation> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Note).HasMaxLength(Reservation.MaxNote);
+        b.HasIndex(x => x.UnitId).IsUnique(); // Two salespeople cannot hold the same unit.
+        b.HasIndex(x => x.EndsOn);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade); // Means nothing without its unit.
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.HolderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BrokerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BrokerAccessConfiguration : IEntityTypeConfiguration<BrokerAccess>
+{
+    public void Configure(EntityTypeBuilder<BrokerAccess> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Ignore(x => x.Switches);
+        b.HasIndex(x => new { x.ProjectId, x.BrokerId }).IsUnique();
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        // Nobody keeps access after leaving the workspace.
+        b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.BrokerId })
+            .HasPrincipalKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ReservationAskConfiguration : IEntityTypeConfiguration<ReservationAsk>
+{
+    public void Configure(EntityTypeBuilder<ReservationAsk> b)
+    {
+        b.Property(x => x.Note).HasMaxLength(ReservationAsk.MaxNote);
+        b.Property(x => x.Answer).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => new { x.UnitId, x.BrokerId }).IsUnique().HasFilter("[Answer] = 'Waiting'");
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.BrokerId })
+            .HasPrincipalKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UnitFeedConfiguration : IEntityTypeConfiguration<UnitFeed>
+{
+    public void Configure(EntityTypeBuilder<UnitFeed> b)
+    {
+        b.Property(x => x.Model).HasMaxLength(UnitFeed.MaxName);
+        b.Property(x => x.FilterField).HasMaxLength(UnitFeed.MaxName);
+        b.Property(x => x.FilterValue).HasMaxLength(200);
+        b.Property(x => x.FilterLabel).HasMaxLength(200);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.Property(x => x.Matches).AsJsonList();
+        b.Property(x => x.Statuses).AsJsonList();
+        b.Property(x => x.Report).AsJson();
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasIndex(x => x.ProjectId).IsUnique();
+        b.HasIndex(x => x.NextReadAt).HasFilter("[NextReadAt] IS NOT NULL");
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PriceChangeConfiguration : IEntityTypeConfiguration<PriceChange>
+{
+    public void Configure(EntityTypeBuilder<PriceChange> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Scope).AsJson();
+        b.Property(x => x.Percent).HasPrecision(6, 2);
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.HasIndex(x => x.StartsOn).HasFilter("[DoneAt] IS NULL");
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SourceLinkConfiguration : IEntityTypeConfiguration<SourceLink>
+{
+    public void Configure(EntityTypeBuilder<SourceLink> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
+        b.Property(x => x.Code).HasMaxLength(SourceLink.CodeLength).IsUnicode(false);
+        b.Property(x => x.Name).HasMaxLength(SourceLink.MaxName);
+        b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
+        b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+        b.HasIndex(x => new { x.ProjectId, x.BrokerId }).IsUnique().HasFilter("[BrokerId] IS NOT NULL"); // One each, so its address never changes.
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BrokerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -263,11 +416,16 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
     {
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.VisitTime).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.FullName).HasMaxLength(150);
         b.Property(x => x.Phone).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.Message).HasMaxLength(1000);
+        b.Property(x => x.Note).HasMaxLength(Inquiry.MaxNote);
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.Language).HasMaxLength(2).IsUnicode(false);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.HasIndex(x => new { x.ProjectId, x.SubmissionId }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
@@ -276,7 +434,23 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.UnitId })
             .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SourceLink>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.SourceLinkId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("CK_Inquiries_UnitNeedsBuilding", "[UnitId] IS NULL OR [BuildingId] IS NOT NULL"));
+    }
+}
+
+internal sealed class InquiryUnitConfiguration : IEntityTypeConfiguration<InquiryUnit>
+{
+    public void Configure(EntityTypeBuilder<InquiryUnit> b)
+    {
+        b.ToTable("InquiryUnits");
+        b.HasIndex(x => new { x.InquiryId, x.UnitId }).IsUnique();
+        // The list is part of the request, and goes with it.
+        b.HasOne<Inquiry>().WithMany(x => x.Units).HasForeignKey(x => new { x.TenantId, x.ProjectId, x.InquiryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

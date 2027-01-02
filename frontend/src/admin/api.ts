@@ -4,7 +4,7 @@ export type Failure = { ok: false; status: number; code?: string; errors?: Recor
 export type Result<T> = { ok: true; data: T } | Failure
 
 export const signedOutEvent = 'propselect:signed-out'
-export const inquiriesChangedEvent = 'propselect:inquiries-changed'
+export const waitingChangedEvent = 'propselect:waiting-changed'
 
 export async function send<T = unknown>(method: string, url: string, body?: unknown): Promise<Result<T>> {
   const isForm = body instanceof FormData

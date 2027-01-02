@@ -60,7 +60,9 @@ span.thumb:empty { border-style: dashed; }
 .photo-grid li { position: relative; }
 .photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--ground); }
 .photo-grid .cover { position: absolute; top: .5rem; inset-inline-start: .5rem; padding: .1rem .6rem; border-radius: 99px; background: var(--ink); color: #fff; font-size: .875rem; }
-.photo-actions { display: flex; gap: 1rem; padding-top: .4rem; }
+.spot-plan { border: 1px solid var(--line); border-radius: var(--radius); cursor: crosshair; }
+.spot-plan :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-actions { flex-wrap: wrap; display: flex; gap: 1rem; padding-top: .4rem; }
 .photo-actions .danger { margin-inline-start: auto; }
 /* Quiet in lists. A question always follows, and that is where the warning belongs. */
 .link.danger { color: var(--muted); }
@@ -161,7 +163,7 @@ dialog::backdrop { background: #20282680; }
 .inbox li > div { display: grid; justify-items: start; }
 .inbox p { padding: .6rem .9rem; background: var(--ground); overflow-wrap: anywhere; }
 .pager { display: flex; align-items: center; gap: 1rem; margin-top: 1.25rem; }
-.history .change { display: block; color: var(--muted); }
+:is(.history, .rows) .change { display: block; color: var(--muted); }
 [dir='rtl'] :is(.history .change span[aria-hidden], .arrow) { display: inline-block; transform: scaleX(-1); }
 
 .import-start { display: grid; gap: 1rem; max-width: 46rem; }
@@ -256,7 +258,8 @@ dialog::backdrop { background: #20282680; }
 .floor-tabs button[aria-pressed='true'] span { color: inherit; }
 .copy-floors { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
 .copy-floors li { display: grid; gap: 0 1.5rem; padding-block: .5rem .75rem; border-top: 1px solid var(--line); }
-.form .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.form .check { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; min-height: 2.75rem; }
+.form .check .small { flex: 1 0 100%; }
 .form .check input { flex: none; width: 1.25rem; height: 1.25rem; }
 .pairs { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding-top: .6rem; }
 .warn { color: #855300; }
@@ -265,3 +268,66 @@ dialog::backdrop { background: #20282680; }
 .match label { display: grid; grid-template-columns: 4rem 1fr; align-items: center; gap: .5rem; }
 .match select { min-height: 2.75rem; padding: 0 .5rem; border: 1px solid var(--edge); border-radius: var(--radius); background: #fff; }
 @media (min-width: 700px) { .copy-floors li { grid-template-columns: 9rem minmax(0, 1fr); } }
+.waiting { display: block; font-size: .875rem; white-space: nowrap; }
+@media (min-width: 900px) { .places li { grid-template-columns: 1fr 1fr 8rem 10rem; } }
+.held { display: block; min-height: 2.75rem; font-size: .875rem; text-align: start; }
+.only-mine { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.copy-text { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; max-width: 42rem; }
+.copy-text .copy { flex: 1 1 14rem; width: auto; margin: 0; }
+.broker-plan { max-width: 56rem; margin-block: 1rem; }
+.missing { border: 1px solid var(--line, #c9cdc8); border-radius: 4px; padding: 1rem; margin-block: 1rem; max-width: 44rem; }
+.missing h3 { margin-top: 0; }
+.missing fieldset, .picks { border: 0; padding: 0; margin: 0 0 1rem; max-height: 15rem; overflow-y: auto; }
+.missing legend, .picks legend { font-weight: 600; margin-bottom: .25rem; }
+.picks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.pick { display: inline-flex; align-items: center; gap: .5rem; min-height: 2rem; }
+.type-pair { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-bottom: .25rem; }
+.type-pair .pick { min-width: 12rem; }
+.type-pair input:not([type=checkbox]) { width: 14rem; max-width: 100%; }
+.matching { max-width: 56rem; }
+.matching h2 { margin-top: 2rem; }
+.import-run + p, .import-run ~ details { margin-block: .75rem; }
+.model, .pair, .price-by { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.model { align-items: center; }
+.model .field, .pair .field { flex: 1 1 16rem; }
+.pairs { display: grid; align-items: end; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem 1.5rem; }
+.price-form { max-width: 56rem; margin-block: 1.5rem; }
+.price-form > .button, .matching .form-actions { margin-top: 1.25rem; }
+.price-by .field { flex: 1 1 9rem; max-width: 16rem; }
+.matching > .model { margin-top: 1rem; }
+.matching > .button { margin-top: .75rem; }
+.matches td { white-space: normal; }
+.matches select { width: 100%; max-width: 18rem; }
+td .change { display: block; }
+.follow-up { grid-column: 1 / -1; }
+.inbox li > .follow-up { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.note-text { flex-basis: 100%; white-space: pre-line; overflow-wrap: anywhere; }
+.inbox .note-text { padding-inline-start: .75rem; border-inline-start: 3px solid var(--line); }
+.tiles { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1rem 0; }
+.tiles dd { margin: 0; display: grid; }
+.tiles strong { font-size: 2rem; line-height: 1.2; }
+.swatch { display: inline-block; width: .7rem; height: .7rem; margin-inline-end: .4rem; border-radius: 2px; }
+.stock-bar { display: flex; gap: 2px; height: .8rem; min-width: 8rem; }
+.stock-bar i { border-radius: 2px; min-width: 3px; }
+:is(.swatch, .stock-bar i).available { background: var(--available); }
+:is(.swatch, .stock-bar i).reserved { background: var(--reserved); }
+:is(.swatch, .stock-bar i).sold { background: var(--sold); }
+.bar-cell { width: 30%; }
+:is(th, td).amount { text-align: end; font-variant-numeric: tabular-nums; }
+.weeks { display: flex; gap: 2px; height: 2.5rem; max-width: 20rem; min-width: 8rem; border-bottom: 1px solid var(--edge); }
+.weeks span { flex: 1; display: flex; align-items: flex-end; }
+.weeks i { flex: 1; background: var(--ink); border-radius: 3px 3px 0 0; }
+.find-inquiry .field { flex: 0 1 20rem; }
+@media (max-width: 42rem) {
+  .stock thead { display: none; }
+  .stock :is(tbody, td) { display: block; }
+  .stock tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem .75rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+  .stock td { padding: 0; border: 0; }
+  .stock td:first-child, .stock .bar-cell { grid-column: 1 / -1; width: auto; }
+  .stock td.amount { text-align: start; font-size: .875rem; }
+  .stock td.amount::before { content: attr(data-label); display: block; color: var(--muted); }
+  .sources .now { display: none; }
+  .weeks { min-width: 6rem; }
+}
+.row-actions.start { justify-content: flex-start; }
+p.head-actions { margin-top: .75rem; }

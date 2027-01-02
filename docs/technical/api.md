@@ -18,7 +18,13 @@ In development, the full description is at `/openapi/v1.json`.
 | `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
 | `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
 
-Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, and `importAccess` as `none`, `offers` or `everything`). Without `importAccess`, the role's starting level is used.
+| `POST /import/headings` with `file` | The file's columns with a first value, and what each is taken for |
+| `PUT /import/headings` | Remembers what the project's own headings mean: `headings` with `key`, `field` and, for a plan's price, `planId` |
+| `POST /import/missing` | Creates `buildings`, `floors` and `types` that the preview listed under `missing`, as chosen by a person |
+
+Each payment plan with its own price list has a column, known by the two numbers in its heading: down payment and years. The `planPrices` of `PUT /units/{id}` and `PUT /units/{id}/offer` change only the plans they name.
+
+Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, `importAccess` as `none`, `offers` or `everything`, and `inquiryAlerts`). Without `importAccess`, the role's starting level is used.
 
 ## Masterplan
 
@@ -53,9 +59,18 @@ Base: `/api/v1/workspaces/{workspace}/projects/{id}/photos`. Reading needs any r
 | Request | Does |
 |---|---|
 | `GET /{fileId}` | A photo |
-| `POST /` with form field `file` | Adds one at the end. `notImage`, `tooLarge`, `tooManyPixels` or `tooNarrow` if it cannot be used, `409` with `tooManyPhotos` after 12 |
-| `PUT /order` with `ids` | Sets the order. Needs every photo once, or returns `409` with `changed` |
+| `POST /` with form fields `file` and `details` | Adds one at the end. `notImage`, `tooLarge`, `tooManyPixels` or `tooNarrow` if it cannot be used, `409` with `tooManyPhotos` after 12 in one place or 500 of progress |
+| `PUT /{photoId}` with the details | Changes where it is shown and what it says |
+| `PUT /order` with `ids` | Sets the order of the photos in one place. Needs each of them once, or returns `409` with `changed` |
 | `DELETE /{photoId}` | Removes one |
+
+`details` is JSON: `{ "kind": "real | render", "takenOn": "2026-11-05", "isProgress": false, "buildingId": null, "unitTypeId": null, "spotId": null, "noteEn": null, "noteAr": null }`. A real photo needs its date. Progress needs real photos (`progressReal`). A photo with neither a building nor a type belongs to the project.
+
+Photo places: `POST /projects/{id}/spots`, `PUT` and `DELETE /spots/{id}`, with `nameEn`, `nameAr`, and `x`, `y` (0 to 1) and `direction` (degrees clockwise from the top), all optional. Deleting one keeps its photos.
+
+Buildings take `deliveryYear` with `deliveryQuarter` (1 to 4), units take `finishing` (`coreAndShell`, `semiFinished` or `fullyFinished`). Both can be empty.
+
+`PUT /projects/{id}/location` takes `mapUrl` (https only) and `nearby`: up to 15 of `{ "nameEn", "nameAr", "minutes" }`, in the order buyers see them. It replaces what was there.
 
 A project's `descriptionEn` and `descriptionAr` hold up to 1,000 characters each, and need each other.
 
@@ -82,9 +97,33 @@ Base: `/api/v1/workspaces/{workspace}/integrations/odoo`. Owners and administrat
 | `GET /deliveries?status=&page=` | Each inquiry's delivery: `waiting`, `sent` or `failed` |
 | `POST /deliveries/{id}/retry`, `POST /deliveries/retry` | Sends one refused inquiry again, or all of them |
 
-Requests that call Odoo share the account limit of 20 a minute per address.
+| `GET /models`, `/models/{model}/fields`, `/models/{model}/fields/{field}/values` | What Odoo holds, to choose where units are |
+
+Requests about the connection share the account limit of 20 a minute per address. Reading units shares the limit of imports.
 
 Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`, `privateAddress`, `redirected`, `notOdoo`, `oldVersion`, `unexpected`, `database`, `keyRefused`, `keyUnreadable`, `noAccess`, `noCrm` or `rejected`.
+
+### Units from Odoo
+
+Base: `/api/v1/workspaces/{workspace}/projects/{id}/odoo-units`. Owners and administrators only.
+
+| Request | Does |
+|---|---|
+| `GET /` | Whether Odoo is connected, the matching, who is in charge, and how the last reading went |
+| `PUT /` | Saves the matching: `model`, `filterField`, `filterValue`, `matches` and `statuses`. Odoo stops being in charge |
+| `POST /preview`, `POST /import` with `token` | Like Excel, except that records with a problem are left out of the import |
+| `PUT /run` | `inCharge` and `everyHours` (1, 6, 24 or empty for on request). `409` with `importFirst` before the first import |
+| `DELETE /` | Forgets the matching. Units stay |
+
+While Odoo is in charge, other ways of changing a price or status it holds get `409` with `managedByOdoo`. Reading adds the codes `noModel`, `noModelAccess`, `noField`, `tooManyRecords` and `emptyList`.
+
+## Changing many prices
+
+| Request | Does |
+|---|---|
+| `POST /projects/{id}/price-changes/preview` | Old and new prices, and a `token`. Takes `buildings`, `types`, `floors` (empty means all), `mainPrice`, `plans`, either `percent` or `amount`, and `startsOn` |
+| `POST /projects/{id}/price-changes` | The same with the `token`. Changes the prices now, or keeps the change for `startsOn` |
+| `GET /projects/{id}/price-changes`, `DELETE /price-changes/{id}` | Planned and past changes. Cancels a planned one |
 
 ## Accounts, privacy and health
 
@@ -97,6 +136,19 @@ Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`
 | `POST /account/password/reset` | `token` and the new `password`. Ends all other sessions within a minute |
 | `POST …/team/invitations` | `token` is `null` when the link was emailed |
 | `GET`, `PUT …/privacy` | `policyUrl` and `keepInquiriesMonths` (empty, 3, 6, 12, 24 or 36). Owners and administrators |
+| `PUT …/units/{id}/reservation` | `holderId`, `endsOn`, `note` and the unit's `version`. Reserves an available unit, or changes who holds it and until when. `POST …/units/{id}/release` makes it available again |
+| `GET …/reservations` | Every reserved unit, soonest end first. Those without a `reservation` were marked in a file or form that doesn't say by whom. `…/reservations/people` lists who may hold a unit |
+| `GET`, `POST …/projects/{id}/links` | Named links, each with a `code` for `?via=` in the project's address. `PUT`, `DELETE …/links/{id}`; one that brought requests can only be switched off |
+| `GET`, `PUT …/projects/{id}/website` | Websites that may embed the project, and its own web address. `PUT` needs `version`. `POST …/website/check` looks up where the address leads: `409 addressElsewhere` if not here |
+| `POST`, `DELETE …/projects/{id}/preview-link` | Creates or replaces, and stops, the private preview |
+| `GET …/brokers` | Brokers with their projects, `switches` and counts, and open invitations. `POST …/brokers/invitations` takes `email` and `projects`, each with `projectId` and `switches`. Owners and administrators |
+| `PUT …/brokers/{id}/projects/{projectId}` | The switches `seePlan`, `seePrices`, `shareLink`, `askReservations` and `seeBuyers`. Opens the project if it was closed; `DELETE` closes it. `PUT …/brokers/{id}/whatsapp`, `DELETE …/brokers/{id}` |
+| `POST …/reservations/asks/{id}/decline` | To approve, send the ask's id as `askId` when reserving the unit |
+| `GET …/broker` | For brokers only: their number, projects, links and asks. `…/broker/projects/{id}` has the units, with `null` for what they may not see, and `…/broker/buyers` the buyers who were told |
+| `POST …/broker/units/{id}/ask` | Asks the team to reserve it. `DELETE …/broker/asks/{id}` withdraws a waiting one. `PUT …/broker/whatsapp` sets their number |
+| `GET …/inquiries` | Newest first. `status` filters; `released=true` gives buyers still waiting for a unit that is available now, and `unit={id}` those waiting for one unit. `mine=true`, `due=true` (open, with a follow-up today or earlier) and `find=` narrow it. `GET …/inquiries/new-count` has the numbers |
+| `PUT …/inquiries/{id}/follow-up` | `ownerId`, `note`, `followUpOn` and the `version` you read. `GET …/inquiries/people` lists who can answer |
+| `GET …/overview` | Units and list value per building, type and status. `requests` has the last 12 weeks by source and the most asked units, and is `null` for roles without inquiries |
 | `DELETE …/inquiries/{id}` | Owners and administrators. Not sent to Odoo if still waiting. A lead already there stays |
 | `GET /health` | `200` or `503`, with a state for the database, the Odoo sender and the backup |
 
@@ -112,9 +164,16 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /photos/{fileId}`, `GET /logo/{fileId}` | Photos of the project and the developer's current logo |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
+| `GET /progress` | Every progress photo, newest first, and the photo places that have pictures |
+| `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types`. `planPrices` has one entry for each plan in `plans` with `ownPrices`, empty where the unit isn't offered on it |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
-| `POST /inquiries` | `202` when accepted |
+| `POST /inquiries` | `202` when accepted. `via` is the code of a named link; an unknown one is ignored. `brokerNamed` says that the form named the broker, and without it the broker never sees the request |
+| `POST /links/{code}/whatsapp` | Adds one to the link's count. Always `204` |
+
+`?preview={key}` on any `GET` above opens an unpublished project, with its draft masterplan. A wrong key changes nothing. Files in the answer carry the key. Requests can't be sent from a preview of an unpublished project.
+
+`GET /own-address?domain=` (no `/api`) answers `200` for a developer's working address and `404` for any other. The proxy asks it before getting a certificate.
 
 - Unpublished projects, unknown codes and units not for sale all return `404`.
 - `price` is `null` when prices are hidden, not set, or the unit is not available.
@@ -127,16 +186,21 @@ Base: `/api/v1/public/projects/{slug}`.
 ```json
 {
   "submissionId": "a new GUID, reused when retrying",
-  "type": "callback | siteVisit | information",
+  "type": "callback | siteVisit | information | availability",
   "fullName": "…",
   "phone": "01012345678",
   "message": "optional",
   "language": "ar | en",
   "buildingCode": "optional",
-  "unitNumber": "optional, needs buildingCode"
+  "unitNumber": "optional, needs buildingCode",
+  "units": [{ "buildingCode": "A1", "number": "101" }],
+  "visitDay": "2027-01-06, optional",
+  "visitTime": "morning | afternoon | evening, optional"
 }
 ```
 
 - Invalid fields return `400` with codes: `required`, `invalid` or `tooLong`.
+- `availability` means "tell me when this unit is available" and needs a unit. The visit fields count only for `siteVisit`; the day can be up to 90 days ahead.
+- `units` is the buyer's own list, up to 20. Units that are no longer offered are left out.
 - More than 10 requests a minute from one address return `429`. Change it with `RateLimits:InquiriesPerMinute`.
 - A filled `website` field marks a bot: it gets `202`, and nothing is saved.

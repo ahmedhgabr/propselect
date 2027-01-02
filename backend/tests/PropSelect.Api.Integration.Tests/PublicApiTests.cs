@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Inventory;
 
 namespace PropSelect.Api.Integration.Tests;
@@ -47,6 +48,7 @@ public class PublicApiTests(ApiFixture api)
     [InlineData("")]
     [InlineData("/buildings/B1")]
     [InlineData("/buildings/B1/units/101")]
+    [InlineData("/units")]
     public async Task Unpublished_project_is_not_found(string path)
     {
         var data = await NewProject(publish: false);
@@ -82,11 +84,48 @@ public class PublicApiTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task All_units_are_listed_across_buildings_without_private_ones()
+    {
+        var data = await NewProject();
+        await using (var db = api.CreateDb())
+        {
+            var villa = new Building(data.Tenant.Id, data.Project.Id, "V1", TestData.Text, 2);
+            var unused = new UnitType(data.Tenant.Id, data.Project.Id, new("Secret type", "نوع سري"), null);
+            db.AddRange(villa, unused);
+            await db.SaveChangesAsync();
+            db.Add(new Unit(data.Tenant.Id, data.Project.Id, villa.Id, null, data.Type.Id, "V1", 300, 4, 5, 5_000_000m, UnitStatus.Available, DateTime.UtcNow));
+            await db.SaveChangesAsync();
+        }
+        await NewProject(); // Another project's units must not appear.
+
+        var response = await _http.GetAsync($"{Root}/{data.Project.Slug}/units");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("987654", body);
+        Assert.DoesNotContain("876543", body);
+        Assert.DoesNotContain("Secret", body);
+        var list = JsonDocument.Parse(body).RootElement;
+        Assert.Equal(1, list.GetProperty("types").GetArrayLength());
+        var units = list.GetProperty("units").EnumerateArray().ToList();
+        Assert.Equal(["B1/101", "B1/102", "V1/V1"], units.Select(u => $"{u.GetProperty("building")}/{u.GetProperty("number")}"));
+        Assert.Equal(1_000_000m, units[0].GetProperty("price").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, units[1].GetProperty("price").ValueKind);
+        Assert.Equal(JsonValueKind.Null, units[2].GetProperty("floor").ValueKind);
+    }
+
+    [Fact]
+    public async Task The_list_of_all_units_is_compressed()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Root}/sample-gardens/units");
+        request.Headers.AcceptEncoding.ParseAdd("gzip");
+        Assert.Contains("gzip", (await _http.SendAsync(request)).Content.Headers.ContentEncoding);
+    }
+
+    [Fact]
     public async Task Hidden_prices_are_absent_from_every_response()
     {
         var data = await NewProject(showPrices: false);
         var url = $"{Root}/{data.Project.Slug}";
-        foreach (var path in new[] { url, $"{url}/buildings/B1", $"{url}/buildings/B1/units/101" })
+        foreach (var path in new[] { url, $"{url}/units", $"{url}/buildings/B1", $"{url}/buildings/B1/units/101" })
             Assert.DoesNotContain("1000000", await _http.GetStringAsync(path));
         var unit = await _http.GetFromJsonAsync<JsonElement>($"{url}/buildings/B1/units/101");
         Assert.Equal(0, unit.GetProperty("paymentOptions").GetArrayLength());
@@ -97,7 +136,7 @@ public class PublicApiTests(ApiFixture api)
     {
         var data = await NewProject();
         var url = $"{Root}/{data.Project.Slug}";
-        foreach (var path in new[] { url, $"{url}/buildings/B1", $"{url}/buildings/B1/units/101" })
+        foreach (var path in new[] { url, $"{url}/units", $"{url}/buildings/B1", $"{url}/buildings/B1/units/101" })
         {
             var body = await _http.GetStringAsync(path);
             foreach (var id in new[] { data.Tenant.Id, data.Project.Id, data.Building.Id, data.Floor.Id, data.Type.Id })

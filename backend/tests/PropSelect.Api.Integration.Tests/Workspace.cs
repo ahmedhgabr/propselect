@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,18 +14,18 @@ public sealed class Workspace(HttpClient http, string slug)
     public string Slug => slug;
     public string Root => $"/api/v1/workspaces/{slug}";
 
-    public static HttpClient Browser(ApiFixture api)
+    public static HttpClient Browser(ApiFixture api, WebApplicationFactory<Program>? site = null)
     {
-        var http = api.Factory.CreateClient();
+        var http = (site ?? api.Factory).CreateClient();
         http.DefaultRequestHeaders.Add("X-PropSelect", "1");
         return http;
     }
 
     public static string NewEmail() => $"{Guid.NewGuid():N}@example.test";
 
-    public static async Task<Workspace> RegisterAsync(ApiFixture api)
+    public static async Task<Workspace> RegisterAsync(ApiFixture api, WebApplicationFactory<Program>? site = null)
     {
-        var http = Browser(api);
+        var http = Browser(api, site);
         (await http.PostAsJsonAsync("/api/v1/account/register", new { fullName = "Test Owner", email = NewEmail(), password = Password, workspaceName = "Test Homes" })).EnsureSuccessStatusCode();
         var account = await http.GetFromJsonAsync<JsonElement>("/api/v1/account");
         return new(http, account.GetProperty("workspaces")[0].GetProperty("slug").GetString()!);
@@ -102,8 +103,10 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/projects/{Project}/payment-plans", new { downPaymentPercent = 5, years = 1 }),
         ("DELETE", $"/payment-plans/{Plan}", null),
         ("POST", $"/projects/{Project}/buildings", Workspace.BuildingBody("X9")),
+        ("PUT", $"/projects/{Project}/location", new { mapUrl = "https://maps.example/x", nearby = Array.Empty<object>() }),
         ("PUT", $"/projects/{Project}/zones", new { buildingIds = new[] { Building }, zone = "X9" }),
         ("POST", $"/projects/{Project}/zones/rename", new { from = "X9", to = "X8" }),
+        ("POST", $"/projects/{Project}/spots", new { nameEn = "X", nameAr = "س" }),
         ("GET", $"/buildings/{Building}", null),
         ("PUT", $"/buildings/{Building}", Workspace.BuildingBody("X9")),
         ("DELETE", $"/buildings/{Building}", null),
@@ -120,7 +123,28 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/buildings/{Building}/units", Workspace.UnitBody(ownType, "999")),
         ("PUT", $"/units/{Unit}", Workspace.UnitBody(ownType, "999", version: "AAAAAAAAAAE=")),
         ("PUT", $"/units/{Unit}/offer", new { price = 1, status = "sold", version = "AAAAAAAAAAE=" }),
+        ("PUT", $"/units/{Unit}/reservation", new { holderId = Guid.NewGuid(), endsOn = "2030-01-01", version = "AAAAAAAAAAE=" }),
+        ("POST", $"/units/{Unit}/release", new { version = "AAAAAAAAAAE=" }),
+        ("GET", $"/projects/{Project}/website", null),
+        ("PUT", $"/projects/{Project}/website", new { domain = "stolen.example.com" }),
+        ("POST", $"/projects/{Project}/website/check", null),
+        ("POST", $"/projects/{Project}/preview-link", null),
+        ("DELETE", $"/projects/{Project}/preview-link", null),
+        ("GET", $"/projects/{Project}/links", null),
+        ("POST", $"/projects/{Project}/links", new { name = "Stolen" }),
+        ("PUT", $"/projects/{Project}/import/headings", new { headings = new[] { new { key = "a", field = "building" }, new { key = "b", field = "number" } } }),
+        ("POST", $"/projects/{Project}/import/missing", new { types = new[] { new { name = "X" } } }),
+        ("GET", $"/projects/{Project}/odoo-units", null),
+        ("PUT", $"/projects/{Project}/odoo-units", new { model = "x", matches = new[] { new { field = "building", source = "a" }, new { field = "number", source = "b" } } }),
+        ("DELETE", $"/projects/{Project}/odoo-units", null),
+        ("PUT", $"/projects/{Project}/odoo-units/run", new { inCharge = false }),
+        ("POST", $"/projects/{Project}/odoo-units/preview", null),
+        ("POST", $"/projects/{Project}/odoo-units/import", new { token = "x" }),
+        ("GET", $"/projects/{Project}/price-changes", null),
+        ("POST", $"/projects/{Project}/price-changes/preview", new { mainPrice = true, percent = 5 }),
+        ("POST", $"/projects/{Project}/price-changes", new { mainPrice = true, percent = 5, token = "x" }),
         ("DELETE", $"/units/{Unit}", null),
         ("PUT", $"/inquiries/{Inquiry}/status", new { status = "closed" }),
+        ("PUT", $"/inquiries/{Inquiry}/follow-up", new { note = "stolen", version = "AAAAAAAAAAE=" }),
     ];
 }

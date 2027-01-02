@@ -45,6 +45,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       money: (value, currency) =>
         new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: lang === 'ar' ? 'symbol' : 'code', maximumFractionDigits: 0 }).format(value),
       dateTime: (iso) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)),
+      date: (day) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(day)),
+      delivery: ({ year, quarter }) => t.quarter(quarter, year),
       floorName: (floor) => (floor === 0 ? t.groundFloor : floor < 0 ? `${t.basement} ${-floor}` : `${t.floor} ${floor}`),
     }
   }, [lang])

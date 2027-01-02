@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Domain.Auditing;
 using PropSelect.Domain.Branding;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
@@ -17,18 +18,27 @@ public interface IAppDb
 {
     DbSet<Project> Projects { get; }
     DbSet<ProjectPhoto> ProjectPhotos { get; }
+    DbSet<PhotoSpot> PhotoSpots { get; }
     DbSet<PaymentPlan> PaymentPlans { get; }
+    DbSet<PaymentPlanPrice> PaymentPlanPrices { get; }
     DbSet<Building> Buildings { get; }
     DbSet<Floor> Floors { get; }
     DbSet<FloorLayout> FloorLayouts { get; }
     DbSet<FloorLayoutShape> FloorLayoutShapes { get; }
     DbSet<UnitType> UnitTypes { get; }
     DbSet<Unit> Units { get; }
+    DbSet<Reservation> Reservations { get; }
+    DbSet<SourceLink> SourceLinks { get; }
+    DbSet<BrokerAccess> BrokerAccesses { get; }
+    DbSet<ReservationAsk> ReservationAsks { get; }
+    DbSet<UnitFeed> UnitFeeds { get; }
+    DbSet<PriceChange> PriceChanges { get; }
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }
     DbSet<MasterplanBorder> MasterplanBorders { get; }
     DbSet<Inquiry> Inquiries { get; }
+    DbSet<InquiryUnit> InquiryUnits { get; }
     DbSet<CrmConnection> CrmConnections { get; }
     DbSet<CrmDelivery> CrmDeliveries { get; }
     DbSet<PrivacySettings> PrivacySettings { get; }

@@ -30,7 +30,22 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         return unitId is null ? null : new(project.TenantId, project.Id, buildingId, unitId);
     }
 
-    public async Task AddOnceAsync(Inquiry inquiry, CancellationToken ct)
+    public async Task<List<Guid>> FindUnitsAsync(Guid projectId, IReadOnlyCollection<UnitRef> units, CancellationToken ct)
+    {
+        var codes = units.Select(u => u.BuildingCode).Distinct().ToList();
+        var numbers = units.Select(u => u.Number).Distinct().ToList();
+        var found = await (
+            from u in db.AcrossTenants<Unit>()
+            join b in db.AcrossTenants<Building>() on u.BuildingId equals b.Id
+            where b.ProjectId == projectId && codes.Contains(b.Code) && numbers.Contains(u.Number) && u.Status != UnitStatus.NotForSale
+            select new { u.Id, b.Code, u.Number }).ToListAsync(ct);
+        return [.. found.Where(f => units.Any(u => u.BuildingCode == f.Code && u.Number == f.Number)).Select(f => f.Id)];
+    }
+
+    public async Task<LinkTarget?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct) =>
+        string.IsNullOrEmpty(code) || await db.ActiveLinks(projectId, code).SingleOrDefaultAsync(ct) is not { } link ? null : new(link.Id, await db.BrokerSeesBuyersAsync(link, ct));
+
+    public async Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct)
     {
         db.Inquiries.Add(inquiry);
         // In the same transaction: a stored inquiry can never miss its place in the CRM queue.
@@ -40,12 +55,14 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         try
         {
             await db.SaveChangesAsync(ct);
+            return true;
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: UniqueIndexViolation })
         {
             // The only unique index an insert can hit is the submission ID: already stored.
             if (delivery is not null) db.Entry(delivery).State = EntityState.Detached;
             db.Entry(inquiry).State = EntityState.Detached;
+            return false;
         }
     }
 }

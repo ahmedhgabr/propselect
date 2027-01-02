@@ -70,3 +70,43 @@
 | 64 | A floor's drawing has no draft, only shown or hidden | Chosen | One floor is quick to finish, and a mistake affects one floor |
 | 65 | Matches are suggested when a floor is copied, and a person confirms them | Approved | Numbering differs between buildings, and a wrong match would show a buyer the wrong flat |
 | 66 | A floor that already has a drawing is never chosen for copying by itself | Chosen | Copying replaces it |
+| 67 | The project page loads all units and searches them in the browser | Chosen | Every change of a filter shows at once. The list is small once compressed, also for thousands of units |
+| 68 | A project search starts with available units only; a building's list starts with all | Chosen | A search is for something to buy, and the building page also shows how full the building is. The choice is carried between them |
+| 69 | A maximum price leaves out units whose price is not shown | Chosen | They may be over the buyer's budget, and a reserved unit's price is not public |
+| 70 | Owners get inquiry emails; others only when chosen | Chosen | Somebody must hear about the first request. An administrator chooses per person on the Team page |
+| 71 | On phones, the contact bar hides while the inquiry form is on screen | Chosen | It would cover the form and repeat its buttons |
+| 72 | A payment plan is for the main prices or has its own price list | Approved | A plan's prices are not always a percentage of each other. Existing plans stay on the main prices |
+| 73 | Two plans of a project can't have the same down payment and years | Chosen | Buyers and Excel headings tell them apart by these two |
+| 74 | A search by budget shows the cheapest plan that fits, at that plan's price | Chosen | One line per unit stays readable. The unit's page has all plans |
+| 75 | A quarterly instalment counts as a third of it each month | Approved | People think in months; the contract is quarterly |
+| 76 | Every picture says "Real photo" with its date, or "Render" | Approved | A render must never pass for the finished building |
+| 77 | Delivery is a quarter and a year per building, finishing is per unit | Approved | Buildings are handed over as a whole; finishing can differ inside one |
+| 78 | Construction progress has no percentage, only dated photos | Chosen | A photo can be checked by eye, a percentage can't |
+| 79 | Old photos have no label until someone chooses one | Chosen | Guessing could call a render real |
+| 80 | A buyer's saved units stay in their browser, with no account | Approved | Nothing to sign up for, and no personal data to keep |
+| 81 | A shared list names units only | Approved | Whoever opens it sees today's prices, not old ones |
+| 82 | The offer is a page the browser prints, not a PDF made by the server | Chosen | Arabic prints correctly on every device, and nothing has to be stored |
+| 83 | Only available units have an offer to print | Chosen | The others have no price to offer |
+| 84 | Nobody is told automatically when a unit is released | Approved | The team sees who asked and contacts them. Closing the request takes the buyer off the list |
+| 85 | A visit has a wished day and time of day, not a booking | Approved | The sales team confirms the time |
+| 86 | The map is a link, not a map on the page | Chosen | An embedded map would send buyers' data to its maker and slow the page down |
+| 87 | A reservation never ends by itself | Approved | The salesperson is reminded, and a person decides |
+| 88 | Any other status ends the reservation, also from Excel | Chosen | The import preview counts the held units it would free |
+| 89 | A named link's code is random | Chosen | Buyers would see a name such as "low budget campaign" in the address |
+| 90 | A link that is switched off still opens the project | Approved | Printed and shared links keep working, with the sales team's number |
+| 91 | A broker is a member with one permission of their own | Chosen | Nothing built for the team can open to them by mistake |
+| 92 | Five separate switches per broker and project | Approved | Any combination must be possible. Three start on, and two start off: asking for reservations and seeing buyers |
+| 93 | A broker sees a buyer only if the form named the broker | Chosen | Buyers must know who receives their number. Turning the switch on later doesn't reveal older requests |
+| 94 | A broker's request for a unit holds nothing | Approved | Otherwise a broker could block units. The sales team reserves it |
+| 95 | One source is in charge of prices and availability in each project | Approved | Two places to edit the same price would disagree |
+| 96 | A person checks the first reading from Odoo, and every new unit after it | Chosen | A wrong matching would otherwise reach buyers at once |
+| 97 | Odoo records with a problem are skipped, while Excel refuses the whole file | Chosen | A file can be corrected and chosen again. One odd record in Odoo would stop every reading |
+| 98 | Price changes leave reserved and sold units alone | Chosen | Their price was already agreed with a buyer |
+| 99 | A planned price change uses the prices of its day | Chosen | Prices may be edited in between, and those edits must count |
+| 100 | The overview uses list prices | Approved | Final sale prices aren't recorded |
+| 101 | Requests that reached Odoo are followed up there | Approved | Two places for the same work would disagree |
+| 102 | The team's notes on requests stay out of the change history | Chosen | They may describe a buyer, and must disappear with the request |
+| 103 | Websites that may embed a project are named one by one | Chosen | Otherwise anyone could put the page inside a misleading one |
+| 104 | A developer's own address shows only that project, without sign-in | Chosen | People shouldn't type passwords at addresses we don't control |
+| 105 | An own address works after its DNS leads here | Chosen | Naming an address proves nothing, and two developers can't both have it |
+| 106 | A preview link is a random key in the address, and can be replaced | Chosen | The developer's partners have no account. It shows nothing that publishing would not |

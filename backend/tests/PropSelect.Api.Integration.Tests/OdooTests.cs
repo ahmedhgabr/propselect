@@ -26,7 +26,7 @@ public class OdooTests(ApiFixture api)
     private async Task AskAsync(Inventory x, string name = "Mona Ali", string? message = null)
     {
         var r = await Workspace.Browser(api).PostAsJsonAsync($"/api/v1/public/projects/{x.Slug}/inquiries",
-            new { submissionId = Guid.NewGuid(), type = "siteVisit", fullName = name, phone = "01012345678", language = "ar", buildingCode = "B1", unitNumber = "101", message });
+            new { submissionId = Guid.NewGuid(), type = "siteVisit", fullName = name, phone = "01012345678", language = "ar", buildingCode = "B1", unitNumber = "101", message, units = new[] { new { buildingCode = "B1", number = "101" } } });
         r.EnsureSuccessStatusCode();
     }
 
@@ -79,6 +79,7 @@ public class OdooTests(ApiFixture api)
         Assert.Equal(("Mona <script>", "+201012345678", "", "4"), (row[2], row[3], row[5], row[6]));
         Assert.Contains("<li>Price when sent: 1,000,000 EGP</li>", row[4]);
         Assert.Contains("<li>Building: B1 (Building) · Zone 91</li>", System.Net.WebUtility.HtmlDecode(row[4]));
+        Assert.Contains("<li>Units on the buyer's list: B1 · 101</li>", System.Net.WebUtility.HtmlDecode(row[4]));
         Assert.Contains("First line<br>&lt;img", row[4]);
         Assert.DoesNotContain("<img", row[4]);
 

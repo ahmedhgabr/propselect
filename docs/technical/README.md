@@ -88,14 +88,17 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 
 - **Email needs a mail server** (`Email__Host`). Without one, in development, there is no password reset, addresses are not checked, and you pass on invitation links yourself.
 - **There is no two-step sign-in**, and people cannot delete their own account.
-- **Excel import adds and updates units, and the zones of buildings.** Buildings, floors and the project's unit types must be created first, and units are never deleted. One file holds up to 5,000 units and 5 MB.
+- **Excel import adds and updates units, and the zones of buildings.** It can create missing buildings, floors and types after you confirm them, and units are never deleted. One file holds up to 5,000 units and 5 MB.
 - **Zones have one level.** A zone can't contain other zones, and building codes stay unique in the whole project. An adjusted border is one shape without holes, and may cover a neighbour's if someone draws it that way.
 - **Masterplans can be PDF, SVG, PNG, JPG or WebP**, up to 20 MB (SVG: 5 MB, PDF: 100 MB). One page of a PDF is used, as a picture, so it loses some sharpness when zoomed far in. In scanned PDFs and pictures, a click finds a building by its colour. This works best with flat colours and a picture at least 4,000 pixels wide; other buildings are drawn by hand. It has been tried with the drawings of one real project.
 - **A building has no draft.** On a published project, buyers see a new building straight away, as “None available” until it has units. Its place on the plan appears when the plan is published.
 - **WhatsApp chats stay in WhatsApp.** The button opens a chat with the project's sales number. UnitScene does not know whether the buyer wrote, so nothing appears under Inquiries or in Odoo.
 - **A project has up to 12 photos**, JPG, PNG or WebP, without captions or video. Changes to photos, descriptions and branding are visible to buyers straight away.
 - **Link previews work only in production**, where the API serves the pages. They are in Arabic unless the link ends in `?lang=en`. Apps such as WhatsApp keep a preview for days, so a change shows late. They have not been tried with the real apps.
-- **Odoo goes one way.** New inquiries become leads. Changes made in Odoo do not come back, units and prices are not read from Odoo, and inquiries from before the connection are not sent.
+- **Embedding, own web addresses and the check behind them work only in production**, for the same reason. Own addresses were tried with a local Caddy and test names, not with real DNS. In browsers that block storage inside other websites, saved units are forgotten when the page closes.
+- **A private preview shows the project as it is now.** Anyone who has the link can open it until it is replaced or stopped.
+- **Leads go to Odoo one way.** Changes made to a lead in Odoo do not come back, and inquiries from before the connection are not sent.
+- **Units can be read from Odoo, but are never written to it.** A unit reserved here is not reserved in Odoo.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
 - **Unit types belong to one project.** Another project adds its own.

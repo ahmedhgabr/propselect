@@ -5,7 +5,7 @@ import { failureText, useAdmin } from './messages.ts'
 export type Field = {
   name: string
   label: string
-  type?: 'text' | 'email' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea'
+  type?: 'text' | 'email' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea' | 'date'
   value?: string | number | boolean | null
   options?: { value: string; label: string }[]
   hint?: string

@@ -4,12 +4,12 @@ namespace PropSelect.Domain.Auditing;
 
 public enum AuditAction { Created, Updated, Deleted }
 
-/// <summary>One change made by a signed-in user, saved together with the change itself.</summary>
+/// <summary>One change, saved together with the change itself.</summary>
 public sealed class AuditEntry : ITenantOwned
 {
     private AuditEntry() { }
 
-    public AuditEntry(Guid tenantId, Guid userId, AuditAction action, string entityType, Guid entityId, string label, string? changes, DateTime atUtc)
+    public AuditEntry(Guid tenantId, Guid? userId, AuditAction action, string entityType, Guid entityId, string label, string? changes, DateTime atUtc)
     {
         TenantId = tenantId;
         UserId = userId;
@@ -23,7 +23,8 @@ public sealed class AuditEntry : ITenantOwned
 
     public Guid Id { get; private set; }
     public Guid TenantId { get; private set; }
-    public Guid UserId { get; private set; }
+    /// <summary>Empty when prices or statuses came from the team's own Odoo by themselves.</summary>
+    public Guid? UserId { get; private set; }
     public AuditAction Action { get; private set; }
     public string EntityType { get; private set; } = null!;
     public Guid EntityId { get; private set; }

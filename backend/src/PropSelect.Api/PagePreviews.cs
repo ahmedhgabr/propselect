@@ -30,7 +30,8 @@ internal static class PagePreviews
             var html = page;
             try
             {
-                if (await queries.GetPreviewAsync(slug, building, unit, ct) is { } preview) html = page.Replace(Title, Tags(preview, http.Request, site));
+                http.Response.AllowFraming(await queries.GetAllowedSitesAsync(slug, ct));
+                if (await queries.GetPreviewAsync(slug, building, unit, ct) is { } preview) html = page.Replace(Title, Tags(preview, http.Request, http.SiteOf(site)));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

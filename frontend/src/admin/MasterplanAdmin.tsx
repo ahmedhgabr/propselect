@@ -124,7 +124,7 @@ function Draft({ plan, url, project, live, reload, say, setBuildings }: DraftPro
     const name = { en: String(v.nameEn ?? (villa ? `Villa ${code}` : `Building ${code}`)), ar: String(v.nameAr ?? (villa ? `فيلا ${code}` : `مبنى ${code}`)) }
     const r = await send<{ id: string }>('POST', `${w.api}/projects/${project.id}/buildings`, { ...v, code, nameEn: name.en, nameAr: name.ar })
     if (!r.ok) return r
-    const building = { id: r.data.id, code, name, sortOrder: 0, lowestFloor: v.lowestFloor as number | null, highestFloor: v.highestFloor as number | null, units: 0, available: 0, zone: spell(v.zone) }
+    const building = { id: r.data.id, code, name, sortOrder: 0, lowestFloor: v.lowestFloor as number | null, highestFloor: v.highestFloor as number | null, units: 0, available: 0, zone: spell(v.zone), deliveryYear: null, deliveryQuarter: null }
     setBuildings((list) => [...list, building])
     return { ok: true, data: building }
   }
@@ -161,7 +161,7 @@ function Preview({ plan, marks, url, project }: { plan: PlanDetails; marks: Mark
     <div className="plan-preview">
       <MasterplanMap highlighted={null} zone={zone} openZone={setZone} zoneWord={project.zoneWord} linkTo={(code) => `${w.home}/buildings/${ids.get(code)}`}
         plan={{ imageUrl: `${url}/files/${plan.fileId}`, width: plan.width, height: plan.height, borders: Object.entries(marks.borders).map(([zone, points]) => ({ zone, points })), shapes: Object.entries(marks.shapes).flatMap(([id, points]) => (codes.has(id) ? [{ buildingCode: codes.get(id)!, points }] : [])) }}
-        buildings={project.buildings.map((b) => ({ code: b.code, name: b.name, totalUnits: b.units, availableUnits: b.available, priceFrom: null, zone: b.zone }))} />
+        buildings={project.buildings.map((b) => ({ code: b.code, name: b.name, totalUnits: b.units, availableUnits: b.available, priceFrom: null, delivery: null, zone: b.zone, deliveryYear: null, deliveryQuarter: null }))} />
     </div>
   )
 }

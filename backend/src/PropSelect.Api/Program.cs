@@ -8,10 +8,12 @@ using Microsoft.EntityFrameworkCore;
 using PropSelect.Api;
 using PropSelect.Api.Endpoints;
 using PropSelect.Application.Branding;
+using PropSelect.Application.Brokers;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inventory;
+using PropSelect.Application.Links;
 using PropSelect.Application.Masterplans;
 using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
@@ -44,8 +46,14 @@ builder.Services.AddTrustedProxy(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitInquiry>();
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<WebsiteService>();
 builder.Services.AddScoped<ProjectPhotoService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<OverviewService>();
+builder.Services.AddScoped<LinkService>();
+builder.Services.AddScoped<BrokerAdminService>();
+builder.Services.AddScoped<BrokerService>();
 builder.Services.AddScoped<ZoneService>();
 builder.Services.AddScoped<FloorPlanService>();
 builder.Services.AddScoped<UnitImportService>();
@@ -54,6 +62,8 @@ builder.Services.AddScoped<FloorLayoutService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<CrmService>();
+builder.Services.AddScoped<UnitFeedService>();
+builder.Services.AddScoped<PriceChangeService>();
 builder.Services.AddScoped<PrivacyService>();
 builder.Services.AddScoped<BrandService>();
 
@@ -74,8 +84,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
-// Vector drawings are text and shrink a lot, which matters on phones. Other responses may hold private data and are left alone.
-builder.Services.AddResponseCompression(o => (o.EnableForHttps, o.MimeTypes) = (true, ["image/svg+xml"]));
+// Vector drawings and the list of all units are text and shrink a lot, which matters on phones. Other responses may hold private data and are left alone.
+builder.Services.AddResponseCompression(o => (o.EnableForHttps, o.MimeTypes) = (true, ["image/svg+xml", PublicProjectEndpoints.UnitList]));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
@@ -104,6 +114,7 @@ app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseResponseCompression();
+app.UseOwnAddresses();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 // The names of these files change with their content, so browsers may keep them.
@@ -120,6 +131,7 @@ app.MapPublicProjects();
 app.MapAccounts();
 app.MapWorkspaces();
 app.MapHealth();
+app.MapAddressCheck();
 app.MapWebApp();
 
 if (app.Environment.IsDevelopment())

@@ -1,23 +1,30 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using PropSelect.Application.Branding;
+using PropSelect.Application.Brokers;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
+using PropSelect.Application.Links;
 using PropSelect.Application.Masterplans;
 using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Infrastructure.Identity;
+using JsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace PropSelect.Api.Endpoints;
 
 public sealed record StatusInput(InquiryStatus Status);
-public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
+public sealed record TokenInput(string? Token);
+public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess, bool? InquiryAlerts);
 public sealed record DraftInput(int Version);
 public sealed record FloorShapesInput(string? RowVersion, IReadOnlyList<FloorShape>? Shapes);
 public sealed record FloorVisibleInput(string? RowVersion, bool Visible);
@@ -27,6 +34,7 @@ public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? S
 public sealed record DraftVersion(string? RowVersion);
 public sealed record PhotoOrder(IReadOnlyList<Guid>? Ids);
 public sealed record CreatedId(Guid Id);
+public sealed record CountView(int Count);
 public sealed record InvitationToken(string? Token);
 
 /// <summary>Signed-in API. Permissions are checked in the use cases, not here.</summary>
@@ -45,11 +53,17 @@ public static class WorkspaceEndpoints
         w.MapGet("/projects/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.GetAsync(id, ct));
         w.MapPut("/projects/{id:guid}", (Guid id, ProjectInput input, ProjectService s, CancellationToken ct) => s.UpdateAsync(id, input, ct));
         w.MapPost("/projects/{id:guid}/publish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, true, ct));
+        w.MapGet("/projects/{id:guid}/website", (Guid id, WebsiteService s, CancellationToken ct) => s.GetAsync(id, ct));
+        w.MapPut("/projects/{id:guid}/website", (Guid id, WebsiteInput input, WebsiteService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        w.MapPost("/projects/{id:guid}/website/check", (Guid id, WebsiteService s, CancellationToken ct) => s.CheckDomainAsync(id, ct)).RequireRateLimiting(AccountEndpoints.AccountRateLimit);
+        w.MapPost("/projects/{id:guid}/preview-link", (Guid id, WebsiteService s, CancellationToken ct) => s.OpenPreviewAsync(id, true, ct));
+        w.MapDelete("/projects/{id:guid}/preview-link", (Guid id, WebsiteService s, CancellationToken ct) => s.OpenPreviewAsync(id, false, ct));
         w.MapPost("/projects/{id:guid}/unpublish", (Guid id, ProjectService s, CancellationToken ct) => s.SetPublishedAsync(id, false, ct));
         w.MapPost("/projects/{id:guid}/payment-plans", (Guid id, PaymentPlanInput input, ProjectService s, CancellationToken ct) => s.AddPaymentPlanAsync(id, input, ct));
         w.MapDelete("/payment-plans/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.DeletePaymentPlanAsync(id, ct));
 
         w.MapPost("/projects/{id:guid}/buildings", async (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateBuildingAsync(id, input, ct)));
+        w.MapPut("/projects/{id:guid}/location", (Guid id, LocationInput input, ProjectService s, CancellationToken ct) => s.LocateAsync(id, input, ct));
         w.MapPut("/projects/{id:guid}/zones", (Guid id, ZoneBuildings input, ZoneService s, CancellationToken ct) => s.AssignAsync(id, input, ct));
         w.MapPost("/projects/{id:guid}/zones/rename", (Guid id, ZoneRename input, ZoneService s, CancellationToken ct) => s.RenameAsync(id, input, ct));
         w.MapGet("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.GetBuildingAsync(id, ct));
@@ -74,6 +88,13 @@ public static class WorkspaceEndpoints
             await using var stream = Open(file, MaxImportBytes);
             return await s.ImportAsync(id, stream, file.FileName, token, ct);
         });
+        import.MapPost("/headings", async (Guid id, IFormFile file, UnitImportService s, CancellationToken ct) =>
+        {
+            await using var stream = Open(file, MaxImportBytes);
+            return await s.ReadHeadingsAsync(id, stream, ct);
+        });
+        import.MapPut("/headings", (Guid id, HeadingsInput input, UnitImportService s, CancellationToken ct) => s.MatchHeadingsAsync(id, input, ct));
+        import.MapPost("/missing", (Guid id, CreateMissingInput input, UnitImportService s, CancellationToken ct) => s.CreateMissingAsync(id, input, ct));
 
         var plan = w.MapGroup("/projects/{id:guid}/masterplan");
         plan.MapGet("/", (Guid id, MasterplanService s, CancellationToken ct) => s.GetAsync(id, ct));
@@ -88,9 +109,14 @@ public static class WorkspaceEndpoints
 
         var photos = w.MapGroup("/projects/{id:guid}/photos");
         photos.MapGet("/{fileId:guid}", async (Guid id, Guid fileId, ProjectPhotoService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
-        photos.MapPost("/", async (Guid id, IFormFile file, ProjectPhotoService s, CancellationToken ct) => await s.AddAsync(id, await ReadDrawingAsync(file, ct), ct))
+        photos.MapPost("/", async (Guid id, IFormFile file, [FromForm] string details, ProjectPhotoService s, IOptions<JsonOptions> json, CancellationToken ct) =>
+                await s.AddAsync(id, await ReadDrawingAsync(file, ct), Details(details, json.Value), ct))
             .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         photos.MapPut("/order", (Guid id, PhotoOrder input, ProjectPhotoService s, CancellationToken ct) => s.ReorderAsync(id, input.Ids, ct));
+        photos.MapPut("/{photoId:guid}", (Guid id, Guid photoId, PhotoInput input, ProjectPhotoService s, CancellationToken ct) => s.DescribeAsync(id, photoId, input, ct));
+        w.MapPost("/projects/{id:guid}/spots", async (Guid id, SpotInput input, ProjectPhotoService s, CancellationToken ct) => new CreatedId(await s.AddSpotAsync(id, input, ct)));
+        w.MapPut("/spots/{id:guid}", (Guid id, SpotInput input, ProjectPhotoService s, CancellationToken ct) => s.ChangeSpotAsync(id, input, ct));
+        w.MapDelete("/spots/{id:guid}", (Guid id, ProjectPhotoService s, CancellationToken ct) => s.DeleteSpotAsync(id, ct));
         photos.MapDelete("/{photoId:guid}", (Guid id, Guid photoId, ProjectPhotoService s, CancellationToken ct) => s.DeleteAsync(id, photoId, ct));
 
         var floors = w.MapGroup("/buildings/{id:guid}/floor-drawings");
@@ -116,9 +142,24 @@ public static class WorkspaceEndpoints
         w.MapPost("/buildings/{id:guid}/units", async (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitAsync(id, input, ct)));
         w.MapPut("/units/{id:guid}", (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitAsync(id, input, ct));
         w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
+        w.MapPut("/units/{id:guid}/reservation", (Guid id, ReservationInput input, ReservationService s, CancellationToken ct) => s.SetAsync(id, input, ct));
+        w.MapPost("/units/{id:guid}/release", (Guid id, ReleaseInput input, ReservationService s, CancellationToken ct) => s.ReleaseAsync(id, input.Version, ct));
+        w.MapGet("/overview", (OverviewService s, CancellationToken ct) => s.GetAsync(ct));
+        w.MapGet("/reservations", (ReservationService s, CancellationToken ct) => s.ListAsync(ct));
+        w.MapPost("/reservations/asks/{id:guid}/decline", (Guid id, ReservationService s, CancellationToken ct) => s.DeclineAsync(id, ct));
+        w.MapGet("/reservations/people", (ReservationService s, CancellationToken ct) => s.PeopleAsync(ct));
+        w.MapGet("/reservations/ending-count", async (ReservationService s, CancellationToken ct) => new CountView(await s.CountEndingAsync(ct)));
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
 
-        w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(Status<InquiryStatus>(status), page ?? 1, ct));
+        w.MapGet("/projects/{id:guid}/links", (Guid id, LinkService s, CancellationToken ct) => s.ListAsync(id, ct));
+        w.MapPost("/projects/{id:guid}/links", async (Guid id, LinkInput input, LinkService s, CancellationToken ct) => new CreatedId(await s.CreateAsync(id, input, ct)));
+        w.MapPut("/links/{id:guid}", (Guid id, LinkInput input, LinkService s, CancellationToken ct) => s.ChangeAsync(id, input, ct));
+        w.MapDelete("/links/{id:guid}", (Guid id, LinkService s, CancellationToken ct) => s.DeleteAsync(id, ct));
+
+        w.MapGet("/inquiries", (string? status, bool? released, Guid? unit, bool? mine, bool? due, string? find, int? page, InquiryInbox s, CancellationToken ct) =>
+            s.ListAsync(new(Status<InquiryStatus>(status), released ?? false, unit, mine ?? false, due ?? false, find), page ?? 1, ct));
+        w.MapGet("/inquiries/people", (InquiryInbox s, CancellationToken ct) => s.PeopleAsync(ct));
+        w.MapPut("/inquiries/{id:guid}/follow-up", (Guid id, FollowUpInput input, InquiryInbox s, CancellationToken ct) => s.FollowUpAsync(id, input, ct));
         w.MapGet("/inquiries/new-count", (InquiryInbox s, CancellationToken ct) => s.CountNewAsync(ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
 
@@ -148,12 +189,48 @@ public static class WorkspaceEndpoints
         calls.MapGet("/teams", (CrmService s, CancellationToken ct) => s.ListTeamsAsync(ct));
         calls.MapPut("/settings", (CrmSettingsInput input, CrmService s, CancellationToken ct) => s.ChangeSettingsAsync(input, ct));
 
+        odoo.MapGet("/models", (UnitFeedService s, CancellationToken ct) => s.ListModelsAsync(ct)).RequireRateLimiting(ImportLimit);
+        odoo.MapGet("/models/{model}/fields", (string model, UnitFeedService s, CancellationToken ct) => s.ListFieldsAsync(model, ct)).RequireRateLimiting(ImportLimit);
+        odoo.MapGet("/models/{model}/fields/{field}/values", (string model, string field, UnitFeedService s, CancellationToken ct) => s.ListValuesAsync(model, field, ct)).RequireRateLimiting(ImportLimit);
+        var feed = w.MapGroup("/projects/{id:guid}/odoo-units");
+        feed.MapGet("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.GetAsync(id, ct));
+        feed.MapPut("/", (Guid id, FeedInput input, UnitFeedService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        feed.MapDelete("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.DeleteAsync(id, ct));
+        feed.MapPut("/run", (Guid id, FeedRunInput input, UnitFeedService s, CancellationToken ct) => s.RunAsync(id, input, ct));
+        feed.MapPost("/preview", (Guid id, UnitFeedService s, CancellationToken ct) => s.PreviewAsync(id, ct)).RequireRateLimiting(ImportLimit);
+        feed.MapPost("/import", (Guid id, TokenInput input, UnitFeedService s, CancellationToken ct) => s.ImportAsync(id, input.Token, ct)).RequireRateLimiting(ImportLimit);
+
+        var prices = w.MapGroup("/projects/{id:guid}/price-changes");
+        prices.MapGet("/", (Guid id, PriceChangeService s, CancellationToken ct) => s.ListAsync(id, ct));
+        prices.MapPost("/preview", (Guid id, PriceChangeInput input, PriceChangeService s, CancellationToken ct) => s.PreviewAsync(id, input, ct));
+        prices.MapPost("/", (Guid id, PriceChangeInput input, PriceChangeService s, CancellationToken ct) => s.ApplyAsync(id, input, ct));
+        w.MapDelete("/price-changes/{id:guid}", (Guid id, PriceChangeService s, CancellationToken ct) => s.CancelAsync(id, ct));
+
         w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
             .RequireRateLimiting(AccountEndpoints.AccountRateLimit); // Each one sends an email.
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
-        w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, ct));
+        w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, input.InquiryAlerts, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
+        var brokers = w.MapGroup("/brokers");
+        brokers.MapGet("/", (BrokerAdminService s, CancellationToken ct) => s.GetAsync(ct));
+        brokers.MapPost("/invitations", async (BrokerInvitationInput input, BrokerAdminService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
+            .RequireRateLimiting(AccountEndpoints.AccountRateLimit);
+        brokers.MapDelete("/{id:guid}", (Guid id, BrokerAdminService s, CancellationToken ct) => s.RemoveAsync(id, ct));
+        brokers.MapPut("/{id:guid}/whatsapp", (Guid id, WhatsAppInput input, BrokerAdminService s, CancellationToken ct) => s.SetWhatsAppAsync(id, input.WhatsApp, ct));
+        brokers.MapPut("/{id:guid}/projects/{projectId:guid}", (Guid id, Guid projectId, BrokerSwitches input, BrokerAdminService s, CancellationToken ct) => s.SetAccessAsync(id, projectId, input, ct));
+        brokers.MapDelete("/{id:guid}/projects/{projectId:guid}", (Guid id, Guid projectId, BrokerAdminService s, CancellationToken ct) => s.CloseProjectAsync(id, projectId, ct));
+
+        // The broker's own pages. Everything above refuses them.
+        var own = w.MapGroup("/broker");
+        own.MapGet("/", (BrokerService s, CancellationToken ct) => s.GetAsync(ct));
+        own.MapPut("/whatsapp", (WhatsAppInput input, BrokerService s, CancellationToken ct) => s.SetWhatsAppAsync(input.WhatsApp, ct));
+        own.MapGet("/projects/{id:guid}", (Guid id, BrokerService s, CancellationToken ct) => s.GetProjectAsync(id, ct));
+        own.MapGet("/projects/{id:guid}/plan/{fileId:guid}", async (Guid id, Guid fileId, BrokerService s, CancellationToken ct) => new DrawingResult(await s.GetPlanFileAsync(id, fileId, ct), isPublic: false));
+        own.MapGet("/buyers", (int? page, BrokerService s, CancellationToken ct) => s.GetBuyersAsync(page ?? 1, ct));
+        own.MapPost("/units/{id:guid}/ask", (Guid id, AskInput input, BrokerService s, CancellationToken ct) => s.AskAsync(id, input.Note, ct));
+        own.MapDelete("/asks/{id:guid}", (Guid id, BrokerService s, CancellationToken ct) => s.WithdrawAsync(id, ct));
+
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }
 
@@ -162,6 +239,19 @@ public static class WorkspaceEndpoints
         value is null ? null
         : Enum.TryParse<T>(value, ignoreCase: true, out var status) && Enum.IsDefined(status) ? status
         : throw new InvalidInputException("status", "invalid");
+
+    /// <summary>Sent beside the file, in the same form as when a photo's details are changed later.</summary>
+    private static PhotoInput Details(string json, JsonOptions options)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<PhotoInput>(json, options.SerializerOptions) ?? throw new InvalidInputException("details", "invalid");
+        }
+        catch (JsonException)
+        {
+            throw new InvalidInputException("details", "invalid");
+        }
+    }
 
     private static async Task<byte[]> ReadDrawingAsync(IFormFile file, CancellationToken ct)
     {

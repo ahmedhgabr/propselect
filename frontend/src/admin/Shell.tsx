@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { inquiriesChangedEvent, useLoad, type Failure, type Load } from './api.ts'
+import { waitingChangedEvent, useLoad, type Failure, type Load } from './api.ts'
 import { useAdmin } from './messages.ts'
 import { useSession, useTitle, useWorkspace } from './session.ts'
 import type { Permission } from './types.ts'
@@ -21,23 +21,24 @@ export function TopBar({ children }: { children?: ReactNode }) {
   )
 }
 
-/** How many inquiries nobody has handled yet. Checked again on every page and when someone returns to the tab. */
-function NewInquiries() {
-  const { a, number } = useAdmin()
+/** A count that waits for someone. Checked again on every page and when someone returns to the tab. */
+function Waiting({ path, label }: { path: string; label: (n: string) => string }) {
+  const { number } = useAdmin()
   const { pathname } = useLocation()
-  const { data, reload } = useLoad<{ count: number }>(`${useWorkspace().api}/inquiries/new-count`)
+  const { data, reload } = useLoad<{ count: number; attention?: number }>(`${useWorkspace().api}/${path}`)
   useEffect(reload, [pathname, reload])
   useEffect(() => {
     window.addEventListener('focus', reload)
-    window.addEventListener(inquiriesChangedEvent, reload)
+    window.addEventListener(waitingChangedEvent, reload)
     return () => {
       window.removeEventListener('focus', reload)
-      window.removeEventListener(inquiriesChangedEvent, reload)
+      window.removeEventListener(waitingChangedEvent, reload)
     }
   }, [reload])
-  if (!data?.count) return null
-  const shown = data.count > 99 ? `${number(99)}+` : number(data.count)
-  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {a.newInquiries(number(data.count))}</span></span>
+  const count = data?.attention ?? data?.count
+  if (!count) return null
+  const shown = count > 99 ? `${number(99)}+` : number(count)
+  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {label(number(count))}</span></span>
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -47,9 +48,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   type Page = [path: string, label: string, permission: Permission]
   const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
-  const daily = allowed([['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries']])
+  const daily = allowed([['broker', a.myProjects, 'workAsBroker'], ['projects', a.projects, 'view'], ['overview', a.overview, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
   const settings = allowed([
-    ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
+    ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['brokers', a.brokers, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ])
   const open = pathname.slice(w.home.length + 1).split('/')[0]
   const here = open === 'buildings' ? 'projects' : open // Buildings belong to a project, whatever their address.
@@ -64,7 +65,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <button onClick={session.signOut}>{a.signOut}</button>
       </TopBar>
       <nav className="tabs" aria-label={a.menu}>
-        {daily.map(([path, label]) => tab(path, <>{label}{path === 'inquiries' && <NewInquiries />}</>, path === here))}
+        {daily.map(([path, label]) => tab(path, <>{label}{path === 'inquiries' && <Waiting path="inquiries/new-count" label={a.newInquiries} />}{path === 'reservations' && <Waiting path="reservations/ending-count" label={a.endingSoon} />}</>, path === here))}
         {settings.length > 0 && tab(settings[0][0], a.settings, inSettings, 'settings')}
       </nav>
       {inSettings && settings.length > 1 && (

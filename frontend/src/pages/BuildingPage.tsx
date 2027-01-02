@@ -1,18 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../api/client.ts'
-import type { BuildingView, ProjectView, Unit } from '../api/types.ts'
+import { useProject, useProjectData } from '../api/client.ts'
+import type { BuildingView, Unit } from '../api/types.ts'
+import { Filters } from '../components/Filters.tsx'
 import { Layout } from '../components/Layout.tsx'
+import { OfferLine } from '../components/OfferLine.tsx'
+import { Photos } from '../components/Photos.tsx'
+import { SaveButton } from '../components/SaveButton.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { FloorMap } from '../masterplan/FloorMap.tsx'
-
-const priceStep = 100_000
+import { readSearch, search as find, searchForProject } from '../search.ts'
 
 export function BuildingPage() {
   const { slug = '', building = '' } = useParams()
-  const { t, text, money, number, floorName } = useLanguage()
+  const { t, text, money, number, date, delivery, floorName } = useLanguage()
   // Filters live in the address, so a filtered view can be shared and survives going back.
   const [params, setParams] = useSearchParams()
   const list = useRef<HTMLElement>(null)
@@ -24,14 +27,15 @@ export function BuildingPage() {
     // On a phone the drawing is below the floors.
     if (matchMedia('(max-width: 899px)').matches) list.current?.querySelector('.floor-map')?.scrollIntoView({ block: 'start' })
   }, [asked])
-  const project = useProjectData<ProjectView>(slug)
+  const project = useProject(slug)
   const result = useProjectData<BuildingView>(slug, 'buildings', building)
   if (project.state !== 'ready') return <PageStatus result={project} />
   if (result.state !== 'ready') return <PageStatus result={result} />
   const b = result.data
 
+  const query = params.size ? `?${params}` : ''
   // A villa is a single home with nothing to choose between.
-  if (b.floors.length === 0 && b.units.length === 1) return <Navigate to={`/p/${slug}/${b.code}/${b.units[0].number}`} replace />
+  if (b.floors.length === 0 && b.units.length === 1) return <Navigate to={`/p/${slug}/${b.code}/${b.units[0].number}${query}`} replace />
 
   const zone = project.data.buildings.find((x) => x.code === b.code)?.zone
   const set = (key: string, value: string | null) =>
@@ -44,25 +48,16 @@ export function BuildingPage() {
 
   const floor = asked !== null && b.floors.includes(Number(asked)) ? Number(asked) : null
   const drawing = b.floorDrawings.find((d) => d.floor === (b.floors.length === 1 ? b.floors[0] : floor))
-  const beds = params.get('beds')
-  const max = params.get('max')
+  const search = readSearch(params)
   const onlyAvailable = params.get('available') === '1'
-  const prices = b.units.flatMap((u) => (u.price === null ? [] : [u.price]))
-  const low = Math.ceil(Math.min(...prices) / priceStep) * priceStep
-  const high = Math.ceil(Math.max(...prices) / priceStep) * priceStep
-  const bedroomChoices = [...new Set(b.units.map((u) => u.bedrooms))].sort((x, y) => x - y)
-
-  const matches = (u: Unit) =>
-    (floor === null || u.floor === floor) &&
-    (beds === null || u.bedrooms === Number(beds)) &&
-    (max === null || (u.price !== null && u.price <= Number(max))) &&
-    (!onlyAvailable || u.status === 'available')
-  const units = b.units.filter(matches)
+  const matches = (u: Unit) => (floor === null || u.floor === floor) && (!onlyAvailable || u.status === 'available')
+  const units = find(b.units.filter(matches), search, b.plans)
 
   return (
-    <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}` }, ...(b.zone && zone ? [{ label: text(b.zone), to: `/p/${slug}?zone=${encodeURIComponent(zone)}` }] : [])]}>
+    <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(b.zone && zone ? [{ label: text(b.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]}>
       <div className="intro">
         <h1>{text(b.name)}</h1>
+        {b.delivery && <p>{t.delivery}: {delivery(b.delivery)}</p>}
       </div>
       <div className="split">
         <section className="elevation" aria-labelledby="floors">
@@ -94,51 +89,41 @@ export function BuildingPage() {
           {drawing && (
             <div className="floor-map">
               <h2>{floorName(drawing.floor)}</h2>
-              <FloorMap key={drawing.floor} drawing={drawing} units={b.units} linkTo={(n) => `/p/${slug}/${b.code}/${n}`} fits={(n) => units.some((u) => u.number === n)} />
+              <FloorMap key={drawing.floor} drawing={drawing} units={b.units} linkTo={(n) => `/p/${slug}/${b.code}/${n}${query}`} fits={(n) => units.some((u) => u.number === n)} />
               <p className="key" aria-hidden="true">{(['available', 'reserved', 'sold'] as const).map((s) => <span key={s}><i className={s} />{t[s]}</span>)}</p>
               <p className="muted small">{t.floorTap}</p>
             </div>
           )}
           <h2 id="units">{t.units} <span className="muted">({units.length})</span></h2>
-          <div className="filters">
-            <label>
-              {t.bedrooms}
-              <select value={beds ?? ''} onChange={(e) => set('beds', e.target.value || null)}>
-                <option value="">{t.any}</option>
-                {bedroomChoices.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            {prices.length > 0 && high > low && (
-              <label className="grow">
-                <span>{t.maxPrice}: <b>{max === null ? t.any : money(Number(max), b.currency)}</b></span>
-                <input type="range" min={low} max={high} step={priceStep} value={max ?? high}
-                  onChange={(e) => set('max', Number(e.target.value) >= high ? null : e.target.value)} />
-              </label>
-            )}
+          <Filters units={b.units} plans={b.plans} currency={b.currency} search={search} set={set}>
             <label className="check">
               <input type="checkbox" checked={onlyAvailable} onChange={(e) => set('available', e.target.checked ? '1' : null)} />
               {t.onlyAvailable}
             </label>
-          </div>
+          </Filters>
           {units.length === 0 ? (
             <p>{t.noMatches} <button className="link" onClick={() => setParams({}, { replace: true })}>{t.clearFilters}</button></p>
           ) : (
             <ul className="units">
               {units.map((u) => (
                 <li key={u.number}>
-                  <Link to={`/p/${slug}/${b.code}/${u.number}`} className={u.status}>
+                  <Link to={`/p/${slug}/${b.code}/${u.number}${query}`} className={u.status}>
                     <strong>{t.unit} {u.number}</strong>
                     <StatusTag status={u.status} />
                     <span>{text(u.type)}{u.floor !== null && ` · ${floorName(u.floor)}`}</span>
                     <span>{number(u.area)} {t.sqm}</span>
                     {u.status === 'available' && <b>{u.price === null ? t.priceOnRequest : money(u.price, b.currency)}</b>}
+                    {u.offer && <OfferLine offer={u.offer} currency={b.currency} />}
                   </Link>
+                  <SaveButton slug={slug} building={b.code} number={u.number} name={`${t.unit} ${u.number}`} />
                 </li>
               ))}
             </ul>
           )}
         </section>
       </div>
+      {b.photos.length > 0 && <Photos photos={b.photos} name={text(b.name)} title={t.photos} />}
+      {b.progress.length > 0 && <Photos photos={b.progress} name={text(b.name)} title={t.progress} about={<p className="muted">{t.progressAt}: {date(b.progress[0].takenOn!)}</p>} />}
     </Layout>
   )
 }

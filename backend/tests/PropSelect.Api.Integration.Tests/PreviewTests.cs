@@ -63,7 +63,7 @@ public sealed class PreviewTests : IDisposable
         Assert.Equal("summary", Tag(plain, "twitter:card"));
 
         await DescribeAsync(w, x, "Project", "Homes by\nthe park. " + new string('a', 150) + " " + new string('b', 150), "بيوت بجوار الحديقة.");
-        (await w.Http.PostAsync($"{w.Root}/projects/{x.Project}/photos", new MultipartFormDataContent { { new ByteArrayContent(PhotoTests.Picture(1500, 1000)), "file", "a.jpg" } })).EnsureSuccessStatusCode();
+        (await w.Http.PostAsync($"{w.Root}/projects/{x.Project}/photos", new MultipartFormDataContent { { new ByteArrayContent(PhotoTests.Picture(1500, 1000)), "file", "a.jpg" }, { new StringContent("{\"kind\":\"render\"}"), "details" } })).EnsureSuccessStatusCode();
 
         var english = await OpenAsync($"/p/{x.Slug}?lang=en");
         Assert.Contains("<title>Project</title>", english);

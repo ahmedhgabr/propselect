@@ -33,8 +33,11 @@ public class PhotoTests(ApiFixture api)
         return [.. jpeg[..2], 0xFF, 0xE1, (byte)((data.Length + 2) >> 8), (byte)(data.Length + 2), .. data, .. jpeg[2..]];
     }
 
-    private static Task<HttpResponseMessage> AddAsync(Workspace w, Guid project, byte[] file) =>
-        w.Http.PostAsync($"{w.Root}/projects/{project}/photos", new MultipartFormDataContent { { new ByteArrayContent(file), "file", "photo.jpg" } });
+    private static Task<HttpResponseMessage> AddAsync(Workspace w, Guid project, byte[] file, object? details = null) =>
+        w.Http.PostAsync($"{w.Root}/projects/{project}/photos", new MultipartFormDataContent
+        {
+            { new ByteArrayContent(file), "file", "photo.jpg" }, { new StringContent(JsonSerializer.Serialize(details ?? new { kind = "render" })), "details" },
+        });
 
     private static async Task<List<JsonElement>> PhotosAsync(Workspace w, Guid project) =>
         [.. (await w.GetAsync($"/projects/{project}")).GetProperty("photos").EnumerateArray()];
@@ -150,5 +153,84 @@ public class PhotoTests(ApiFixture api)
         }
         (await SetAsync("", null)).EnsureSuccessStatusCode();
         Assert.Equal(JsonValueKind.Null, (await PublicAsync(x.Slug)).GetProperty("description").ValueKind);
+    }
+
+    private static async Task<HttpStatusCode> AddStatusAsync(Workspace w, Guid project, object details) => (await AddAsync(w, project, Picture(300, 200), details)).StatusCode;
+
+    [Fact]
+    public async Task Progress_places_buildings_and_types_each_show_their_own_labelled_pictures()
+    {
+        var (w, x) = await NewAsync();
+        var before = await PublicAsync(x.Slug);
+        Assert.Equal((JsonValueKind.Null, false), (before.GetProperty("progressAt").ValueKind, before.GetProperty("hasSpots").GetBoolean()));
+        var spot = await w.CreateAsync($"/projects/{x.Project}/spots", new { nameEn = "Gate", nameAr = "البوابة", x = 0.25, y = 0.5, direction = 90 });
+        await w.CreateAsync($"/projects/{x.Project}/spots", new { nameEn = "Unused", nameAr = "فارغ" });
+        foreach (var details in new object[]
+        {
+            new { kind = "real", takenOn = "2026-03-01", isProgress = true, spotId = spot },
+            new { kind = "real", takenOn = "2026-11-05", isProgress = true, spotId = spot, buildingId = x.Building, noteEn = "Roof poured", noteAr = "صب السقف" },
+            new { kind = "render", spotId = spot },
+            new { kind = "render", buildingId = x.Building },
+            new { kind = "render", unitTypeId = x.Type, takenOn = "2026-01-01" }, // The date of a render is not kept.
+        }) Assert.Equal(HttpStatusCode.OK, await AddStatusAsync(w, x.Project, details));
+
+        var project = await PublicAsync(x.Slug);
+        Assert.Equal(("2026-11-05", true, 1), (project.GetProperty("progressAt").GetString(), project.GetProperty("hasSpots").GetBoolean(), project.GetProperty("photos").GetArrayLength()));
+        var progress = await PublicAsync(x.Slug + "/progress");
+        static string Days(JsonElement photos) => string.Join(" ", photos.EnumerateArray().Select(p => p.GetProperty("takenOn").GetString()));
+        Assert.Equal("2026-11-05 2026-03-01", Days(progress.GetProperty("photos")));
+        Assert.Equal(("B1", "Roof poured"), (progress.GetProperty("photos")[0].GetProperty("buildingCode").GetString(), progress.GetProperty("photos")[0].GetProperty("note").GetProperty("en").GetString()));
+        var place = progress.GetProperty("spots").EnumerateArray().Single();
+        Assert.Equal(("2026-03-01 2026-11-05", 1, 90), (Days(place.GetProperty("photos")), place.GetProperty("renders").GetArrayLength(), place.GetProperty("direction").GetInt32()));
+        var building = await PublicAsync(x.Slug + "/buildings/B1");
+        Assert.Equal((1, "2026-11-05"), (building.GetProperty("photos").GetArrayLength(), Days(building.GetProperty("progress"))));
+        var type = (await PublicAsync(x.Slug + "/buildings/B1/units/101")).GetProperty("photos").EnumerateArray().Single();
+        Assert.Equal(("render", JsonValueKind.Null), (type.GetProperty("kind").GetString(), type.GetProperty("takenOn").ValueKind));
+        Assert.Equal(HttpStatusCode.OK, (await Workspace.Browser(api).GetAsync(type.GetProperty("largeUrl").GetString())).StatusCode);
+
+        // Without its place, a picture stays.
+        Assert.Equal(HttpStatusCode.OK, await w.StatusAsync("DELETE", $"/spots/{spot}"));
+        progress = await PublicAsync(x.Slug + "/progress");
+        Assert.Equal((2, 0), (progress.GetProperty("photos").GetArrayLength(), progress.GetProperty("spots").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task A_picture_needs_a_label_that_makes_sense()
+    {
+        var (w, x) = await NewAsync();
+        var (_, other) = await NewAsync();
+        async Task<string> RefusedAsync(object details)
+        {
+            var r = await AddAsync(w, x.Project, Picture(300, 200), details);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            return string.Join(" ", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateObject().Select(e => $"{e.Name}:{e.Value[0]}"));
+        }
+        Assert.Equal("kind:required", await RefusedAsync(new { }));
+        Assert.Equal("takenOn:required", await RefusedAsync(new { kind = "real" }));
+        Assert.Equal("takenOn:date", await RefusedAsync(new { kind = "real", takenOn = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd") }));
+        Assert.Equal("kind:progressReal", await RefusedAsync(new { kind = "render", isProgress = true }));
+        Assert.Equal("noteAr:required", await RefusedAsync(new { kind = "render", noteEn = "Only English" }));
+        Assert.Equal("buildingId:invalid", await RefusedAsync(new { kind = "render", buildingId = other.Building }));
+        Assert.Equal("unitTypeId:invalid", await RefusedAsync(new { kind = "render", unitTypeId = other.Type }));
+        Assert.Equal("unitTypeId:invalid", await RefusedAsync(new { kind = "render", unitTypeId = x.Type, buildingId = x.Building }));
+        Assert.Equal("details:invalid", await RefusedAsync("nonsense"));
+        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("POST", $"/projects/{x.Project}/spots", new { nameEn = "A", nameAr = "أ", x = 0.5 }));
+        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("POST", $"/projects/{x.Project}/spots", new { nameEn = "A", nameAr = "أ", x = 0.5, y = 1.5 }));
+    }
+
+    [Fact]
+    public async Task A_picture_can_move_and_goes_with_its_building()
+    {
+        var (w, x) = await NewAsync();
+        for (var i = 0; i < 2; i++) (await AddAsync(w, x.Project, Picture(300, 200))).EnsureSuccessStatusCode();
+        var ids = (await PhotosAsync(w, x.Project)).ConvertAll(p => p.GetProperty("id").GetGuid());
+        var house = await w.CreateAsync($"/projects/{x.Project}/buildings", Workspace.BuildingBody("V1", null, null));
+        (await w.SendAsync("PUT", $"/projects/{x.Project}/photos/{ids[0]}", new { kind = "real", takenOn = "2026-05-01", buildingId = house })).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await PublicAsync(x.Slug)).GetProperty("photos").GetArrayLength());
+        // Only pictures that are shown together have an order.
+        Assert.Equal(HttpStatusCode.Conflict, await w.StatusAsync("PUT", $"/projects/{x.Project}/photos/order", new { ids }));
+        Assert.Equal(HttpStatusCode.OK, await w.StatusAsync("PUT", $"/projects/{x.Project}/photos/order", new { ids = new[] { ids[1] } }));
+        Assert.Equal(HttpStatusCode.OK, await w.StatusAsync("DELETE", $"/buildings/{house}"));
+        Assert.Equal(ids[1], (await PhotosAsync(w, x.Project)).Single().GetProperty("id").GetGuid());
     }
 }

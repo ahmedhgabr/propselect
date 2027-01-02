@@ -12,7 +12,11 @@ Api ──► Infrastructure ──► Application ──► Domain
 
 ## Public access
 
-`PublishedProjects()` in `PublicProjectQueries.cs` is the only route from an anonymous request to a project. It requires a published project and an active tenant. Any new public query must start there.
+`PublishedProjects()` in `PublicProjectQueries.cs` is the only route from an anonymous request to a project. It requires a published project and an active tenant. The one exception is `Visible()` in the same file, which also lets in the project whose `PreviewKey` came with the request (`PreviewPass`). Any new public query must start there.
+
+## Project search
+
+The project page loads `GET /units` and filters it in the browser. `frontend/src/search.ts` holds the rules, shared with the building page: what fits, the order, and how the filters move between the pages in their addresses. The map gets only the number of matches per building.
 
 ## Signed-in access
 
@@ -23,13 +27,14 @@ Four independent layers keep workspaces apart:
 3. A query filter limits every tenant-owned table to the current workspace, and returns nothing if there is none. Saving another workspace's record throws.
 4. Foreign keys that include `TenantId` reject cross-workspace links.
 
-Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in, setup and the background CRM sender use it, so review any new use closely.
+Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in, setup and the background jobs use it, so review any new use closely.
 
 | | Owner | Administrator | Project manager | Sales manager | Viewer |
 |---|---|---|---|---|---|
 | View projects and units | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Edit projects, buildings, units | ✓ | ✓ | ✓ | | |
 | Change prices and status | ✓ | ✓ | ✓ | ✓ | |
+| Reserve units, share named links | ✓ | ✓ | ✓ | ✓ | |
 | Inquiries | ✓ | ✓ | | ✓ | |
 | Team, branding, change history and Odoo | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
@@ -37,17 +42,47 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 
 Import access is stored on the membership, apart from the role: `None`, `Offers` (price and status of existing units) or `Everything`. Project managers start with `Everything`, sales managers and viewers with `None`. Every import, of any kind, starts with `context.DemandImport()` and must keep to the level it returns.
 
+## Overview and follow-up
+
+`OverviewService` adds up units in the database and requests in memory, without reading any buyer's details. Weeks start on Sunday in Cairo time. Values are list prices, because the price a unit was finally sold for isn't recorded.
+
+A request has one owner, one note and one day to follow up. The note stays out of the change history, and brokers never get it. For a request that reached Odoo the page offers no follow-up, so that it happens in one place.
+
+## Brokers
+
+A broker is a membership with the role `Broker` and the single permission `WorkAsBroker`, so every page of the team refuses them. What they may do is in `BrokerAccess`, one row for each project opened to them, with five separate switches: see the plan and availability, see prices, share their own link, ask for reservations, see buyers from their link.
+
+- `BrokerService` is the only code that answers a broker. It starts from their own `BrokerAccess` rows and published projects, and leaves out every value that a switch hides. Switches are read on every request, so a change takes effect at once.
+- Their link is an ordinary `SourceLink` that carries the broker. `BrokerAdminService.SyncLinkAsync` switches it on only while they have the switch and a WhatsApp number.
+- They see a buyer's details only if the page told that buyer so (`Inquiry.SharedWithBroker`) and the switch is still on.
+- Asking for a unit changes nothing about it. A `ReservationAsk` waits until someone on the team reserves the unit or declines.
+
 ## Excel import
 
 `UnitImportService` compares the file with the project and returns every change plus a token. The token is a hash of the outcome and the versions of the units it changes. Importing sends the file and token back, and the service compares again. A different token means the file or the data changed, so nothing is saved. A change that lands between that check and the save is caught by `rowversion` and unique indexes.
 
 `UnitSheet` holds the accepted column names, status names and number formats. Add new ones from real files there.
 
+A project remembers what its own headings mean (`Project.SheetHeadings`), and those win over the built-in names. Buildings, floors and types that the project lacks are listed in the preview. A person chooses which to create, and the file is compared again.
+
 Files are untrusted. The unpacked size is measured before parsing, saved formula results are read but never calculated, and at most two files are processed at once.
+
+## Units from Odoo
+
+`UnitFeed` holds what one project's units look like in Odoo: the model, the field that tells projects apart, the matched fields and the meaning of each status. `UnitFeedService` lays the records out as a sheet and hands them to `UnitImportService`, so both sources follow the same rules.
+
+- A person checks and imports the first time. Only then can Odoo be put in charge, and changing the matching ends that.
+- In charge means: `UnitSchedule` reads on time and changes the prices and statuses of units that exist. New units wait for a person. Units missing from Odoo are reported, never deleted or changed.
+- `ManagedFields` names what Odoo holds. Every service that changes a price or status asks it first, including Excel, price changes and reservations.
+- If a reading fails, units keep their last values, and buyers see the date of the last good reading. The team is emailed once, after the second failure in a row. An empty answer counts as a failure, because it usually means the matching broke.
+
+## Price changes
+
+`PriceChangeService` shows every old and new price before saving, with a token like the import's. Only units that are available or not for sale change, and results are rounded to a whole unit of currency. A planned change is worked out again on its day from the prices of that day. `UnitSchedule` carries it out after midnight in Cairo.
 
 ## Change history
 
-Entries are saved in the same transaction as the change. They never contain buyers' details. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
+Entries are saved in the same transaction as the change. They never contain buyers' details. An entry without a user was made by Odoo's scheduled reading. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
 
 ## Masterplan
 
@@ -72,6 +107,10 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 **Floor drawings.** `FloorLayoutService` keeps one drawing per floor, with a shape per unit. The editor is the masterplan's (`PlanEditor`), with units in place of buildings. Copying a floor reuses its stored file; `floorMatch.ts` suggests which unit goes where, and the server accepts only matches whose units are still on those floors. Buyers get shapes only of units that are for sale and still on that floor, and the colour always comes from the unit's status.
 
 **Photos and logos** go through the same reader. Each photo is stored twice: a JPEG of at most 1,200 pixels and about 300 KB for the page and for link previews, and a WebP of at most 2,400 pixels for full screen. Logos keep their transparent parts.
+
+**Progress.** A photo is a progress photo or belongs to the project, a building or a unit type. A place (`PhotoSpot`) groups pictures taken from the same point, so `SpotViewer` can step through the days and lay a render over the real photo. Progress is its own request, made only when the project has some.
+
+**Saved units.** `shortlist.ts` keeps a buyer's list in the browser, one per project. The list page has the project's address with `?saved`, or `?u=A1/101&u=…` for a list someone shared, so it can't clash with a building's address. It reads the same unit list as the search, and so always shows current prices. `?offer` on a unit's page shows it as a sheet to print; the browser makes the PDF.
 
 **Finding buildings.** A click first looks for an outline in the file (`outline.ts`). If there is none, as in a picture, `trace.ts` finds the area of similar colour around the click, closes thin lines, ignores printed numbers, and turns its edge into corners. It runs in the browser on a small part of the drawing. Shapes that are too large, long or ragged for a building are refused. Once three buildings are marked, so is anything more than four times the largest of them.
 
@@ -118,10 +157,19 @@ Another CRM would implement `ICrm`.
 ## Accounts and email
 
 - `AccountMail` writes the three emails: confirmation, new password, invitation. `Mailer` sends them over SMTP in the background, so a page's speed never reveals whether an account exists. The queue is in memory: a restart can lose a message, and people can ask for it again.
+- `InquiryAlerts` emails members chosen on the Team page about a new inquiry, in both languages and without the buyer's details. At most 30 an hour per workspace, because anyone can send inquiries.
+- `Reminders` emails whoever holds a unit once, from 9:00 in Cairo on the day before the end date. It never changes the unit. `TeamMail` is the shared layout of both.
 - Links use `App:PublicUrl`, never the request's `Host` header. Their secrets come after `#`, which browsers do not send to servers.
 - Confirming an address needs the link **and** the password. Otherwise someone could register another person's address, wait for them to open the link, and share the account.
 - With email on, an invitation's link goes only to the invited person. Following it proves they own the address.
 - **Without a mail server** (development only) addresses are not checked, and invitation links are shown to the inviter. Production refuses to start that way.
+
+## On the developer's own website
+
+- **Embedding.** `PagePreviews` names the project's `AllowedSites` in `frame-ancestors`. Every other page keeps `'none'`.
+- **Own address.** `UseOwnAddresses` in `Hosting.cs` finds the project by the request's host, through `IWebAddresses`, which remembers known ones for a minute. Only that project's page, its API and the app's files are served. Everything else leads to the project. `Domain` counts only after `DomainCheckedAt`, and is unique from then on.
+- **Certificates.** Caddy gets one on the first visit, after asking `/own-address`.
+- **Private preview.** `via.ts` keeps the key in the address while someone moves around, and the page never puts it in an address that it offers to share. The form sends nothing.
 
 ## Running it
 

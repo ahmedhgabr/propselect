@@ -36,6 +36,15 @@ Everything runs on one Linux server with Docker: 2 CPUs, 4 GB of memory and 40 G
 
 If `app` does not start, `docker compose logs app` lists the settings that are missing or unsafe.
 
+## Developers' own web addresses
+
+Nothing to set up for each one. The developer enters the address on the project's page, adds the `CNAME` record shown there, and presses "Check the address". Caddy gets the certificate on the first visit.
+
+- The address must lead straight to this server. Behind a service that hides it, such as Cloudflare's proxy, the check fails.
+- A name without a part in front, such as `company.com`, usually can't have a `CNAME`. Use an `A` record with this server's address.
+- After moving to a new server, ask developers with an `A` record to change it.
+- A developer who stops should remove the DNS record too, and clear the address on the project's page.
+
 ## Update
 
 ```bash

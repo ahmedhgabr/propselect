@@ -17,18 +17,24 @@ UnitScene turns the masterplan of your project into a sales page. Buyers open a 
 |---|---|---|---|
 | <img src="docs/screenshots/step-1-building.png" alt="The map on a phone" width="200"> | <img src="docs/screenshots/step-2-unit.png" alt="The floors of a building, with available, reserved and sold units" width="200"> | <img src="docs/screenshots/step-3-details.png" alt="A unit with its price, area and floor plan" width="200"> | <img src="docs/screenshots/step-4-request.png" alt="A form to request a call or a site visit" width="200"> |
 
-Buyers can also filter by bedrooms and price, look through project photos, and share the page of one exact unit.
+Buyers can also search the whole project by bedrooms, price, area and type, see delivery dates, finishing and dated construction photos, compare a render with the real place, save and compare units, print an offer, and share one exact unit or a whole list.
 
 ## What your team gets
 
 - **One link to share** in ads, on social media and on WhatsApp, instead of long PDFs.
 - **One place for availability.** Mark a unit as reserved or sold, and buyers see it.
-- **Quick updates from Excel.** Upload your price list and check every change before it goes live.
+- **Quick updates from Excel.** Upload your price list and check every change before it goes live. Your own column names work.
 - **Requests that say what the buyer wants.** Each one names the project, building or unit the buyer was looking at.
+- **Nobody is forgotten.** Give each request to a colleague, with a note and a day to call back.
+- **An overview of sales**: what is available, reserved and sold, where requests come from, and which units buyers ask for most.
 - **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
+- **Brokers, on your terms.** Each broker sees only the projects you open to them, and you choose what they may do there. Their link starts a chat with them.
 - **Your own look**, with your logo and main colour.
+- **Your own website.** Show the project inside your site, or open it at your own web address.
+- **A private preview** to show your partners everything before you publish.
 - **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
-- **Odoo connection.** New requests can go straight into your CRM as leads.
+- **Price changes in one step.** Raise or lower many prices by a percentage or an amount, today or on a date you choose.
+- **Odoo connection.** New requests can go straight into your CRM as leads, and units, prices and availability can come from it.
 
 ## Arabic and English
 

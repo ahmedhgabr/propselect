@@ -98,6 +98,13 @@ public class MasterplanTests(ApiFixture api)
 
         await JsonAsync(await SaveAsync(w, x, Version(draft), (x.Building, Square())));
         Assert.Equal(JsonValueKind.Null, (await PublicPlanAsync(x)).ValueKind);
+        // The private preview shows the draft already, and its picture needs the key as well.
+        (await w.SendAsync("POST", $"/projects/{x.Project}/preview-link")).EnsureSuccessStatusCode();
+        var key = (await w.GetAsync($"/projects/{x.Project}/website")).GetProperty("previewKey").GetString();
+        var inPreview = (await buyer.GetFromJsonAsync<JsonElement>($"/api/v1/public/projects/{x.Slug}?preview={key}")).GetProperty("masterplan");
+        Assert.Equal($"{fileUrl}?preview={key}", inPreview.GetProperty("imageUrl").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await buyer.GetAsync($"{fileUrl}?preview={key}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await buyer.GetAsync(fileUrl)).StatusCode);
         await PublishAsync(w, x);
         var plan = await PublicPlanAsync(x);
         Assert.Equal(fileUrl, plan.GetProperty("imageUrl").GetString());

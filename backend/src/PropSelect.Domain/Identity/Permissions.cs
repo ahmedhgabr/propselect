@@ -1,8 +1,11 @@
 namespace PropSelect.Domain.Identity;
 
-public enum MemberRole { Owner, Administrator, ProjectManager, SalesManager, Viewer }
+public enum MemberRole { Owner, Administrator, ProjectManager, SalesManager, Viewer,
+    /// <summary>Not part of the team: sees only the projects they were invited to, through pages of their own.</summary>
+    Broker,
+}
 
-public enum Permission { View, ManageProjects, ChangeOffers, HandleInquiries, ManageTeam, ManageIntegrations, ManagePrivacy, ManageBrand }
+public enum Permission { View, ManageProjects, ChangeOffers, HandleInquiries, ManageTeam, ManageIntegrations, ManagePrivacy, ManageBrand, WorkAsBroker }
 
 /// <summary>What a member may change by importing a file. Set per person, apart from the role.</summary>
 public enum ImportAccess
@@ -23,6 +26,8 @@ public static class Permissions
 
     public static bool Allows(this MemberRole role, Permission permission) => permission switch
     {
+        Permission.WorkAsBroker => role is MemberRole.Broker,
+        _ when role is MemberRole.Broker => false, // Whatever is added below is for the team.
         Permission.View => true,
         Permission.ManageProjects => role is MemberRole.Owner or MemberRole.Administrator or MemberRole.ProjectManager,
         Permission.ChangeOffers => role is not MemberRole.Viewer,

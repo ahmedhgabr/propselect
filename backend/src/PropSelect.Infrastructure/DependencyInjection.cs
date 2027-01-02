@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PropSelect.Application.Brokers;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
@@ -30,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(s => s.GetRequiredService<TenantContext>());
         services.AddScoped<IPublicProjectQueries, PublicProjectQueries>();
         services.AddScoped<IInquiryStore, InquiryStore>();
+        services.AddScoped<IInquiryAlerts, InquiryAlerts>();
+        services.AddScoped<IReservationMail, ReservationMail>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<AccountService>();
         services.AddSingleton<ISpreadsheets, ExcelSpreadsheets>();
@@ -40,19 +43,28 @@ public static class DependencyInjection
         // These keys protect sign-in cookies, email links and Odoo keys. They must outlive the container and be backed up.
         if (configuration["DataProtection:Path"] is { Length: > 0 } path) protection.PersistKeysToFileSystem(new DirectoryInfo(path));
         services.AddSingleton<ISecretStore, SecretStore>();
-        services.AddSingleton<ICrm, OdooCrm>();
+        services.AddSingleton<OdooCrm>();
+        services.AddSingleton<ICrm>(s => s.GetRequiredService<OdooCrm>());
+        services.AddSingleton<IUnitRecords>(s => s.GetRequiredService<OdooCrm>());
         services.AddHostedService<CrmSender>();
 
         services.AddMemoryCache();
+        services.AddSingleton<IWebAddresses, WebAddresses>();
+        services.AddScoped<PreviewPass>();
         services.AddSingleton<Mailer>();
         services.AddSingleton<IMailer>(s => s.GetRequiredService<Mailer>());
         services.AddHostedService(s => s.GetRequiredService<Mailer>());
         services.AddSingleton<AccountMail>();
+        services.AddSingleton<TeamMail>();
         services.AddSingleton<IInvitationMail>(s => s.GetRequiredService<AccountMail>());
 
         services.AddSingleton<SenderPulse>();
         services.AddSingleton<Cleaner>();
         services.AddHostedService(s => s.GetRequiredService<Cleaner>());
+        services.AddSingleton<Reminders>();
+        services.AddHostedService(s => s.GetRequiredService<Reminders>());
+        services.AddSingleton<UnitSchedule>();
+        services.AddHostedService(s => s.GetRequiredService<UnitSchedule>());
         services.AddHealthChecks().AddCheck<DatabaseCheck>("database").AddCheck<SenderCheck>("odooSender").AddCheck<BackupCheck>("backup");
 
         services.AddIdentityCore<AppUser>(o =>

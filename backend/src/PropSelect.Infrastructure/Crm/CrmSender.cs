@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PropSelect.Application.Crm;
+using PropSelect.Application.Inquiries;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Inquiries;
@@ -130,5 +131,11 @@ internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretSt
         from u in db.AcrossTenants<Unit>().Where(u => u.Id == i.UnitId).DefaultIfEmpty()
         from t in db.AcrossTenants<UnitType>().Where(t => t.Id == u!.UnitTypeId).DefaultIfEmpty()
         select new LeadSource(i.Id, i.Type, i.FullName, i.Phone, i.Message, i.Language, i.CreatedAt, p.Name, b!.Code, b.Name, Project.ZoneName(p.ZoneWordEn, p.ZoneWordAr, b.Zone),
-            u!.Number, t!.Name, u.Area, u.Bedrooms, u.Price, p.CurrencyCode)).AsNoTracking().SingleAsync(ct);
+            u!.Number, t!.Name, u.Area, u.Bedrooms, u.Price, p.CurrencyCode,
+            (from x in i.Units
+             join own in db.AcrossTenants<Unit>() on x.UnitId equals own.Id
+             join of in db.AcrossTenants<Building>() on own.BuildingId equals of.Id
+             orderby of.SortOrder, of.Code, own.Number
+             select new UnitRef(of.Code, own.Number)).ToList(), i.VisitDay, i.VisitTime,
+            db.AcrossTenants<SourceLink>().Where(l => l.Id == i.SourceLinkId).Select(l => l.Name).SingleOrDefault(), db.AcrossTenants<SourceLink>().Any(l => l.Id == i.SourceLinkId && l.BrokerId != null))).AsNoTracking().SingleAsync(ct);
 }
