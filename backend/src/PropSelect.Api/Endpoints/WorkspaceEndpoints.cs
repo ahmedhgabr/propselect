@@ -17,7 +17,7 @@ using PropSelect.Infrastructure.Identity;
 namespace PropSelect.Api.Endpoints;
 
 public sealed record StatusInput(InquiryStatus Status);
-public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess);
+public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess, bool? InquiryAlerts);
 public sealed record DraftInput(int Version);
 public sealed record FloorShapesInput(string? RowVersion, IReadOnlyList<FloorShape>? Shapes);
 public sealed record FloorVisibleInput(string? RowVersion, bool Visible);
@@ -152,7 +152,7 @@ public static class WorkspaceEndpoints
         w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
             .RequireRateLimiting(AccountEndpoints.AccountRateLimit); // Each one sends an email.
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
-        w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, ct));
+        w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, input.InquiryAlerts, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }

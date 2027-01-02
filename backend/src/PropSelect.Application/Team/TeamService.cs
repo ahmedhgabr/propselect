@@ -5,9 +5,9 @@ using PropSelect.Domain.Identity;
 
 namespace PropSelect.Application.Team;
 
-public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, ImportAccess ImportAccess, DateTime JoinedAt, bool IsYou);
+public sealed record MemberItem(Guid Id, string FullName, string Email, MemberRole Role, ImportAccess ImportAccess, bool InquiryAlerts, DateTime JoinedAt, bool IsYou);
 public sealed record InvitationItem(Guid Id, string Email, MemberRole Role, DateTime ExpiresAt);
-public sealed record TeamView(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations);
+public sealed record TeamView(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations, bool EmailEnabled);
 public sealed record InvitationInput(string? Email, MemberRole? Role, string? Language = null);
 
 public interface IInvitationMail
@@ -32,8 +32,8 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         var names = await users.FindAsync([.. members.Select(m => m.UserId)], ct);
         var invitations = await db.Invitations.AsNoTracking().Where(i => i.ExpiresAt > now).OrderBy(i => i.Email)
             .Select(i => new InvitationItem(i.Id, i.Email, i.Role, i.ExpiresAt)).ToListAsync(ct);
-        return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.EffectiveImportAccess, m.JoinedAt, m.UserId == context.UserId))],
-            invitations);
+        return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.EffectiveImportAccess, m.InquiryAlerts, m.JoinedAt, m.UserId == context.UserId))],
+            invitations, mail.Enabled);
     }
 
     /// <summary>
@@ -72,14 +72,14 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         await db.SaveAsync(ct);
     }
 
-    public async Task ChangeAccessAsync(Guid memberId, MemberRole role, ImportAccess? importAccess, CancellationToken ct)
+    public async Task ChangeAccessAsync(Guid memberId, MemberRole role, ImportAccess? importAccess, bool? inquiryAlerts, CancellationToken ct)
     {
         context.Demand(Permission.ManageTeam);
         var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
         DemandAuthorityOver(member.Role);
         DemandAuthorityOver(role);
         if (role != MemberRole.Owner) await KeepAnOwnerAsync(member, ct);
-        member.ChangeAccess(role, importAccess);
+        member.ChangeAccess(role, importAccess, inquiryAlerts ?? (member.Role == role ? member.InquiryAlerts : null));
         await db.SaveAsync(ct);
     }
 

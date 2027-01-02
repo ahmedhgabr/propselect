@@ -73,3 +73,5 @@
 | 67 | The project page loads all units and searches them in the browser | Chosen | Every change of a filter shows at once. The list is small once compressed, also for thousands of units |
 | 68 | A project search starts with available units only; a building's list starts with all | Chosen | A search is for something to buy, and the building page also shows how full the building is. The choice is carried between them |
 | 69 | A maximum price leaves out units whose price is not shown | Chosen | They may be over the buyer's budget, and a reserved unit's price is not public |
+| 70 | Owners get inquiry emails; others only when chosen | Chosen | Somebody must hear about the first request. An administrator chooses per person on the Team page |
+| 71 | On phones, the contact bar hides while the inquiry form is on screen | Chosen | It would cover the form and repeat its buttons |

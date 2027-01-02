@@ -30,7 +30,7 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         return unitId is null ? null : new(project.TenantId, project.Id, buildingId, unitId);
     }
 
-    public async Task AddOnceAsync(Inquiry inquiry, CancellationToken ct)
+    public async Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct)
     {
         db.Inquiries.Add(inquiry);
         // In the same transaction: a stored inquiry can never miss its place in the CRM queue.
@@ -40,12 +40,14 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         try
         {
             await db.SaveChangesAsync(ct);
+            return true;
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: UniqueIndexViolation })
         {
             // The only unique index an insert can hit is the submission ID: already stored.
             if (delivery is not null) db.Entry(delivery).State = EntityState.Detached;
             db.Entry(inquiry).State = EntityState.Detached;
+            return false;
         }
     }
 }

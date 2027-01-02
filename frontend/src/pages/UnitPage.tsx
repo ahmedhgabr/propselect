@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectData } from '../api/client.ts'
 import type { ProjectView, UnitView } from '../api/types.ts'
+import { ContactBar } from '../components/ContactBar.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { PageStatus } from '../components/Status.tsx'
@@ -13,6 +15,7 @@ export function UnitPage() {
   const { t, text, money, number, dateTime, floorName } = useLanguage()
   // The filters the buyer came with, so the links at the top lead back to them.
   const [params] = useSearchParams()
+  const form = useRef<HTMLDivElement>(null)
   const project = useProjectData<ProjectView>(slug)
   const result = useProjectData<UnitView>(slug, 'buildings', building, 'units', unit)
   if (project.state !== 'ready') return <PageStatus result={project} />
@@ -23,6 +26,7 @@ export function UnitPage() {
   const title = isHouse ? text(v.buildingName) : `${t.unit} ${u.number}`
   const zone = project.data.buildings.find((b) => b.code === v.buildingCode)?.zone
   const outer = [{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(v.zone && zone ? [{ label: text(v.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]
+  const subject = [text(project.data.name), ...(v.zone ? [text(v.zone)] : []), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')
   const buildingUrl = `/p/${slug}/${v.buildingCode}`
 
   return (
@@ -83,7 +87,7 @@ export function UnitPage() {
             </section>
           )}
         </div>
-        <div>
+        <div ref={form}>
           {u.status === 'sold' ? (
             <section className="inquiry">
               <p>{t.soldNote}</p>
@@ -93,12 +97,13 @@ export function UnitPage() {
             <>
               {u.status === 'reserved' && <p className="note">{t.reservedNote}</p>}
               <InquiryForm key={`${v.buildingCode}/${u.number}`} slug={slug} title={t.inquire} developer={v.developer} whatsApp={project.data.whatsApp}
-                subject={[text(project.data.name), ...(v.zone ? [text(v.zone)] : []), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')}
+                subject={subject}
                 buildingCode={v.buildingCode} unitNumber={u.number} />
             </>
           )}
         </div>
       </div>
+      {u.status !== 'sold' && <ContactBar form={form} whatsApp={project.data.whatsApp} subject={subject} />}
     </Layout>
   )
 }

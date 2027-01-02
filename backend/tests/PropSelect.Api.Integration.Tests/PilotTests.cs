@@ -135,6 +135,49 @@ public class PilotTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Chosen_members_are_told_about_a_request_without_the_buyers_details()
+    {
+        var owner = await Workspace.RegisterAsync(api);
+        await owner.JoinAsync(api, "salesManager");
+        await owner.JoinAsync(api, "viewer");
+        var x = await owner.CreateInventoryAsync();
+        async Task<JsonElement[]> Members() => [.. (await owner.GetAsync("/team")).GetProperty("members").EnumerateArray()];
+        JsonElement Of(JsonElement[] all, string role) => all.Single(m => m.GetProperty("role").GetString() == role);
+        async Task Choose(string role, bool alerts) => (await owner.SendAsync("PUT", $"/team/members/{Of(await Members(), role).GetProperty("id").GetGuid()}/access",
+            new { role, importAccess = "none", inquiryAlerts = alerts })).EnsureSuccessStatusCode();
+
+        // Owners start with alerts, and the others only when chosen. A viewer can't open inquiries, so never gets them.
+        Assert.True(Of(await Members(), "owner").GetProperty("inquiryAlerts").GetBoolean());
+        Assert.False(Of(await Members(), "salesManager").GetProperty("inquiryAlerts").GetBoolean());
+        await Choose("owner", false);
+        await Choose("salesManager", true);
+        await Choose("viewer", true);
+        var members = await Members();
+        Assert.False(Of(members, "viewer").GetProperty("inquiryAlerts").GetBoolean());
+
+        var (app, mail) = WithMail();
+        await using var _ = app;
+        var request = new { submissionId = Guid.NewGuid(), type = "callback", fullName = "Secret Buyer", phone = "01099988877", message = "Private words", language = "ar", buildingCode = "B1", unitNumber = "101" };
+        for (var i = 0; i < 2; i++) // A repeated submission is the same request.
+            Assert.Equal(HttpStatusCode.Accepted, (await app.CreateClient().PostAsJsonAsync($"/api/v1/public/projects/{x.Slug}/inquiries", request)).StatusCode);
+
+        var sent = Assert.Single(mail.Sent);
+        Assert.Equal(Of(members, "salesManager").GetProperty("email").GetString(), sent.To);
+        Assert.Contains($"https://site.test/w/{owner.Slug}/inquiries", sent.Text);
+        Assert.Contains("B1 · 101", sent.Text);
+        foreach (var secret in new[] { "Secret", "99988877", "Private words" })
+        {
+            Assert.DoesNotContain(secret, sent.Text + sent.Html + sent.Subject);
+        }
+
+        // Anyone can send requests, so the emails have a limit, while every request is still saved.
+        for (var i = 0; i < 35; i++)
+            await app.CreateClient().PostAsJsonAsync($"/api/v1/public/projects/{x.Slug}/inquiries", request with { submissionId = Guid.NewGuid() });
+        Assert.Equal(30, mail.Sent.Count);
+        Assert.Equal(37, (await owner.GetAsync("/inquiries")).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task Registration_can_need_a_code()
     {
         await using var app = api.CreateFactory(1000, change: b => b.UseSetting("Accounts:RegistrationCode", "pilot-code-123"));

@@ -41,8 +41,9 @@ export type InquiryItem = {
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 
 export type Team = {
-  members: { id: string; fullName: string; email: string; role: Role; importAccess: ImportAccess; joinedAt: string; isYou: boolean }[]
+  members: { id: string; fullName: string; email: string; role: Role; importAccess: ImportAccess; inquiryAlerts: boolean; joinedAt: string; isYou: boolean }[]
   invitations: { id: string; email: string; role: Role; expiresAt: string }[]
+  emailEnabled: boolean
 }
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
 export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }

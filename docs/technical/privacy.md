@@ -14,7 +14,7 @@ What the software does with personal details, for you, your customers and a lawy
 
 - Buyers' network addresses are used to limit requests, in memory only. The proxy writes one to its log only when a request fails. Logs are overwritten as they grow.
 - There is no tracking, no advertising and no analytics. The only cookie keeps staff signed in.
-- The email service sees staff addresses. It never gets buyers' details.
+- The email service sees staff addresses. It never gets buyers' details: an alert about a new inquiry names only the project, building and unit.
 
 ## What buyers see
 

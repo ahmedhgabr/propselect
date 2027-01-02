@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(s => s.GetRequiredService<TenantContext>());
         services.AddScoped<IPublicProjectQueries, PublicProjectQueries>();
         services.AddScoped<IInquiryStore, InquiryStore>();
+        services.AddScoped<IInquiryAlerts, InquiryAlerts>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<AccountService>();
         services.AddSingleton<ISpreadsheets, ExcelSpreadsheets>();

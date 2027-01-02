@@ -12,7 +12,7 @@ public enum SubmitInquiryOutcome { Accepted, Invalid, NotFound }
 /// <summary>Errors map a field name to a code that the page translates.</summary>
 public sealed record SubmitInquiryResult(SubmitInquiryOutcome Outcome, IDictionary<string, string[]>? Errors = null);
 
-public sealed class SubmitInquiry(IInquiryStore store, TimeProvider clock)
+public sealed class SubmitInquiry(IInquiryStore store, IInquiryAlerts alerts, TimeProvider clock)
 {
     public async Task<SubmitInquiryResult> ExecuteAsync(string slug, SubmitInquiryRequest request, CancellationToken ct)
     {
@@ -35,9 +35,10 @@ public sealed class SubmitInquiry(IInquiryStore store, TimeProvider clock)
         if (target is null) return new(SubmitInquiryOutcome.NotFound);
 
         PhoneNumber.TryNormalize(request.Phone, out var phone);
-        await store.AddOnceAsync(new Inquiry(
+        var inquiry = new Inquiry(
             target.TenantId, target.ProjectId, target.BuildingId, target.UnitId, request.SubmissionId,
-            request.Type!.Value, name, phone, request.Message, request.Language!, clock.GetUtcNow().UtcDateTime), ct);
+            request.Type!.Value, name, phone, request.Message, request.Language!, clock.GetUtcNow().UtcDateTime);
+        if (await store.AddOnceAsync(inquiry, ct)) await alerts.SendAsync(inquiry, ct);
         return new(SubmitInquiryOutcome.Accepted);
     }
 }

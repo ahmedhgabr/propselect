@@ -1,11 +1,11 @@
 import { useLanguage } from '../i18n/language.ts'
 
 /** Opens a chat with the sales team. Nothing is sent until the buyer presses send in WhatsApp. */
-export function WhatsAppLink({ number, subject }: { number: string; subject: string }) {
+export function WhatsAppLink({ number, subject, label }: { number: string; subject: string; label?: string }) {
   const { t } = useLanguage()
   // Without the query, which may hold a buyer's filters.
   const message = `${t.whatsAppMessage(subject)}\n${window.location.origin}${window.location.pathname}`
   return (
-    <a className="button outline" href={`https://wa.me/${number.replace('+', '')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{t.whatsApp}</a>
+    <a className="button outline" href={`https://wa.me/${number.replace('+', '')}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{label ?? t.whatsApp}</a>
   )
 }

@@ -26,6 +26,8 @@ export function TeamAdmin() {
     options: importLevels.map((l) => ({ value: l, label: a.importLevels[l] })),
   })
 
+  const alertsField = (m: Team['members'][number]): Field => ({ name: 'inquiryAlerts', label: a.inquiryAlerts, type: 'checkbox', value: m.inquiryAlerts, hint: team.emailEnabled ? a.inquiryAlertsHint : a.inquiryAlertsNoMail })
+
   return (
     <>
       <PageHead title={a.team}>
@@ -49,11 +51,11 @@ export function TeamAdmin() {
         {team.members.map((m) => (
           <li key={m.id}>
             <span><strong>{m.fullName}</strong>{m.isYou && ` (${a.you})`}<br /><bdi className="muted">{m.email}</bdi></span>
-            <span>{a.roles[m.role]}<br /><span className="muted">{a.importAccess}: {a.importLevels[m.importAccess]}</span></span>
+            <span>{a.roles[m.role]}<br /><span className="muted">{a.importAccess}: {a.importLevels[m.importAccess]}{m.inquiryAlerts && <> · {a.inquiryAlertsOn}</>}</span></span>
             <span className="row-actions">
               {allowed.includes(m.role) && <>
                 <button className="link" onClick={() => form.open({
-                  title: m.fullName, fields: [roleField(m.role), importField(m)],
+                  title: m.fullName, fields: [roleField(m.role), importField(m), alertsField(m)],
                   submit: (v) => send('PUT', `${w.api}/team/members/${m.id}/access`, v),
                   done: () => m.isYou && session.refresh(), // Your own menu may have to change.
                 })}>{a.changeAccess}<span className="hidden"> {m.fullName}</span></button>

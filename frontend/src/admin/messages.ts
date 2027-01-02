@@ -112,6 +112,7 @@ const en = {
   invite: 'Invite someone', role: 'Role', inviteSend: 'Invite', invitedText: (email: string) => `Invitation sent to ${email}. It works once, for 7 days.`, linkTitle: 'Invitation link', linkText: 'Send this to them yourself. It works once, for 7 days, and can’t be shown again.', copy: 'Copy link', copied: 'Copied',
   pending: 'Waiting to join', expires: 'Expires', revoke: 'Cancel invitation', revokeAsk: (e: string) => `Cancel the invitation for ${e}? Their link stops working.`, you: 'you', changeAccess: 'Change access',
   importAccess: 'Import from Excel', importAccessHint: 'Owners and administrators can always import everything, whatever is chosen here.',
+  inquiryAlerts: 'Email about new inquiries', inquiryAlertsOn: 'Gets inquiry emails', inquiryAlertsHint: 'Only for roles that can open inquiries. The email leaves out the buyer’s details.', inquiryAlertsNoMail: 'Nothing is emailed yet, because no email service is set up on this server.',
   importLevels: { none: 'No import', offers: 'Prices and availability', everything: 'Everything, including new units' },
   restrictedColumns: 'Your access covers prices and availability only. Columns not used:',
   importRulesOffers: [
@@ -162,7 +163,7 @@ const en = {
   actionNames: { created: 'added', updated: 'changed', deleted: 'deleted' },
   entities: { Project: 'project', Building: 'building', Unit: 'unit', UnitType: 'unit type', PaymentPlan: 'payment plan', Inquiry: 'an inquiry', Membership: 'member', Invitation: 'invitation', Import: 'units from', Masterplan: 'masterplan version', FloorLayout: 'drawing of floor', CrmConnection: 'Odoo connection', PrivacySettings: 'privacy settings', ProjectPhoto: 'project photo', Brand: 'logo and colour' } as Record<string, string>,
   fields: {
-    ImportAccess: 'Import from Excel', PublishedAt: 'Published', FileId: 'New drawing', IsVisible: 'Shown to buyers', FloorPlanFileId: 'Floor plan', Rooms: 'Rooms', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
+    ImportAccess: 'Import from Excel', InquiryAlerts: 'Email about new inquiries', PublishedAt: 'Published', FileId: 'New drawing', IsVisible: 'Shown to buyers', FloorPlanFileId: 'Floor plan', Rooms: 'Rooms', PolicyUrl: 'Privacy policy', KeepInquiriesMonths: 'Months to keep inquiries', KeySavedAt: 'New API key', Url: 'Address', Database: 'Database', Login: 'Odoo user', ServerVersion: 'Version', TeamName: 'Sales team', Language: 'Language of the lead text',
     Price: 'Price', Status: 'Status', Role: 'Role', Code: 'Code', Slug: 'Public address', Number: 'Number', Area: 'Area', Bedrooms: 'Bedrooms', Bathrooms: 'Bathrooms', ShowPrices: 'Show prices', WhatsApp: 'WhatsApp', DescriptionEn: 'English description', DescriptionAr: 'Arabic description', LogoFileId: 'Logo', Color: 'Main colour', CurrencyCode: 'Currency',
     Zone: 'Zone', ZoneWordEn: 'Word for zones, in English', ZoneWordAr: 'Word for zones, in Arabic', SortOrder: 'Order', NameEn: 'English name', NameAr: 'Arabic name', LocationEn: 'English location', LocationAr: 'Arabic location', FloorId: 'Floor', UnitTypeId: 'Type',
   } as Record<string, string>,
@@ -291,6 +292,7 @@ const ar: AdminMessages = {
   invite: 'دعوة شخص', role: 'الدور', inviteSend: 'دعوة', invitedText: (email) => `أُرسلت الدعوة إلى ${email}. تعمل مرة واحدة خلال 7 أيام.`, linkTitle: 'رابط الدعوة', linkText: 'أرسله إليه بنفسك. يعمل مرة واحدة خلال 7 أيام، ولا يمكن عرضه مرة أخرى.', copy: 'نسخ الرابط', copied: 'تم النسخ',
   pending: 'في انتظار الانضمام', expires: 'ينتهي', revoke: 'إلغاء الدعوة', revokeAsk: (e) => `إلغاء دعوة ${e}؟ سيتوقف الرابط عن العمل.`, you: 'أنت', changeAccess: 'تغيير الصلاحيات',
   importAccess: 'الاستيراد من Excel', importAccessHint: 'يمكن للمالك والمسؤول استيراد كل شيء دائمًا، أيًا كان الاختيار هنا.',
+  inquiryAlerts: 'بريد عند وصول طلب جديد', inquiryAlertsOn: 'تصله رسائل الطلبات', inquiryAlertsHint: 'فقط للأدوار التي يمكنها فتح الطلبات. لا تتضمن الرسالة بيانات المشتري.', inquiryAlertsNoMail: 'لا تُرسل أي رسائل الآن، لأن خدمة البريد غير مُعدّة على هذا الخادم.',
   importLevels: { none: 'بدون استيراد', offers: 'الأسعار والإتاحة', everything: 'كل شيء، بما فيه الوحدات الجديدة' },
   restrictedColumns: 'صلاحيتك تشمل الأسعار والإتاحة فقط. أعمدة غير مستخدمة:',
   importRulesOffers: [
@@ -341,7 +343,7 @@ const ar: AdminMessages = {
   actionNames: { created: 'إضافة', updated: 'تعديل', deleted: 'حذف' },
   entities: { Project: 'مشروع', Building: 'مبنى', Unit: 'وحدة', UnitType: 'نوع وحدة', PaymentPlan: 'نظام سداد', Inquiry: 'طلب', Membership: 'عضو', Invitation: 'دعوة', Import: 'وحدات من', Masterplan: 'نسخة المخطط العام', FloorLayout: 'رسم الدور', CrmConnection: 'الربط مع Odoo', PrivacySettings: 'إعدادات الخصوصية', ProjectPhoto: 'صورة مشروع', Brand: 'الشعار واللون' },
   fields: {
-    ImportAccess: 'الاستيراد من Excel', PublishedAt: 'تم النشر', FileId: 'رسم جديد', IsVisible: 'ظاهر للمشترين', FloorPlanFileId: 'مسقط الوحدة', Rooms: 'الغرف', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
+    ImportAccess: 'الاستيراد من Excel', InquiryAlerts: 'بريد عند وصول طلب جديد', PublishedAt: 'تم النشر', FileId: 'رسم جديد', IsVisible: 'ظاهر للمشترين', FloorPlanFileId: 'مسقط الوحدة', Rooms: 'الغرف', PolicyUrl: 'سياسة الخصوصية', KeepInquiriesMonths: 'أشهر حفظ الطلبات', KeySavedAt: 'مفتاح API جديد', Url: 'العنوان', Database: 'قاعدة البيانات', Login: 'مستخدم Odoo', ServerVersion: 'الإصدار', TeamName: 'فريق المبيعات', Language: 'لغة نص الطلب',
     Price: 'السعر', Status: 'الحالة', Role: 'الدور', Code: 'الكود', Slug: 'العنوان العام', Number: 'الرقم', Area: 'المساحة', Bedrooms: 'غرف النوم', Bathrooms: 'الحمامات', ShowPrices: 'إظهار الأسعار', WhatsApp: 'واتساب', DescriptionEn: 'الوصف بالإنجليزية', DescriptionAr: 'الوصف بالعربية', LogoFileId: 'الشعار', Color: 'اللون الأساسي', CurrencyCode: 'العملة',
     Zone: 'المنطقة', ZoneWordEn: 'اسم التقسيم بالإنجليزية', ZoneWordAr: 'اسم التقسيم بالعربية', SortOrder: 'الترتيب', NameEn: 'الاسم بالإنجليزية', NameAr: 'الاسم بالعربية', LocationEn: 'الموقع بالإنجليزية', LocationAr: 'الموقع بالعربية', FloorId: 'الدور', UnitTypeId: 'النوع',
   },

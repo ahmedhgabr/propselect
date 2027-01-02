@@ -201,6 +201,12 @@ figure img { width: 100%; border: 1px solid var(--line); margin: .75rem 0 .5rem;
 .choices label { display: flex; align-items: center; gap: .6rem; min-height: 2.5rem; }
 .choices input { width: 1.2rem; height: 1.2rem; }
 
+/* Sticks to the bottom of the window and, unlike a fixed bar, never covers the end of the page. */
+.contact-bar { position: sticky; bottom: 0; z-index: 1; display: flex; gap: .5rem; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
+.contact-bar[hidden] { display: none; }
+.contact-bar .button { flex: 1 1 auto; padding-inline: .6rem; text-align: center; }
+@media (min-width: 900px) { .contact-bar { display: none; } }
+
 @media (max-width: 599px) {
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; padding: .75rem 1rem; }
   .filters > * { grid-column: 1 / -1; }
