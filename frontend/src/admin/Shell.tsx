@@ -21,11 +21,11 @@ export function TopBar({ children }: { children?: ReactNode }) {
   )
 }
 
-/** How many inquiries nobody has handled yet. Checked again on every page and when someone returns to the tab. */
-function NewInquiries() {
-  const { a, number } = useAdmin()
+/** A count that waits for someone. Checked again on every page and when someone returns to the tab. */
+function Waiting({ path, label }: { path: string; label: (n: string) => string }) {
+  const { number } = useAdmin()
   const { pathname } = useLocation()
-  const { data, reload } = useLoad<{ count: number }>(`${useWorkspace().api}/inquiries/new-count`)
+  const { data, reload } = useLoad<{ count: number }>(`${useWorkspace().api}/${path}`)
   useEffect(reload, [pathname, reload])
   useEffect(() => {
     window.addEventListener('focus', reload)
@@ -37,7 +37,7 @@ function NewInquiries() {
   }, [reload])
   if (!data?.count) return null
   const shown = data.count > 99 ? `${number(99)}+` : number(data.count)
-  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {a.newInquiries(number(data.count))}</span></span>
+  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {label(number(data.count))}</span></span>
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -47,7 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   type Page = [path: string, label: string, permission: Permission]
   const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
-  const daily = allowed([['projects', a.projects, 'view'], ['inquiries', a.inquiries, 'handleInquiries']])
+  const daily = allowed([['projects', a.projects, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
   const settings = allowed([
     ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ])
@@ -64,7 +64,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <button onClick={session.signOut}>{a.signOut}</button>
       </TopBar>
       <nav className="tabs" aria-label={a.menu}>
-        {daily.map(([path, label]) => tab(path, <>{label}{path === 'inquiries' && <NewInquiries />}</>, path === here))}
+        {daily.map(([path, label]) => tab(path, <>{label}{path === 'inquiries' && <Waiting path="inquiries/new-count" label={a.newInquiries} />}{path === 'reservations' && <Waiting path="reservations/ending-count" label={a.endingSoon} />}</>, path === here))}
         {settings.length > 0 && tab(settings[0][0], a.settings, inSettings, 'settings')}
       </nav>
       {inSettings && settings.length > 1 && (

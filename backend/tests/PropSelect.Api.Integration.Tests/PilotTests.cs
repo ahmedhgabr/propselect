@@ -178,6 +178,40 @@ public class PilotTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Whoever_holds_a_unit_is_reminded_once_before_each_end_date()
+    {
+        var owner = await Workspace.RegisterAsync(api);
+        var x = await owner.CreateInventoryAsync();
+        var seller = await owner.JoinAsync(api, "salesManager");
+        var email = (await seller.Http.GetFromJsonAsync<JsonElement>(Account)).GetProperty("email").GetString()!;
+        var me = (await seller.GetAsync("/reservations/people"))[0].GetProperty("id").GetGuid();
+        async Task HoldAsync(int days) => (await seller.SendAsync("PUT", $"/units/{x.Unit}/reservation",
+            new { holderId = me, endsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(days), note = "Deposit of Mona", version = (await seller.UnitAsync(x)).GetProperty("version").GetString() })).EnsureSuccessStatusCode();
+        var (app, mail) = WithMail();
+        await using var _ = app;
+        async Task<int> SendAsync()
+        {
+            await app.Services.GetRequiredService<Reminders>().SendAsync(default);
+            return mail.Sent.Count(m => m.To == email);
+        }
+
+        await HoldAsync(5);
+        Assert.Equal(0, await SendAsync());
+        await HoldAsync(1);
+        Assert.Equal((1, 1), (await SendAsync(), await SendAsync()));
+        var sent = mail.To(email, "reservation reminder");
+        Assert.Contains("B1 · 101", sent.Text);
+        Assert.Contains($"https://site.test/w/{owner.Slug}/reservations", sent.Text);
+        Assert.DoesNotContain("Mona", sent.Text + sent.Html);
+        await HoldAsync(5);
+        await HoldAsync(1); // Back to a day it was reminded of already.
+        Assert.Equal(1, await SendAsync());
+        await HoldAsync(0);
+        Assert.Equal(2, await SendAsync());
+        Assert.Equal("reserved", (await seller.UnitAsync(x)).GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task Registration_can_need_a_code()
     {
         await using var app = api.CreateFactory(1000, change: b => b.UseSetting("Accounts:RegistrationCode", "pilot-code-123"));

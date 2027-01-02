@@ -4,9 +4,11 @@ import type { ProjectView, UnitView } from '../api/types.ts'
 import { brandStyle } from '../brand.ts'
 import { dayFromNow } from '../day.ts'
 import { useLanguage } from '../i18n/language.ts'
+import { useSharedUrl } from '../via.ts'
 
 /** One unit on paper: the browser prints it or saves it as a PDF. */
 export function OfferPage({ project: p, unit: v, title, back }: { project: ProjectView; unit: UnitView; title: string; back: string }) {
+  const url = useSharedUrl()
   const { t, lang, setLang, text, money, number, date, delivery, floorName } = useLanguage()
   const [plan, setPlan] = useState('')
   const u = v.unit
@@ -70,7 +72,7 @@ export function OfferPage({ project: p, unit: v, title, back }: { project: Proje
         </div>
         <footer>
           {p.whatsApp && <p><strong>{t.salesTeam}:</strong> <bdi dir="ltr">{p.whatsApp}</bdi> ({t.whatsAppShort})</p>}
-          <p><strong>{t.latest}:</strong> <bdi dir="ltr">{location.host}{location.pathname}</bdi></p>
+          <p><strong>{t.latest}:</strong> <bdi dir="ltr">{url.replace(/^https?:\/\//, '')}</bdi></p>
           <p>{t.offerNote(today)} {plans.length > 0 && t.paymentNote}</p>
         </footer>
       </main>

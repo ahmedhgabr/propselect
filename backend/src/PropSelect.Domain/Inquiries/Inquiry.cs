@@ -50,6 +50,8 @@ public sealed class Inquiry : IAudited
     public DateOnly? VisitDay { get; private set; }
     public DayPart? VisitTime { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    /// <summary>The named link the buyer came through, if any.</summary>
+    public Guid? SourceLinkId { get; private set; }
     /// <summary>The buyer's own list, if they sent it.</summary>
     public IReadOnlyList<InquiryUnit> Units => _units;
 
@@ -67,6 +69,8 @@ public sealed class Inquiry : IAudited
         _units.AddRange(unitIds.Distinct().Select(id => new InquiryUnit(this, id)));
         if (_units.Count > InquiryUnit.Most) throw new DomainException("Too many units.");
     }
+
+    public void CameThrough(Guid? sourceLinkId) => SourceLinkId = sourceLinkId;
 
     public void ChangeStatus(InquiryStatus status) => Status = status;
 }

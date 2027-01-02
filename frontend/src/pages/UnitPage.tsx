@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../api/client.ts'
-import type { ProjectView, UnitView } from '../api/types.ts'
+import { useProject, useProjectData } from '../api/client.ts'
+import type { UnitView } from '../api/types.ts'
 import { ContactBar } from '../components/ContactBar.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
@@ -19,7 +19,7 @@ export function UnitPage() {
   // The filters the buyer came with, so the links at the top lead back to them.
   const [params] = useSearchParams()
   const form = useRef<HTMLDivElement>(null)
-  const project = useProjectData<ProjectView>(slug)
+  const project = useProject(slug)
   const result = useProjectData<UnitView>(slug, 'buildings', building, 'units', unit)
   if (project.state !== 'ready') return <PageStatus result={project} />
   if (result.state !== 'ready') return <PageStatus result={result} />

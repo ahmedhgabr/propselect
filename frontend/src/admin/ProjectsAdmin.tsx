@@ -5,6 +5,7 @@ import type { Field, Values } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 import { SpotsAdmin } from './SpotsAdmin.tsx'
 import { LocationAdmin } from './LocationAdmin.tsx'
+import { LinksAdmin } from './LinksAdmin.tsx'
 import { PhotosAdmin } from './PhotosAdmin.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
@@ -184,6 +185,7 @@ export function ProjectAdmin() {
           </ul>
         )}
       </section>
+      {w.can('changeOffers') && <LinksAdmin project={p} url={url} />}
       {form.dialog}
     </>
   )

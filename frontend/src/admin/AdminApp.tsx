@@ -20,6 +20,7 @@ import { PrivacyAdmin } from './PrivacyAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
 import { SessionContext, useSession, useTitle, useUnitSceneLook, WorkspaceContext } from './session.ts'
 import { Logo, Notice, Shell, TopBar } from './Shell.tsx'
+import { ReservationsAdmin } from './ReservationsAdmin.tsx'
 import { ActivityAdmin, TeamAdmin } from './TeamAdmin.tsx'
 import type { Account } from './types.ts'
 
@@ -129,6 +130,7 @@ function WorkspaceRoutes() {
           <Route path="buildings/:id/floors" element={<FloorDrawings />} />
           {/* Unit types used to have a page for the whole company. They are on each project's page now. */}
           <Route path="unit-types" element={<Navigate to="../projects" replace />} />
+          <Route path="reservations" element={<ReservationsAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />
           <Route path="brand" element={<BrandAdmin />} />

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../api/client.ts'
-import type { BuildingView, ProjectView, Unit } from '../api/types.ts'
+import { useProject, useProjectData } from '../api/client.ts'
+import type { BuildingView, Unit } from '../api/types.ts'
 import { Filters } from '../components/Filters.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { OfferLine } from '../components/OfferLine.tsx'
@@ -27,7 +27,7 @@ export function BuildingPage() {
     // On a phone the drawing is below the floors.
     if (matchMedia('(max-width: 899px)').matches) list.current?.querySelector('.floor-map')?.scrollIntoView({ block: 'start' })
   }, [asked])
-  const project = useProjectData<ProjectView>(slug)
+  const project = useProject(slug)
   const result = useProjectData<BuildingView>(slug, 'buildings', building)
   if (project.state !== 'ready') return <PageStatus result={project} />
   if (result.state !== 'ready') return <PageStatus result={result} />

@@ -122,6 +122,10 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/buildings/{Building}/units", Workspace.UnitBody(ownType, "999")),
         ("PUT", $"/units/{Unit}", Workspace.UnitBody(ownType, "999", version: "AAAAAAAAAAE=")),
         ("PUT", $"/units/{Unit}/offer", new { price = 1, status = "sold", version = "AAAAAAAAAAE=" }),
+        ("PUT", $"/units/{Unit}/reservation", new { holderId = Guid.NewGuid(), endsOn = "2030-01-01", version = "AAAAAAAAAAE=" }),
+        ("POST", $"/units/{Unit}/release", new { version = "AAAAAAAAAAE=" }),
+        ("GET", $"/projects/{Project}/links", null),
+        ("POST", $"/projects/{Project}/links", new { name = "Stolen" }),
         ("DELETE", $"/units/{Unit}", null),
         ("PUT", $"/inquiries/{Inquiry}/status", new { status = "closed" }),
     ];

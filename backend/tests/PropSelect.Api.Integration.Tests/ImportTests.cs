@@ -281,6 +281,21 @@ public class ImportTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(w, x.Project, file)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_file_that_frees_a_held_unit_says_so_and_ends_the_reservation()
+    {
+        var (w, x) = await NewAsync();
+        var me = (await w.GetAsync("/reservations/people"))[0].GetProperty("id").GetGuid();
+        var version = (await w.UnitAsync(x)).GetProperty("version").GetString();
+        (await w.SendAsync("PUT", $"/units/{x.Unit}/reservation", new { holderId = me, endsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(5), version })).EnsureSuccessStatusCode();
+        var file = Sheet(["Building", "Unit", "Status"], ["B1", "101", "Available"]);
+        var preview = await PreviewAsync(w, x.Project, file);
+        Assert.Equal(1, preview.GetProperty("released").GetInt32());
+        (await PostAsync(w, x.Project, file, Token(preview))).EnsureSuccessStatusCode();
+        Assert.Equal(JsonValueKind.Null, (await w.UnitAsync(x)).GetProperty("reservation").ValueKind);
+        Assert.Empty((await w.GetAsync("/reservations")).GetProperty("units").EnumerateArray());
+    }
+
     private static async Task<Guid> MemberIdAsync(Workspace owner, string role) =>
         (await owner.GetAsync("/team")).GetProperty("members").EnumerateArray().Single(m => m.GetProperty("role").GetString() == role).GetProperty("id").GetGuid();
 

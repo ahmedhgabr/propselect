@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../api/client.ts'
-import type { ProjectView, UnitList } from '../api/types.ts'
+import { useProject, useProjectData } from '../api/client.ts'
+import type { UnitList } from '../api/types.ts'
 import { ContactBar } from '../components/ContactBar.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
@@ -21,7 +21,7 @@ export function ShortlistPage() {
   const [params] = useSearchParams()
   const { t, text, money, number, delivery, floorName } = useLanguage()
   const own = useShortlist(slug)
-  const project = useProjectData<ProjectView>(slug)
+  const project = useProject(slug)
   const list = useProjectData<UnitList>(slug, 'units')
   const form = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState<string[]>([])

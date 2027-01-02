@@ -4,7 +4,11 @@ namespace PropSelect.Application.Projects;
 /// <summary>Reads for anonymous buyers. Every method returns null unless the project is published.</summary>
 public interface IPublicProjectQueries
 {
-    Task<ProjectView?> GetProjectAsync(string slug, CancellationToken ct);
+    /// <param name="via">The code of the named link the buyer came through, if any. It decides who answers on WhatsApp.</param>
+    Task<ProjectView?> GetProjectAsync(string slug, string? via, CancellationToken ct);
+
+    /// <summary>Adds one to the link's count, if it exists.</summary>
+    Task CountPressAsync(string slug, string via, CancellationToken ct);
     /// <summary>Null as well when the building or unit does not exist or is not public.</summary>
     Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct);
     Task<DrawingFile?> GetMasterplanFileAsync(string slug, Guid fileId, CancellationToken ct);

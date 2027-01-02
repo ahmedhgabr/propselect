@@ -136,5 +136,6 @@ internal sealed class CrmSender(IServiceScopeFactory scopes, ICrm crm, ISecretSt
              join own in db.AcrossTenants<Unit>() on x.UnitId equals own.Id
              join of in db.AcrossTenants<Building>() on own.BuildingId equals of.Id
              orderby of.SortOrder, of.Code, own.Number
-             select new UnitRef(of.Code, own.Number)).ToList(), i.VisitDay, i.VisitTime)).AsNoTracking().SingleAsync(ct);
+             select new UnitRef(of.Code, own.Number)).ToList(), i.VisitDay, i.VisitTime,
+            db.AcrossTenants<SourceLink>().Where(l => l.Id == i.SourceLinkId).Select(l => l.Name).SingleOrDefault())).AsNoTracking().SingleAsync(ct);
 }

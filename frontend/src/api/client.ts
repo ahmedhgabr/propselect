@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { InquiryType } from './types.ts'
+import { useVia } from '../via.ts'
+import type { InquiryType, ProjectView } from './types.ts'
 
 const root = '/api/v1/public/projects/'
 
@@ -7,7 +8,21 @@ export type Loaded<T> = { state: 'loading' } | { state: 'ready'; data: T } | { s
 
 /** Loads a project path built from the given segments, and reloads when they change. Without segments it loads nothing. */
 export function useProjectData<T>(...segments: string[]): Loaded<T> {
-  const url = root + segments.map(encodeURIComponent).join('/')
+  return useLoaded<T>(root + segments.map(encodeURIComponent).join('/'))
+}
+
+/** The project itself. The link the buyer came through decides whose WhatsApp number it has. */
+export function useProject(slug: string): Loaded<ProjectView> {
+  const via = useVia()
+  return useLoaded<ProjectView>(`${root}${encodeURIComponent(slug)}${via ? `?via=${encodeURIComponent(via)}` : ''}`)
+}
+
+/** Counts that WhatsApp was pressed after coming through a named link. It says nothing about the buyer. */
+export function countPress(slug: string, via: string) {
+  void fetch(`${root}${encodeURIComponent(slug)}/links/${encodeURIComponent(via)}/whatsapp`, { method: 'POST', keepalive: true }).catch(() => {})
+}
+
+function useLoaded<T>(url: string): Loaded<T> {
   const [attempt, setAttempt] = useState(0)
   const key = `${url}#${attempt}`
   const [result, setResult] = useState<{ key: string; value: Loaded<T> } | null>(null)
@@ -47,6 +62,7 @@ export type InquiryInput = {
   /** A wish, for a visit only. */
   visitDay?: string | null
   visitTime?: string | null
+  via: string | null
 }
 
 export type InquiryResult = 'sent' | 'tooMany' | 'failed' | { errors: Record<string, string[]> }

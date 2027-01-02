@@ -138,6 +138,7 @@ export function ImportAdmin() {
         <section aria-label={a.previewTitle}>
           <h2>{a.previewTitle}</h2>
           <p>{a.unchangedText(number(preview.unchanged))}{preview.notInFile > 0 && ` ${a.notInFileText(number(preview.notInFile))}`}</p>
+          {preview.released > 0 && <p className="warn"><strong>{a.releasedText(number(preview.released))}</strong></p>}
           {preview.ignoredColumns.length > 0 && <p className="muted">{a.ignoredColumns} <bdi>{preview.ignoredColumns.join(lang === 'ar' ? '، ' : ', ')}</bdi></p>}
           {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map((f) => name(f)).join(lang === 'ar' ? '، ' : ', ')}</p>}
           <div className="import-run">

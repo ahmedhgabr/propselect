@@ -57,6 +57,7 @@ export function InquiriesAdmin() {
                 {i.type === 'availability' && i.unitStatus && <span>{a.unitNow}: <b>{a.unitStatus[i.unitStatus]}</b></span>}
                 {(i.visitDay || i.visitTime) && <span>{a.visitWish}: <b>{[i.visitDay && date(i.visitDay), i.visitTime && t.dayParts[i.visitTime]].filter(Boolean).join(t.comma)}</b></span>}
                 {i.units.length > 0 && <span>{a.inquiryUnits}: {i.units.map((u) => `${u.buildingCode} · ${u.number}`).join(t.comma)}</span>}
+                {i.source && <span>{a.sourceOf}: <bdi>{i.source}</bdi></span>}
                 <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
                 {i.crmStatus && <span className="small">{i.crmUrl ? <a href={i.crmUrl} target="_blank" rel="noopener noreferrer">{a.openInOdoo}<span className="hidden">: {i.fullName}</span></a> : <span className="muted">{a.odooStatus[i.crmStatus]}</span>}</span>}
               </div>

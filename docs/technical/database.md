@@ -38,6 +38,9 @@ erDiagram
   Projects ||--o{ Inquiries : receives
   Units |o--o{ Inquiries : "may concern"
   Inquiries ||--o{ InquiryUnits : lists
+  Units ||--o| Reservations : "is held by"
+  Projects ||--o{ SourceLinks : "is shared through"
+  SourceLinks |o--o{ Inquiries : brought
   Units ||--o{ InquiryUnits : "is on the list of"
   Tenants ||--o| CrmConnections : "sends through"
   Inquiries ||--o| CrmDeliveries : "is sent as"
@@ -54,6 +57,8 @@ erDiagram
 | A photo's building, type and place are of its project | Keys on `TenantId, ProjectId, …` |
 | One drawing per floor, one shape per unit on it | Unique `BuildingId, Floor` and `FloorLayoutId, UnitId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
+| One reservation per unit | Unique `UnitId` in `Reservations` |
+| A request and its link share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
 | One masterplan draft per project | Filtered unique index. A draft has no `PublishedAt` |
 | One shape per building in a masterplan version | Unique `MasterplanId, BuildingId` |
@@ -65,7 +70,7 @@ erDiagram
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
-`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, and the units a buyer listed go with the inquiry. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type (`UnitTypes.Rooms`) and the places near a project (`Projects.Nearby`) are JSON, because they are only read and replaced as a whole.
+`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, the units a buyer listed go with the inquiry, and a reservation goes with its unit. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type (`UnitTypes.Rooms`) and the places near a project (`Projects.Nearby`) are JSON, because they are only read and replaced as a whole.
 
 `ProjectPhotos.Kind` is empty for photos from before labels existed. Buyers see them without one until the developer chooses it. Deleting a building or a unit type deletes its photos too, in the service.
 

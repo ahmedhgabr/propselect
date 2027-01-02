@@ -26,6 +26,8 @@ public interface IAppDb
     DbSet<FloorLayoutShape> FloorLayoutShapes { get; }
     DbSet<UnitType> UnitTypes { get; }
     DbSet<Unit> Units { get; }
+    DbSet<Reservation> Reservations { get; }
+    DbSet<SourceLink> SourceLinks { get; }
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }

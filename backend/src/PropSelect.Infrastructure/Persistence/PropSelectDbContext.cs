@@ -40,6 +40,8 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<FloorLayoutShape> FloorLayoutShapes => Set<FloorLayoutShape>();
     public DbSet<UnitType> UnitTypes => Set<UnitType>();
     public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<SourceLink> SourceLinks => Set<SourceLink>();
     public DbSet<PlanFile> PlanFiles => Set<PlanFile>();
     public DbSet<Masterplan> Masterplans => Set<Masterplan>();
     public DbSet<MasterplanShape> MasterplanShapes => Set<MasterplanShape>();
@@ -57,6 +59,10 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
 
     /// <summary>Every workspace's rows. Only for anonymous public pages, sign-in, setup and background jobs, which apply their own rules.</summary>
     internal IQueryable<T> AcrossTenants<T>() where T : class, ITenantOwned => Set<T>().IgnoreQueryFilters([TenantFilter]);
+
+    /// <summary>What a code in a public address stands for. One that is switched off counts as none.</summary>
+    internal IQueryable<SourceLink> ActiveLinks(Guid projectId, string code) =>
+        AcrossTenants<SourceLink>().AsNoTracking().Where(l => l.ProjectId == projectId && l.Code == code && l.IsActive);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -5,16 +5,18 @@ import { send, useLoad } from './api.ts'
 import type { Field, Values } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
+import { useReservation } from './reservation.ts'
 import { PageHead, Pending } from './Shell.tsx'
 import { statuses, type BuildingInventory, type Status, type UnitItem } from './types.ts'
 import { useFormDialog } from './useFormDialog.tsx'
 
 export function BuildingAdmin() {
   const { id } = useParams()
-  const { a, t, text, money, number, floorName } = useAdmin()
+  const { a, t, text, money, number, date, floorName } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<BuildingInventory>(`${w.api}/buildings/${id}`)
   const form = useFormDialog(load.reload)
+  const reserve = useReservation()
   /** Statuses on their way to the server, each for the version of the unit it was chosen on. */
   const [pending, setPending] = useState<Record<string, { version: string; status: Status }>>({})
   const [last, setLast] = useState<{ id: string; number: string; from: Status; to: Status } | null>(null)
@@ -58,9 +60,10 @@ export function BuildingAdmin() {
 
   const waiting = (u: UnitItem) => (pending[u.id]?.version === u.version ? pending[u.id].status : null)
   async function changeStatus(u: UnitItem, status: Status) {
+    setLast(null)
+    if (status === 'reserved') return form.open({ ...reserve({ ...u, unitId: u.id }), done: () => setLast({ id: u.id, number: u.number, from: u.status, to: status }) })
     setPending((x) => ({ ...x, [u.id]: { version: u.version, status } }))
     setProblem('')
-    setLast(null)
     const r = await send('PUT', `${w.api}/units/${u.id}/offer`, { price: u.price, status, version: u.version })
     if (r.ok) setLast({ id: u.id, number: u.number, from: u.status, to: status })
     else {
@@ -118,7 +121,8 @@ export function BuildingAdmin() {
                     <select className={`status ${waiting(u) ?? u.status}`} aria-label={a.statusOf(u.number)} value={waiting(u) ?? u.status} disabled={!!waiting(u)} onChange={(e) => void changeStatus(u, e.target.value as Status)}>
                       {statuses.map((s) => <option key={s} value={s}>{a.unitStatus[s]}</option>)}
                     </select>
-                  ) : <span className={`tag ${u.status}`}>{a.unitStatus[u.status]}</span>}</td>
+                  ) : <span className={`tag ${u.status}`}>{a.unitStatus[u.status]}</span>}
+                    {offer && u.status === 'reserved' && !waiting(u) && <button className="link held" onClick={() => form.open(reserve({ ...u, unitId: u.id }))}>{u.reservation ? a.heldBy(u.reservation.holderName, date(u.reservation.endsOn)) : a.setHolder}<span className="hidden"> {u.number}</span></button>}</td>
                   {offer && <td role="cell" className="row-actions">
                     <button className="link" onClick={() => edit(u)}>{a.edit}<span className="hidden"> {u.number}</span></button>
                     {manage && <button className="link danger" onClick={() => form.open({ title: a.deleteUnit(u.number), fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/units/${u.id}`) })}>{a.delete}<span className="hidden"> {u.number}</span></button>}

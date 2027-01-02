@@ -41,7 +41,15 @@ export type UnitItem = {
   price: number | null; status: Status; updatedAt: string; version: string; planPrices: Record<string, number>; finishing: Finishing | null
   /** Buyers who asked to be told when it is available. Empty for people who can't open requests. */
   waiting: number | null
+  /** Empty for people who can't reserve, too. */
+  reservation: Reservation | null
 }
+export type Reservation = { holderId: string; holderName: string; isYou: boolean; hasLeft: boolean; endsOn: string; note: string | null }
+export type ReservedUnit = { unitId: string; number: string; version: string; buildingId: string; buildingCode: string; projectId: string; projectName: Text; reservation: Reservation | null; waiting: number | null }
+export type ReservationList = { units: ReservedUnit[]; today: string }
+export type Person = { id: string; name: string; isYou: boolean }
+/** `code` is what follows "via" in its address. */
+export type SourceLink = { id: string; code: string; name: string; whatsApp: string | null; isActive: boolean; requests: number; presses: number }
 export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
 export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[] }
 
@@ -50,6 +58,8 @@ export type InquiryItem = {
   language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; zone: Text | null; createdAt: string
   crmStatus: DeliveryStatus | null; crmUrl: string | null; units: { buildingCode: string; number: string }[]
   visitDay: string | null; visitTime: DayPart | null; unitStatus: Status | null
+  /** The name of the link the buyer came through. */
+  source: string | null
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 
@@ -68,7 +78,7 @@ export type ImportRow = {
   errors: { field: ImportField; code: string; value: string | null; planId?: string }[]
 }
 export type ImportPreview = {
-  token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]
+  token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; released: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]
 }
 
 export type PlanDetails = {

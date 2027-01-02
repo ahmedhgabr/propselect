@@ -15,8 +15,8 @@ public static class PublicProjectEndpoints
     {
         var group = app.MapGroup("/api/v1/public/projects/{slug}").WithTags("Public projects").RequireRateLimiting(ReadRateLimit);
 
-        group.MapGet("/", async (string slug, IPublicProjectQueries queries, CancellationToken ct) =>
-            OkOrNotFound(await queries.GetProjectAsync(slug, ct))).Produces<ProjectView>();
+        group.MapGet("/", async (string slug, string? via, IPublicProjectQueries queries, CancellationToken ct) =>
+            OkOrNotFound(await queries.GetProjectAsync(slug, via, ct))).Produces<ProjectView>();
 
         group.MapGet("/masterplan/{fileId:guid}", async (string slug, Guid fileId, IPublicProjectQueries queries, CancellationToken ct) =>
             await queries.GetMasterplanFileAsync(slug, fileId, ct) is { } file ? new DrawingResult(file, isPublic: true) : Results.Problem(statusCode: StatusCodes.Status404NotFound));
@@ -41,6 +41,13 @@ public static class PublicProjectEndpoints
 
         group.MapGet("/buildings/{code}/units/{number}", async (string slug, string code, string number, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetUnitAsync(slug, code, number, ct))).Produces<UnitView>();
+
+        // Pressing WhatsApp on a page that was opened through a named link. Answers the same whether or not the link exists.
+        group.MapPost("/links/{code}/whatsapp", async (string slug, string code, IPublicProjectQueries queries, CancellationToken ct) =>
+        {
+            await queries.CountPressAsync(slug, code, ct);
+            return Results.NoContent();
+        }).RequireRateLimiting(InquiryRateLimit);
 
         group.MapPost("/inquiries", async (string slug, SubmitInquiryRequest request, SubmitInquiry submit, CancellationToken ct) =>
         {

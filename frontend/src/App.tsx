@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { NotFound } from './components/Status.tsx'
 import { BuildingPage } from './pages/BuildingPage.tsx'
 import { ProjectPage } from './pages/ProjectPage.tsx'
 import { ShortlistPage } from './pages/ShortlistPage.tsx'
 import { UnitPage } from './pages/UnitPage.tsx'
+import { KeepVia } from './via.ts'
 
 // Loaded separately, so buyers never download the management screens.
 const AdminApp = lazy(() => import('./admin/AdminApp.tsx'))
@@ -24,9 +25,11 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/w" replace />} />
-      <Route path="/p/:slug" element={<ProjectOrList />} />
-      <Route path="/p/:slug/:building" element={<BuildingPage />} />
-      <Route path="/p/:slug/:building/:unit" element={<UnitPage />} />
+      <Route path="/p/:slug" element={<><KeepVia /><Outlet /></>}>
+        <Route index element={<ProjectOrList />} />
+        <Route path=":building" element={<BuildingPage />} />
+        <Route path=":building/:unit" element={<UnitPage />} />
+      </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
   )

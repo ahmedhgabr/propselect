@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../api/client.ts'
-import type { Building, Progress, ProjectView, Spot, UnitList } from '../api/types.ts'
+import { useProject, useProjectData } from '../api/client.ts'
+import type { Building, Progress, Spot, UnitList } from '../api/types.ts'
 import { Filters } from '../components/Filters.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
@@ -22,7 +22,7 @@ export function ProjectPage() {
   const results = useRef<HTMLElement>(null)
   // In the address, so that going back from a building returns to the same zone and search, and both can be shared.
   const [params, setParams] = useSearchParams()
-  const project = useProjectData<ProjectView>(slug)
+  const project = useProject(slug)
   const list = useProjectData<UnitList>(slug, 'units')
   const more = project.state === 'ready' && (project.data.progressAt !== null || project.data.hasSpots)
   const progress = useProjectData<Progress>(...(more ? [slug, 'progress'] : []))

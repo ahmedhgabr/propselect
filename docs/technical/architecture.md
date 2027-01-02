@@ -34,6 +34,7 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 | View projects and units | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Edit projects, buildings, units | ✓ | ✓ | ✓ | | |
 | Change prices and status | ✓ | ✓ | ✓ | ✓ | |
+| Reserve units, share named links | ✓ | ✓ | ✓ | ✓ | |
 | Inquiries | ✓ | ✓ | | ✓ | |
 | Team, branding, change history and Odoo | ✓ | ✓ | | | |
 | Manage owners | ✓ | | | | |
@@ -127,6 +128,7 @@ Another CRM would implement `ICrm`.
 
 - `AccountMail` writes the three emails: confirmation, new password, invitation. `Mailer` sends them over SMTP in the background, so a page's speed never reveals whether an account exists. The queue is in memory: a restart can lose a message, and people can ask for it again.
 - `InquiryAlerts` emails members chosen on the Team page about a new inquiry, in both languages and without the buyer's details. At most 30 an hour per workspace, because anyone can send inquiries.
+- `Reminders` emails whoever holds a unit once, from 9:00 in Cairo on the day before the end date. It never changes the unit. `TeamMail` is the shared layout of both.
 - Links use `App:PublicUrl`, never the request's `Host` header. Their secrets come after `#`, which browsers do not send to servers.
 - Confirming an address needs the link **and** the password. Otherwise someone could register another person's address, wait for them to open the link, and share the account.
 - With email on, an invitation's link goes only to the invited person. Following it proves they own the address.

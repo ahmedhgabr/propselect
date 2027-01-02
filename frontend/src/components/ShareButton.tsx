@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useLanguage } from '../i18n/language.ts'
+import { useSharedUrl } from '../via.ts'
 
-export function ShareButton({ title, url, label, className = 'button outline' }: { title: string; url: string; label?: string; className?: string }) {
+export function ShareButton({ title, url: address, label, className = 'button outline' }: { title: string; url?: string; label?: string; className?: string }) {
   const { t } = useLanguage()
+  const url = useSharedUrl(address)
   const [copied, setCopied] = useState(false)
   // Without https neither way of sharing exists.
   if (typeof navigator.share !== 'function' && !navigator.clipboard) return null

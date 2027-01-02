@@ -7,6 +7,7 @@ using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
 using PropSelect.Application.Inquiries;
 using PropSelect.Application.Inventory;
+using PropSelect.Application.Links;
 using PropSelect.Application.Masterplans;
 using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
@@ -30,6 +31,7 @@ public sealed record ShapesInput(string? RowVersion, IReadOnlyList<PlanShape>? S
 public sealed record DraftVersion(string? RowVersion);
 public sealed record PhotoOrder(IReadOnlyList<Guid>? Ids);
 public sealed record CreatedId(Guid Id);
+public sealed record CountView(int Count);
 public sealed record InvitationToken(string? Token);
 
 /// <summary>Signed-in API. Permissions are checked in the use cases, not here.</summary>
@@ -125,7 +127,17 @@ public static class WorkspaceEndpoints
         w.MapPost("/buildings/{id:guid}/units", async (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateUnitAsync(id, input, ct)));
         w.MapPut("/units/{id:guid}", (Guid id, UnitInput input, InventoryService s, CancellationToken ct) => s.UpdateUnitAsync(id, input, ct));
         w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
+        w.MapPut("/units/{id:guid}/reservation", (Guid id, ReservationInput input, ReservationService s, CancellationToken ct) => s.SetAsync(id, input, ct));
+        w.MapPost("/units/{id:guid}/release", (Guid id, ReleaseInput input, ReservationService s, CancellationToken ct) => s.ReleaseAsync(id, input.Version, ct));
+        w.MapGet("/reservations", (ReservationService s, CancellationToken ct) => s.ListAsync(ct));
+        w.MapGet("/reservations/people", (ReservationService s, CancellationToken ct) => s.PeopleAsync(ct));
+        w.MapGet("/reservations/ending-count", async (ReservationService s, CancellationToken ct) => new CountView(await s.CountEndingAsync(ct)));
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
+
+        w.MapGet("/projects/{id:guid}/links", (Guid id, LinkService s, CancellationToken ct) => s.ListAsync(id, ct));
+        w.MapPost("/projects/{id:guid}/links", async (Guid id, LinkInput input, LinkService s, CancellationToken ct) => new CreatedId(await s.CreateAsync(id, input, ct)));
+        w.MapPut("/links/{id:guid}", (Guid id, LinkInput input, LinkService s, CancellationToken ct) => s.ChangeAsync(id, input, ct));
+        w.MapDelete("/links/{id:guid}", (Guid id, LinkService s, CancellationToken ct) => s.DeleteAsync(id, ct));
 
         w.MapGet("/inquiries", (string? status, bool? released, Guid? unit, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(new(Status<InquiryStatus>(status), released ?? false, unit), page ?? 1, ct));
         w.MapGet("/inquiries/new-count", (InquiryInbox s, CancellationToken ct) => s.CountNewAsync(ct));

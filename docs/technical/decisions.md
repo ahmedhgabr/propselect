@@ -90,3 +90,7 @@
 | 84 | Nobody is told automatically when a unit is released | Approved | The team sees who asked and contacts them. Closing the request takes the buyer off the list |
 | 85 | A visit has a wished day and time of day, not a booking | Approved | The sales team confirms the time |
 | 86 | The map is a link, not a map on the page | Chosen | An embedded map would send buyers' data to its maker and slow the page down |
+| 87 | A reservation never ends by itself | Approved | The salesperson is reminded, and a person decides |
+| 88 | Any other status ends the reservation, also from Excel | Chosen | The import preview counts the held units it would free |
+| 89 | A named link's code is random | Chosen | Buyers would see a name such as "low budget campaign" in the address |
+| 90 | A link that is switched off still opens the project | Approved | Printed and shared links keep working, with the sales team's number |

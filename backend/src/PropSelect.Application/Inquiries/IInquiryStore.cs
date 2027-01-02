@@ -14,6 +14,9 @@ public interface IInquiryStore
     /// <summary>The units that buyers can see, out of those asked for.</summary>
     Task<List<Guid>> FindUnitsAsync(Guid projectId, IReadOnlyCollection<UnitRef> units, CancellationToken ct);
 
+    /// <summary>The named link with this code, or null if there is none or it is switched off.</summary>
+    Task<Guid?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct);
+
     /// <summary>Saves the inquiry. Returns false and does nothing if its submission ID was already stored.</summary>
     Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct);
 }

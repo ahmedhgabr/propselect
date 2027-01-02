@@ -49,11 +49,14 @@ public static class DependencyInjection
         services.AddSingleton<IMailer>(s => s.GetRequiredService<Mailer>());
         services.AddHostedService(s => s.GetRequiredService<Mailer>());
         services.AddSingleton<AccountMail>();
+        services.AddSingleton<TeamMail>();
         services.AddSingleton<IInvitationMail>(s => s.GetRequiredService<AccountMail>());
 
         services.AddSingleton<SenderPulse>();
         services.AddSingleton<Cleaner>();
         services.AddHostedService(s => s.GetRequiredService<Cleaner>());
+        services.AddSingleton<Reminders>();
+        services.AddHostedService(s => s.GetRequiredService<Reminders>());
         services.AddHealthChecks().AddCheck<DatabaseCheck>("database").AddCheck<SenderCheck>("odooSender").AddCheck<BackupCheck>("backup");
 
         services.AddIdentityCore<AppUser>(o =>

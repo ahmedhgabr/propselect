@@ -23,15 +23,16 @@ public sealed record UnitInput(
 public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null);
 
 /// <param name="Waiting">How many buyers asked to be told when it is available. Empty for roles that can't open inquiries.</param>
+/// <param name="Reservation">Empty for roles that can't reserve.</param>
 public sealed record UnitItem(
     Guid Id, string Number, int? Floor, Guid UnitTypeId, decimal Area, int Bedrooms, int Bathrooms,
-    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices, Finishing? Finishing, int? Waiting);
+    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices, Finishing? Finishing, int? Waiting, ReservationView? Reservation);
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
     IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes, IReadOnlyList<PricedPlan> PricedPlans);
 
-public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProvider clock)
+public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
 {
     private const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -167,10 +168,12 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var planPrices = (await db.PaymentPlanPrices.AsNoTracking().Where(p => db.Units.Any(u => u.Id == p.UnitId && u.BuildingId == id)).ToListAsync(ct)).ToLookup(p => p.UnitId);
         var waiting = context.Role?.Allows(Permission.HandleInquiries) != true ? null : await db.Inquiries.Where(InquiryInbox.Waiting).Where(i => i.BuildingId == id)
             .GroupBy(i => i.UnitId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var reservations = context.Role?.Allows(Permission.ChangeOffers) != true ? null
+            : await db.ViewReservationsAsync(db.Reservations.Where(r => db.Units.Any(u => u.Id == r.UnitId && u.BuildingId == id)), context, users, ct);
         return new(building.Id, building.ProjectId, building.Code, building.Name, project.Name, project.CurrencyCode,
             [.. floors.Values.Order()],
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
-                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing, waiting?.GetValueOrDefault(u.Id)))
+                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing, waiting?.GetValueOrDefault(u.Id), reservations?.GetValueOrDefault(u.Id)))
                 .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
             await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))]);
     }
@@ -198,6 +201,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
         unit.SetFinishing(input.Finishing);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.EndReservationAsync(unit, ct);
         await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
     }
@@ -209,6 +213,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         db.ExpectVersion(unit, input.Version);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.EndReservationAsync(unit, ct);
         await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
     }

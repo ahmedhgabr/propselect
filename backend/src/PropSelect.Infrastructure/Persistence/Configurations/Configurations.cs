@@ -12,6 +12,7 @@ using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
 using PropSelect.Domain.Privacy;
 using PropSelect.Domain.Projects;
+using PropSelect.Infrastructure.Identity;
 
 namespace PropSelect.Infrastructure.Persistence.Configurations;
 
@@ -251,6 +252,34 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
     }
 }
 
+internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
+{
+    public void Configure(EntityTypeBuilder<Reservation> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Note).HasMaxLength(Reservation.MaxNote);
+        b.HasIndex(x => x.UnitId).IsUnique(); // Two salespeople cannot hold the same unit.
+        b.HasIndex(x => x.EndsOn);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade); // Means nothing without its unit.
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.HolderId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SourceLinkConfiguration : IEntityTypeConfiguration<SourceLink>
+{
+    public void Configure(EntityTypeBuilder<SourceLink> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
+        b.Property(x => x.Code).HasMaxLength(SourceLink.CodeLength).IsUnicode(false);
+        b.Property(x => x.Name).HasMaxLength(SourceLink.MaxName);
+        b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
+        b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class PlanFileConfiguration : IEntityTypeConfiguration<PlanFile>
 {
     public void Configure(EntityTypeBuilder<PlanFile> b)
@@ -323,6 +352,8 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.UnitId })
             .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SourceLink>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.SourceLinkId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("CK_Inquiries_UnitNeedsBuilding", "[UnitId] IS NULL OR [BuildingId] IS NOT NULL"));
     }
 }

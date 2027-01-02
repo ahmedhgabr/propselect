@@ -6,7 +6,8 @@ public sealed record SubmitInquiryRequest(
     Guid SubmissionId, InquiryType? Type, string? FullName, string? Phone, string? Message,
     string? Language, string? BuildingCode, string? UnitNumber,
     string? Website, // Hidden field: people leave it empty, simple bots fill it in.
-    List<UnitRef>? Units = null, DateOnly? VisitDay = null, DayPart? VisitTime = null); // The buyer's own list. Units no longer offered are left out.
+    List<UnitRef>? Units = null, DateOnly? VisitDay = null, DayPart? VisitTime = null, // The buyer's own list. Units no longer offered are left out.
+    string? Via = null); // The code of a named link. An unknown one is ignored.
 
 public enum SubmitInquiryOutcome { Accepted, Invalid, NotFound }
 
@@ -48,6 +49,7 @@ public sealed class SubmitInquiry(IInquiryStore store, IInquiryAlerts alerts, Ti
             request.Type!.Value, name, phone, request.Message, request.Language!, clock.GetUtcNow().UtcDateTime);
         if (inquiry.Type == InquiryType.SiteVisit) inquiry.PreferVisit(request.VisitDay, request.VisitTime);
         if (request.Units is { Count: > 0 }) inquiry.AddUnits(await store.FindUnitsAsync(target.ProjectId, request.Units, ct));
+        inquiry.CameThrough(await store.FindLinkAsync(target.ProjectId, request.Via, ct));
         if (await store.AddOnceAsync(inquiry, ct)) await alerts.SendAsync(inquiry, ct);
         return new(SubmitInquiryOutcome.Accepted);
     }

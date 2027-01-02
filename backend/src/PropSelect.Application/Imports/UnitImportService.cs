@@ -23,8 +23,9 @@ public sealed record PreviewRow(int Row, RowKind Kind, string Building, string N
 /// <param name="RestrictedColumns">Left out because the person may only change prices and availability.</param>
 /// <param name="Rows">Unchanged rows are only counted.</param>
 /// <param name="NotInFile">Units of the project the file does not mention. They are left as they are.</param>
+/// <param name="Released">Units that someone holds now and that this file frees or sells.</param>
 public sealed record ImportPreview(
-    string Token, int Added, int Changed, int Unchanged, int Problems, int NotInFile,
+    string Token, int Added, int Changed, int Unchanged, int Problems, int NotInFile, int Released,
     IReadOnlyList<UnitField> Columns, IReadOnlyList<string> IgnoredColumns, IReadOnlyList<UnitField> RestrictedColumns, IReadOnlyList<PreviewRow> Rows);
 
 public sealed record ImportResult(int Added, int Changed);
@@ -140,6 +141,8 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 
         var results = new List<PreviewRow>();
         var apply = new List<Action<DateTime>>();
+        var reservations = await db.Reservations.Where(r => r.ProjectId == projectId).ToDictionaryAsync(r => r.UnitId, ct);
+        var released = 0;
         var versions = new List<string>();
         var seen = new HashSet<(Guid, string)>();
         var unchanged = 0;
@@ -284,19 +287,23 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                     foreach (var plan in changedPlans) db.SetPlanPrice(added, plan, null, ownPrices[plan.Id]);
                 });
             else if (unitChanged)
+            {
+                if (status != UnitStatus.Reserved && reservations.ContainsKey(unit.Id)) released++;
                 apply.Add(now =>
                 {
                     unit.Update(floorId, typeId!.Value, unit.Number, area!.Value, bedrooms!.Value, bathrooms!.Value, now);
                     unit.SetFinishing(finishing);
                     unit.ChangeOffer(price, status!.Value, now);
+                    db.EndReservation(unit, reservations.GetValueOrDefault(unit.Id));
                     foreach (var plan in changedPlans) db.SetPlanPrice(unit, plan, planPrices.GetValueOrDefault((unit.Id, plan.Id)), ownPrices[plan.Id]);
                 });
+            }
         }
 
         int Count(RowKind kind) => results.Count(r => r.Kind == kind);
         var token = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { projectId, results, versions, unchanged })));
         return new(new(token, Count(RowKind.Added), Count(RowKind.Changed), unchanged, Count(RowKind.Problem),
-            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
+            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), released, [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
     }
 
     private static (T? Value, string? Error) Match<T>(SheetCell cell, ILookup<string, T> byName, string unknown) where T : class

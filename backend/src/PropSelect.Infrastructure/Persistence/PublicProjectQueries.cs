@@ -12,7 +12,7 @@ namespace PropSelect.Infrastructure.Persistence;
 
 internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProjectQueries
 {
-    public async Task<ProjectView?> GetProjectAsync(string slug, CancellationToken ct)
+    public async Task<ProjectView?> GetProjectAsync(string slug, string? via, CancellationToken ct)
     {
         var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
         if (project is null) return null;
@@ -53,6 +53,8 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
 
         var photos = (await PhotosOf(project).ToListAsync(ct)).ConvertAll(p => View(project, p));
 
+        var link = string.IsNullOrEmpty(via) ? null : await db.ActiveLinks(project.Id, via).SingleOrDefaultAsync(ct);
+
         return new ProjectView(
             project.Slug, project.Name, project.Location, project.CurrencyCode, project.ShowPrices,
             stats.Count == 0 ? null : stats.Values.Max(s => s.UpdatedAt),
@@ -61,10 +63,14 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             {
                 var s = stats.GetValueOrDefault(b.Id);
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone, Delivery(b.DeliveryYear, b.DeliveryQuarter));
-            })], await DeveloperAsync(project, ct), project.WhatsApp,
+            })], await DeveloperAsync(project, ct), link?.WhatsApp ?? project.WhatsApp,
             DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project),
             await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct), project.MapUrl, project.Nearby);
     }
+
+    public Task CountPressAsync(string slug, string via, CancellationToken ct) =>
+        db.AcrossTenants<SourceLink>().Where(l => l.Code == via && l.IsActive && db.PublishedProjects().Any(p => p.Id == l.ProjectId && p.Slug == slug))
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Presses, l => l.Presses + 1), ct);
 
     public async Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct)
     {

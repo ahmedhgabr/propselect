@@ -24,8 +24,7 @@ export function ContactBar({ form, whatsApp, subject, url }: { form: RefObject<H
     <div className="contact-bar" role="group" aria-label={t.contact} hidden={formShown}>
       {whatsApp && <WhatsAppLink number={whatsApp} subject={subject} url={url} label={t.whatsAppShort} />}
       <button className="button" onClick={call}>{t.callback}</button>
-      {/* Without the query, which may hold a buyer's filters. */}
-      <ShareButton title={subject} url={url ?? `${location.origin}${location.pathname}`} />
+      <ShareButton title={subject} url={url} />
     </div>
   )
 }
