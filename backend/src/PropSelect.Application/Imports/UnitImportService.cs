@@ -24,7 +24,7 @@ public sealed record PreviewRow(int Row, RowKind Kind, string Building, string N
 
 /// <param name="Token">Identifies exactly this outcome. Importing needs it back.</param>
 /// <param name="RestrictedColumns">Left out because the person may only change prices and availability.</param>
-/// <param name="ManagedColumns">Left out for existing units because Odoo is in charge of them.</param>
+/// <param name="ManagedColumns">Left out for existing units because another source is in charge of them.</param>
 /// <param name="Rows">Unchanged rows are only counted.</param>
 /// <param name="NotInFile">Units of the project the file does not mention. They are left as they are.</param>
 /// <param name="Missing">What would have to exist first. Empty for people who can't add units.</param>
@@ -56,11 +56,13 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
     public const int MaxRows = 5000;
 
     /// <param name="Headings">Empty for a file, which uses what the project's people said about their own headings.</param>
-    internal sealed record UnitList(IReadOnlyList<IReadOnlyList<SheetRow>> Sheets, IReadOnlyList<SheetHeading>? Headings = null);
+    /// <param name="FromSource">Whether it is the project's own source of units, which may change what it is in charge of.</param>
+    internal sealed record UnitList(IReadOnlyList<IReadOnlyList<SheetRow>> Sheets, IReadOnlyList<SheetHeading>? Headings = null, bool FromSource = false);
 
-    internal sealed record Plan(ImportPreview Preview, IReadOnlyList<Action<DateTime>> Apply);
+    /// <param name="PlanIds">The payment plans that the list has prices for.</param>
+    internal sealed record Plan(ImportPreview Preview, IReadOnlyList<Action<DateTime>> Apply, IReadOnlyList<Guid> PlanIds);
 
-    private UnitList Open(Stream file) => new(spreadsheets.Read(file, MaxRows + 20));
+    internal UnitList Open(Stream file, bool fromSource = false) => new(spreadsheets.Read(file, MaxRows + 20), FromSource: fromSource);
 
     public async Task<ImportPreview> PreviewAsync(Guid projectId, Stream file, CancellationToken ct)
     {
@@ -80,7 +82,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
     /// <summary>Saves every row of the plan that has no problem, with anything else waiting to be saved.</summary>
     internal async Task<ImportResult> ApplyAsync(Plan plan, Guid projectId, string from, CancellationToken ct)
     {
-        var (preview, apply) = plan;
+        var (preview, apply, _) = plan;
 
         var now = clock.GetUtcNow().UtcDateTime;
         foreach (var change in apply) change(now);
@@ -99,11 +101,13 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
     }
 
     /// <summary>What we make of a file's columns, so that the person can correct it.</summary>
-    public async Task<IReadOnlyList<HeadingView>> ReadHeadingsAsync(Guid projectId, Stream file, CancellationToken ct)
+    public Task<IReadOnlyList<HeadingView>> ReadHeadingsAsync(Guid projectId, Stream file, CancellationToken ct) => ReadHeadingsAsync(projectId, Open(file), ct);
+
+    internal async Task<IReadOnlyList<HeadingView>> ReadHeadingsAsync(Guid projectId, UnitList list, CancellationToken ct)
     {
         context.DemandImport();
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
-        return UnitSheet.ListHeadings(Open(file).Sheets, ZoneWords(project), await db.PricedPlansAsync(projectId, ct), project.SheetHeadings);
+        return UnitSheet.ListHeadings(list.Sheets, ZoneWords(project), await db.PricedPlansAsync(projectId, ct), project.SheetHeadings);
     }
 
     /// <summary>Remembers what the columns of the developer's own file mean, for this file and the next ones.</summary>
@@ -228,8 +232,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var offersOnly = access != ImportAccess.Everything;
         var plans = (await db.PricedPlansAsync(projectId, ct)).ToDictionary(p => p.Id);
         var (found, planColumns, ignored, rows) = UnitSheet.FindTable(list.Sheets, ZoneWords(project), [.. plans.Values], list.Headings ?? project.SheetHeadings);
-        // A list from Odoo itself may of course change what Odoo is in charge of.
-        var managed = list.Headings is null ? await db.ManagedFieldsAsync(projectId, ct) : ManagedFields.None;
+        var managed = list.FromSource ? ManagedFields.None : await db.ManagedFieldsAsync(projectId, ct);
         bool IsManaged(UnitField f) => f == UnitField.Price && managed.Price || f == UnitField.Status && managed.Status;
         if (project.ZoneWordEn is null && found.ContainsKey(UnitField.Zone))
         {
@@ -422,7 +425,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         return new(new(token, Count(RowKind.Added), Count(RowKind.Changed), unchanged, Count(RowKind.Problem),
             NotInFile().Count(), released, [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()],
             [.. columns.Keys.Where(IsManaged).Order(), .. planColumns.Keys.Where(managed.Plans.Contains).Select(_ => UnitField.PlanPrice).Take(1)], results,
-            offersOnly ? new([], [], []) : FindMissing(), [.. NotInFile().Take(FeedReport.Shown).Select(u => $"{buildings.Find(b => b.Id == u.BuildingId)!.Code} · {u.Number}")]), apply);
+            offersOnly ? new([], [], []) : FindMissing(), [.. NotInFile().Take(FeedReport.Shown).Select(u => $"{buildings.Find(b => b.Id == u.BuildingId)!.Code} · {u.Number}")]), apply, [.. planColumns.Keys.Order()]);
 
         IEnumerable<Unit> NotInFile() => units.Where(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant())));
 

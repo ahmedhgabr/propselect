@@ -27,13 +27,13 @@ public class UnitFeedTests(ApiFixture api)
         var w = await Workspace.RegisterAsync(api);
         var x = await w.CreateInventoryAsync();
         (await w.SendAsync("PUT", "/integrations/odoo", odoo.Form())).EnsureSuccessStatusCode();
-        (await w.SendAsync("PUT", $"/projects/{x.Project}/odoo-units", Feed())).EnsureSuccessStatusCode();
+        (await w.SendAsync("PUT", $"/projects/{x.Project}/unit-source/odoo", Feed())).EnsureSuccessStatusCode();
         return (w, x);
     }
 
     private static async Task<JsonElement> PreviewAsync(Workspace w, Inventory x)
     {
-        var r = await w.SendAsync("POST", $"/projects/{x.Project}/odoo-units/preview");
+        var r = await w.SendAsync("POST", $"/projects/{x.Project}/unit-source/preview");
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
         return await r.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -41,13 +41,13 @@ public class UnitFeedTests(ApiFixture api)
     private static async Task ImportAsync(Workspace w, Inventory x)
     {
         var token = (await PreviewAsync(w, x)).GetProperty("token").GetString();
-        (await w.SendAsync("POST", $"/projects/{x.Project}/odoo-units/import", new { token })).EnsureSuccessStatusCode();
+        (await w.SendAsync("POST", $"/projects/{x.Project}/unit-source/import", new { token })).EnsureSuccessStatusCode();
     }
 
     private static async Task TakeChargeAsync(Workspace w, Inventory x)
     {
         await ImportAsync(w, x);
-        (await w.SendAsync("PUT", $"/projects/{x.Project}/odoo-units/run", new { inCharge = true, everyHours = 1 })).EnsureSuccessStatusCode();
+        (await w.SendAsync("PUT", $"/projects/{x.Project}/unit-source/run", new { inCharge = true, everyHours = 1 })).EnsureSuccessStatusCode();
     }
 
     private async Task FollowAsync(Inventory x, IServiceProvider? services = null)
@@ -57,7 +57,7 @@ public class UnitFeedTests(ApiFixture api)
         await (services ?? api.Factory.Services).GetRequiredService<UnitSchedule>().ReadUnitsAsync(default);
     }
 
-    private static async Task<JsonElement> FeedAsync(Workspace w, Inventory x) => (await w.GetAsync($"/projects/{x.Project}/odoo-units")).GetProperty("feed");
+    private static async Task<JsonElement> FeedAsync(Workspace w, Inventory x) => (await w.GetAsync($"/projects/{x.Project}/unit-source")).GetProperty("feed");
     private static async Task<string?> ProblemAsync(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
 
     [Theory]
@@ -81,7 +81,7 @@ public class UnitFeedTests(ApiFixture api)
 
         var p = await PreviewAsync(w, x);
         Assert.Equal((511, 1, 1, 0), (p.GetProperty("added").GetInt32(), p.GetProperty("changed").GetInt32(), p.GetProperty("problems").GetInt32(), p.GetProperty("notInFile").GetInt32()));
-        Assert.Equal(HttpStatusCode.Conflict, await w.StatusAsync("PUT", $"/projects/{x.Project}/odoo-units/run", new { inCharge = true, everyHours = 1 })); // Nobody has confirmed it yet.
+        Assert.Equal(HttpStatusCode.Conflict, await w.StatusAsync("PUT", $"/projects/{x.Project}/unit-source/run", new { inCharge = true, everyHours = 1 })); // Nobody has confirmed it yet.
         await ImportAsync(w, x);
         var units = (await w.GetAsync($"/buildings/{x.Building}")).GetProperty("units").EnumerateArray().ToDictionary(u => u.GetProperty("number").GetString()!);
         Assert.Equal(1_200_000.5m, units["101"].GetProperty("price").GetDecimal());
@@ -140,7 +140,7 @@ public class UnitFeedTests(ApiFixture api)
         for (var i = 0; i < 3; i++) await FollowAsync(x, app.Services);
         var feed = await FeedAsync(w, x);
         Assert.Equal(("unreachable", read), (feed.GetProperty("problem").GetString(), feed.GetProperty("lastReadAt").GetDateTime()));
-        Assert.Single(mail.Sent, m => m.Kind == "odoo units");
+        Assert.Single(mail.Sent, m => m.Kind == "unit source");
         Assert.InRange((await w.Http.GetFromJsonAsync<JsonElement>($"/api/v1/public/projects/{x.Slug}")).GetProperty("inventoryUpdatedAt").GetDateTime(), read, read.AddSeconds(1));
 
         odoo.Down = false;
@@ -158,11 +158,11 @@ public class UnitFeedTests(ApiFixture api)
         await using var odoo = FakeOdoo.Start();
         var (w, x) = await NewAsync(odoo);
         var manager = await w.JoinAsync(api, "projectManager");
-        foreach (var (method, path) in new[] { ("GET", ""), ("PUT", ""), ("DELETE", ""), ("PUT", "/run"), ("POST", "/preview"), ("POST", "/import") })
-            Assert.True(await manager.StatusAsync(method, $"/projects/{x.Project}/odoo-units{path}", method == "GET" ? null : new { }) == HttpStatusCode.Forbidden, method + path);
+        foreach (var (method, path) in new[] { ("GET", ""), ("PUT", "/odoo"), ("PUT", "/sheet"), ("POST", "/sheet/headings"), ("PUT", "/system"), ("DELETE", ""), ("PUT", "/run"), ("POST", "/preview"), ("POST", "/import") })
+            Assert.True(await manager.StatusAsync(method, $"/projects/{x.Project}/unit-source{path}", method == "GET" ? null : new { }) == HttpStatusCode.Forbidden, method + path);
         Assert.Equal(HttpStatusCode.Forbidden, await manager.StatusAsync("GET", "/integrations/odoo/models"));
-        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("PUT", $"/projects/{x.Project}/odoo-units", Feed([Match("number", "x_name")])));
-        (await w.SendAsync("PUT", $"/projects/{x.Project}/odoo-units", Feed([Match("number", "x_name"), Match("building", "x_gone")]))).EnsureSuccessStatusCode();
-        Assert.Equal("noField", await ProblemAsync(await w.SendAsync("POST", $"/projects/{x.Project}/odoo-units/preview")));
+        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("PUT", $"/projects/{x.Project}/unit-source/odoo", Feed([Match("number", "x_name")])));
+        (await w.SendAsync("PUT", $"/projects/{x.Project}/unit-source/odoo", Feed([Match("number", "x_name"), Match("building", "x_gone")]))).EnsureSuccessStatusCode();
+        Assert.Equal("noField", await ProblemAsync(await w.SendAsync("POST", $"/projects/{x.Project}/unit-source/preview")));
     }
 }

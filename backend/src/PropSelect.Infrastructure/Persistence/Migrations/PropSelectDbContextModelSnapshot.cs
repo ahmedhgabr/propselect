@@ -560,6 +560,29 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.ToTable("CrmDeliveries");
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Crm.UnitDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Id")
+                        .IsUnique();
+
+                    b.ToTable("UnitDeliveries");
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Crm.UnitFeed", b =>
                 {
                     b.Property<Guid>("Id")
@@ -589,6 +612,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("InCharge")
                         .HasColumnType("bit");
+
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("LastReadAt")
                         .HasColumnType("datetime2");
@@ -628,7 +659,15 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Url")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasFilter("[KeyHash] IS NOT NULL");
 
                     b.HasIndex("NextReadAt")
                         .HasFilter("[NextReadAt] IS NOT NULL");
@@ -1902,6 +1941,16 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "InquiryId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Crm.UnitDelivery", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Crm.UnitFeed", null)
+                        .WithOne()
+                        .HasForeignKey("PropSelect.Domain.Crm.UnitDelivery", "TenantId", "Id")
+                        .HasPrincipalKey("PropSelect.Domain.Crm.UnitFeed", "TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

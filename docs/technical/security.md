@@ -32,7 +32,8 @@ Bots, a competitor with a workspace of their own, a customer's current or former
 | Forged requests from other sites | `SameSite` cookies and a header that other sites cannot send |
 | Scripts in names, messages or drawings | React escapes text. SVGs are cleaned against a list of what is allowed, opened in a sandbox and shown as images. PDFs are read only in the uploader's own browser, and what comes out is cleaned like any SVG |
 | Harmful uploads | Content is checked, not the file name. Photos and logos go through the same checks as drawings. Size, dimensions and unpacked size are limited |
-| Reaching our own network through an Odoo address | Private addresses are refused at the moment of connecting, `https` only, no redirects |
+| Reaching our own network through an Odoo address or a sheet's link | Private addresses are refused at the moment of connecting, `https` only. Odoo may not redirect. Sheets may, because Google does, and each step is checked the same way |
+| A leaked key of a developer's system | It is random, shown once, saved only as a hash and opens one project's units: no buyers, no reading. New units still wait for a person. A new key ends it at once |
 | Fake inquiries | A limit per address and a hidden field for bots. Inquiries can be deleted |
 | Avoiding limits with invented addresses | Only our proxy's word about the visitor is believed. A whole IPv6 network counts as one visitor |
 | Fake developer pages on our domain | Creating a workspace needs a code |

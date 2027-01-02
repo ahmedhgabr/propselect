@@ -136,7 +136,7 @@ export function ProjectAdmin() {
           <h2>{a.buildings}</h2>
           <div className="head-actions">
             {w.importAccess !== 'none' && <Link className="button plain" to="import">{a.importTitle}</Link>}
-            {w.can('manageIntegrations') && <Link className="button plain" to="odoo">{a.odooUnits}</Link>}
+            {w.can('manageIntegrations') && <Link className="button plain" to="source">{a.source}</Link>}
             {w.can('changeOffers') && p.buildings.some((b) => b.units > 0) && <Link className="button plain" to="prices">{a.changePrices}</Link>}
             {w.importAccess === 'none' && <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>}
             {manage && <button className="button plain" onClick={() => form.open({ title: a.newBuilding, fields: buildingFields(), submit: (v) => send('POST', `${url}/buildings`, withQuarter(v)) })}>{a.newBuilding}</button>}

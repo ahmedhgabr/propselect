@@ -126,7 +126,7 @@ public sealed class CrmService(IAppDb db, ITenantContext context, ICrm crm, ISec
     {
         context.Demand(Permission.ManageIntegrations);
         db.CrmConnections.Remove(await FindAsync(ct));
-        db.UnitFeeds.RemoveRange(await db.UnitFeeds.ToListAsync(ct)); // Otherwise prices would stay locked with nobody to change them.
+        db.UnitFeeds.RemoveRange(await db.UnitFeeds.Where(f => f.Kind == FeedKind.Odoo).ToListAsync(ct)); // Otherwise prices would stay locked with nobody to change them.
         await db.SaveAsync(ct);
     }
 

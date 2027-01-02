@@ -46,6 +46,7 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<BrokerAccess> BrokerAccesses => Set<BrokerAccess>();
     public DbSet<ReservationAsk> ReservationAsks => Set<ReservationAsk>();
     public DbSet<UnitFeed> UnitFeeds => Set<UnitFeed>();
+    public DbSet<UnitDelivery> UnitDeliveries => Set<UnitDelivery>();
     public DbSet<PriceChange> PriceChanges => Set<PriceChange>();
     public DbSet<PlanFile> PlanFiles => Set<PlanFile>();
     public DbSet<Masterplan> Masterplans => Set<Masterplan>();

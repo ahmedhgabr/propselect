@@ -32,6 +32,7 @@ public interface IAppDb
     DbSet<BrokerAccess> BrokerAccesses { get; }
     DbSet<ReservationAsk> ReservationAsks { get; }
     DbSet<UnitFeed> UnitFeeds { get; }
+    DbSet<UnitDelivery> UnitDeliveries { get; }
     DbSet<PriceChange> PriceChanges { get; }
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }

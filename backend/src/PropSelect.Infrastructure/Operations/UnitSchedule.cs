@@ -13,7 +13,7 @@ using PropSelect.Infrastructure.Persistence;
 
 namespace PropSelect.Infrastructure.Operations;
 
-/// <summary>Reads units from Odoo when they are due, and makes planned price changes on their day.</summary>
+/// <summary>Reads units from Odoo and online sheets when they are due, notices when another system has gone silent, and makes planned price changes on their day.</summary>
 public sealed class UnitSchedule(IServiceScopeFactory scopes, TeamMail mail, TimeProvider clock, ILogger<UnitSchedule> log) : BackgroundService
 {
     /// <summary>A reading that was cut off, by a restart for example, starts again after this.</summary>
@@ -65,8 +65,8 @@ public sealed class UnitSchedule(IServiceScopeFactory scopes, TeamMail mail, Tim
             }
             catch (Exception e) when (e is ConflictException or InvalidInputException)
             {
-                // What Odoo said, or a list that can't be read as units, for example an empty one.
-                await FailAsync(f.Id, f.TenantId, f.ProjectId, e is ConflictException c ? c.Code : "emptyList", ct);
+                // What the source said, or a list that can't be read as units, for example an empty one.
+                await FailAsync(f.Id, f.TenantId, f.ProjectId, e is ConflictException c ? c.Code : ((InvalidInputException)e).Errors.Values.First()[0] == "noRows" ? "emptyList" : "sourceChanged", ct);
             }
         }));
     }
@@ -79,17 +79,18 @@ public sealed class UnitSchedule(IServiceScopeFactory scopes, TeamMail mail, Tim
         if (feed is null) return;
         var tell = feed.Fail(problem, Now);
         await db.SaveChangesAsync(ct);
-        log.LogWarning("Units of project {ProjectId} could not be read from Odoo: {Problem}.", projectId, problem);
+        log.LogWarning("Units of project {ProjectId} could not be read from {Kind}: {Problem}.", projectId, feed.Kind, problem);
         if (!tell || !mail.Enabled) return;
         var project = await db.AcrossTenants<Project>().AsNoTracking().SingleAsync(p => p.Id == projectId, ct);
         var workspace = await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.Slug).SingleAsync(ct);
         var people = await (from m in db.AcrossTenants<Membership>() where m.TenantId == tenantId join u in db.Users on m.UserId equals u.Id select new { m.Role, u.Email }).ToListAsync(ct);
+        var (en, ar) = feed.Kind switch { FeedKind.Odoo => ("Odoo", "Odoo"), FeedKind.Sheet => ("your online sheet", "الجدول الإلكتروني"), _ => (feed.Model, feed.Model) };
         foreach (var x in people.Where(x => x.Role.Allows(Permission.ManageIntegrations)))
-            mail.Queue("odoo units", x.Email!, new("Odoo stopped answering", "توقف Odoo عن الرد"),
-                new($"We can’t read the units of {project.Name.En} from Odoo. Buyers still see the last prices and statuses, with their date. We keep trying.",
-                    $"لا يمكننا قراءة وحدات {project.Name.Ar} من Odoo. ما زال المشترون يرون آخر الأسعار والحالات مع تاريخها. سنواصل المحاولة."),
-                new("See the problem", "عرض المشكلة"), $"/w/{workspace}/projects/{projectId}/odoo",
-                new("You get this because you manage the Odoo connection.", "تصلك هذه الرسالة لأنك تدير الاتصال بـ Odoo."));
+            mail.Queue("unit source", x.Email!, new($"We get no units from {en}", $"لا تصلنا وحدات من {ar}"),
+                new($"We can’t read the units of {project.Name.En} from {en}. Buyers still see the last prices and statuses, with their date. We keep trying.",
+                    $"لا يمكننا قراءة وحدات {project.Name.Ar} من {ar}. ما زال المشترون يرون آخر الأسعار والحالات مع تاريخها. سنواصل المحاولة."),
+                new("See the problem", "عرض المشكلة"), $"/w/{workspace}/projects/{projectId}/source",
+                new("You get this because you manage the connections to other systems.", "تصلك هذه الرسالة لأنك تدير الربط مع الأنظمة الأخرى."));
     }
 
     private async Task InWorkspaceAsync(Guid tenantId, Guid? userId, Func<IServiceProvider, Task> work)

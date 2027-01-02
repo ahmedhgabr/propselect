@@ -76,7 +76,8 @@ erDiagram
 | Concurrent unit, project, masterplan and floor drawing edits are detected, and edits of a request's note | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
-| One source of units in Odoo per project | Unique `ProjectId` in `UnitFeeds` |
+| One source of units per project | Unique `ProjectId` in `UnitFeeds` |
+| A key belongs to one project | Unique `KeyHash` in `UnitFeeds` |
 | CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |

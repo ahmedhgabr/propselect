@@ -67,14 +67,20 @@ A project remembers what its own headings mean (`Project.SheetHeadings`), and th
 
 Files are untrusted. The unpacked size is measured before parsing, saved formula results are read but never calculated, and at most two files are processed at once.
 
-## Units from Odoo
+## Units from another source
 
-`UnitFeed` holds what one project's units look like in Odoo: the model, the field that tells projects apart, the matched fields and the meaning of each status. `UnitFeedService` lays the records out as a sheet and hands them to `UnitImportService`, so both sources follow the same rules.
+`UnitFeed` says where one project's units come from. `UnitFeedService` lays them out as a sheet and hands them to `UnitImportService`, so every source follows the same rules as Excel.
 
-- A person checks and imports the first time. Only then can Odoo be put in charge, and changing the matching ends that.
-- In charge means: `UnitSchedule` reads on time and changes the prices and statuses of units that exist. New units wait for a person. Units missing from Odoo are reported, never deleted or changed.
-- `ManagedFields` names what Odoo holds. Every service that changes a price or status asks it first, including Excel, price changes and reservations.
-- If a reading fails, units keep their last values, and buyers see the date of the last good reading. The team is emailed once, after the second failure in a row. An empty answer counts as a failure, because it usually means the matching broke.
+- **Odoo:** the feed holds the model, the field that tells projects apart, the matched fields and the meaning of each status.
+- **Online sheet:** `OnlineSheets` downloads it as `.xlsx` by its link. Columns are matched like those of an Excel file.
+- **Another system** sends its list to `PUT /api/v1/units`. `SourceKeys` finds the project by the key. `UnitDelivery` keeps the latest list, so that a person can check it later.
+
+For all of them:
+
+- A person checks and imports the first time. Only then can the source be put in charge. Changing the matching or the sheet ends that.
+- In charge means: prices and statuses of units that exist follow by themselves. `UnitSchedule` reads Odoo and sheets on time, and notices when a system has been silent for too long. New units wait for a person. Units missing from the source are reported, never deleted or changed.
+- `ManagedFields` names what the source holds. Every service that changes a price or status asks it first, including Excel, price changes and reservations.
+- If a reading fails, units keep their last values, and buyers see the date of the last good reading. The team is emailed once, after the second failure in a row. An empty answer counts as a failure, because it usually means the matching broke. So do price or status columns that came or went.
 
 ## Price changes
 
@@ -82,7 +88,7 @@ Files are untrusted. The unpacked size is measured before parsing, saved formula
 
 ## Change history
 
-Entries are saved in the same transaction as the change. They never contain buyers' details. An entry without a user was made by Odoo's scheduled reading. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
+Entries are saved in the same transaction as the change. They never contain buyers' details. An entry without a user was made by a unit source. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
 
 ## Masterplan
 
