@@ -74,8 +74,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddExceptionHandler<ErrorHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
-// Vector drawings are text and shrink a lot, which matters on phones. Other responses may hold private data and are left alone.
-builder.Services.AddResponseCompression(o => (o.EnableForHttps, o.MimeTypes) = (true, ["image/svg+xml"]));
+// Vector drawings and the list of all units are text and shrink a lot, which matters on phones. Other responses may hold private data and are left alone.
+builder.Services.AddResponseCompression(o => (o.EnableForHttps, o.MimeTypes) = (true, ["image/svg+xml", PublicProjectEndpoints.UnitList]));
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));

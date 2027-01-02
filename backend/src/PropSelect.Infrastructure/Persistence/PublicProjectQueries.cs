@@ -157,6 +157,26 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             }).OrderBy(d => d.Floor)]);
     }
 
+    public async Task<UnitListView?> GetUnitsAsync(string slug, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        // Only the columns needed: loading each unit's type would repeat its rooms thousands of times.
+        var rows = await (
+            from x in PublicUnits()
+            join b in db.AcrossTenants<Building>() on x.Unit.BuildingId equals b.Id
+            where x.Unit.ProjectId == project.Id
+            orderby b.SortOrder, b.Code, x.Floor, x.Unit.Number
+            select new { b.Code, x.Unit.Number, x.Floor, x.Unit.UnitTypeId, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status, x.Unit.Price }).ToListAsync(ct);
+        var names = await db.AcrossTenants<UnitType>().AsNoTracking().Where(t => t.ProjectId == project.Id)
+            .Select(t => new { t.Id, t.Name }).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+        // Only types in use: the others may belong to units that are not public.
+        var types = rows.Select(r => r.UnitTypeId).Distinct().ToList();
+        var position = types.Index().ToDictionary(x => x.Item, x => x.Index);
+        return new([.. types.Select(id => names[id])],
+            [.. rows.Select(r => new ListedUnit(r.Code, r.Number, r.Floor, position[r.UnitTypeId], r.Area, r.Bedrooms, r.Bathrooms, r.Status, PublicPrice(project, r.Status, r.Price)))]);
+    }
+
     public async Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct)
     {
         var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
@@ -226,7 +246,10 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
 
     private static UnitSummary Summarize(UnitRow x, Project project) => new(
         x.Unit.Number, x.Floor, x.Type.Name, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status,
-        project.ShowPrices && x.Unit.Status == UnitStatus.Available ? x.Unit.Price : null);
+        PublicPrice(project, x.Unit.Status, x.Unit.Price));
+
+    private static decimal? PublicPrice(Project project, UnitStatus status, decimal? price) =>
+        project.ShowPrices && status == UnitStatus.Available ? price : null;
 }
 
 internal static class PublishedProjectFilter

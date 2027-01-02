@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectData } from '../api/client.ts'
 import type { ProjectView, UnitView } from '../api/types.ts'
 import { InquiryForm } from '../components/InquiryForm.tsx'
@@ -6,10 +6,13 @@ import { Layout } from '../components/Layout.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
+import { searchForProject } from '../search.ts'
 
 export function UnitPage() {
   const { slug = '', building = '', unit = '' } = useParams()
   const { t, text, money, number, dateTime, floorName } = useLanguage()
+  // The filters the buyer came with, so the links at the top lead back to them.
+  const [params] = useSearchParams()
   const project = useProjectData<ProjectView>(slug)
   const result = useProjectData<UnitView>(slug, 'buildings', building, 'units', unit)
   if (project.state !== 'ready') return <PageStatus result={project} />
@@ -19,11 +22,11 @@ export function UnitPage() {
   const isHouse = u.floor === null
   const title = isHouse ? text(v.buildingName) : `${t.unit} ${u.number}`
   const zone = project.data.buildings.find((b) => b.code === v.buildingCode)?.zone
-  const outer = [{ label: text(project.data.name), to: `/p/${slug}` }, ...(v.zone && zone ? [{ label: text(v.zone), to: `/p/${slug}?zone=${encodeURIComponent(zone)}` }] : [])]
+  const outer = [{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(v.zone && zone ? [{ label: text(v.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]
   const buildingUrl = `/p/${slug}/${v.buildingCode}`
 
   return (
-    <Layout title={title} developer={project.data.developer} crumbs={isHouse ? outer : [...outer, { label: text(v.buildingName), to: buildingUrl }]}>
+    <Layout title={title} developer={project.data.developer} crumbs={isHouse ? outer : [...outer, { label: text(v.buildingName), to: `${buildingUrl}${params.size ? `?${params}` : ''}` }]}>
       <div className="intro">
         <h1>{title} <StatusTag status={u.status} /></h1>
         {u.status === 'available' && <p className="price">{u.price === null ? t.priceOnRequest : money(u.price, v.currency)}</p>}

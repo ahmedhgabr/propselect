@@ -42,6 +42,13 @@ export type Unit = {
   price: number | null
 }
 
+/** Every unit of a project, in the order of its buildings. */
+export type UnitList = {
+  types: Text[]
+  /** `type` is a position in `types`. */
+  units: (Omit<Unit, 'type'> & { building: string; type: number })[]
+}
+
 export type BuildingView = {
   code: string
   name: Text

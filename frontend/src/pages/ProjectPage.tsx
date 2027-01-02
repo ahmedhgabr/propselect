@@ -1,35 +1,53 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectData } from '../api/client.ts'
-import type { Building, ProjectView } from '../api/types.ts'
+import type { Building, ProjectView, UnitList } from '../api/types.ts'
+import { Filters } from '../components/Filters.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { Photos } from '../components/Photos.tsx'
+import { Results, type FoundUnit } from '../components/Results.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { sortZones } from '../masterplan/borders.ts'
 import { MasterplanMap } from '../masterplan/MasterplanMap.tsx'
+import { cheapestFirst, fits, isSearching, readSearch, searchForBuilding } from '../search.ts'
 
 export function ProjectPage() {
   const { slug = '' } = useParams()
   const { t, text, money, dateTime } = useLanguage()
   const [highlighted, setHighlighted] = useState<string | null>(null)
-  // In the address, so that going back from a building returns to its zone, and a zone can be shared.
+  const results = useRef<HTMLElement>(null)
+  // In the address, so that going back from a building returns to the same zone and search, and both can be shared.
   const [params, setParams] = useSearchParams()
   const project = useProjectData<ProjectView>(slug)
+  const list = useProjectData<UnitList>(slug, 'units')
+  const units = useMemo<FoundUnit[]>(() => (list.state === 'ready' ? list.data.units.map((u) => ({ ...u, type: list.data.types[u.type] })) : []), [list])
   if (project.state !== 'ready') return <PageStatus result={project} />
   const p = project.data
   const zones = p.zoneWord ? sortZones(p.buildings.map((b) => b.zone)) : []
   const zone = zones.find((z) => z === params.get('zone')) ?? null
-  const openZone = (next: string | null) => setParams((old) => {
+  const change = (key: string, value: string | null, replace: boolean) => setParams((old) => {
     const changed = new URLSearchParams(old)
-    if (next === null) changed.delete('zone')
-    else changed.set('zone', next)
+    if (value === null) changed.delete(key)
+    else changed.set(key, value)
     return changed
-  })
-  const linkTo = (code: string) => `/p/${p.slug}/${code}`
+  }, { replace })
+  const openZone = (next: string | null) => change('zone', next, false)
+  const query = searchForBuilding(params)
+  const linkTo = (code: string) => `/p/${p.slug}/${code}${query}`
 
-  const list = (buildings: Building[]) => (
+  const search = readSearch(params)
+  const searching = isSearching(search)
+  const allStatuses = params.get('available') === '0'
+  const everywhere = searching ? units.filter((u) => (allStatuses || u.status === 'available') && fits(u, search)) : []
+  const matches = new Map<string, number>()
+  for (const u of everywhere) matches.set(u.building, (matches.get(u.building) ?? 0) + 1)
+  const inZone = new Set(p.buildings.filter((b) => !zone || b.zone === zone).map((b) => b.code))
+  const found = cheapestFirst(everywhere.filter((u) => inZone.has(u.building)))
+  const clear = () => setParams(zone ? { zone } : {}, { replace: true })
+
+  const buildingList = (buildings: Building[]) => (
     <ul>
       {buildings.map((b) => (
         <li key={b.code}>
@@ -55,16 +73,45 @@ export function ProjectPage() {
         {p.description && <p className="description">{text(p.description)}</p>}
         {p.inventoryUpdatedAt && <p className="muted">{t.updated} <time dateTime={p.inventoryUpdatedAt}>{dateTime(p.inventoryUpdatedAt)}</time></p>}
       </div>
+      {units.length > 1 && (
+        <section className="finder" aria-labelledby="finder">
+          <h2 id="finder">{t.findUnit}</h2>
+          <Filters units={units} currency={p.currency} search={search} set={(key, value) => change(key, value, true)}>
+            {searching && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={allStatuses} onChange={(e) => change('available', e.target.checked ? '0' : null, true)} />
+                  {t.showAllStatuses}
+                </label>
+                {allStatuses && search.max !== null && <p className="muted small">{t.pricesHidden}</p>}
+                <p className="found">
+                  <button className="link" onClick={() => results.current?.scrollIntoView({ block: 'start' })}><span role="status">{t.matching}: <b>{found.length}</b></span></button>
+                  <button className="link" onClick={clear}>{t.clearFilters}</button>
+                </p>
+              </>
+            )}
+          </Filters>
+        </section>
+      )}
+      {list.state === 'error' && <p className="finder" role="alert">{t.searchFailed} <button className="link" onClick={list.retry}>{t.retry}</button></p>}
       <div className="explore">
         {p.masterplan && (
           <section aria-label={t.masterplan}>
-            <MasterplanMap plan={p.masterplan} buildings={p.buildings} linkTo={linkTo} highlighted={highlighted} zoneWord={p.zoneWord} zone={zone} openZone={openZone} />
+            <MasterplanMap plan={p.masterplan} buildings={p.buildings} linkTo={linkTo} highlighted={highlighted} zoneWord={p.zoneWord} zone={zone} openZone={openZone} matches={searching && list.state === 'ready' ? matches : null} />
             <p className="muted map-hint">{zones.length > 0 && !zone ? t.mapHintZones : t.mapHint}</p>
           </section>
         )}
-        <section className="buildings">
+        {searching && list.state !== 'error' ? (
+          <section className="buildings" ref={results}>
+            <h2>{t.matching} {list.state === 'ready' && <span className="muted">({found.length})</span>}</h2>
+            {zone && <p>{text(p.zoneWord!)} <bdi>{zone}</bdi> · <button className="link" onClick={() => openZone(null)}>{t.searchEverywhere}</button></p>}
+            {list.state === 'loading' ? <p>{t.loading}</p>
+              : found.length === 0 ? <p>{t.noMatches} <button className="link" onClick={clear}>{t.clearFilters}</button></p>
+                : <Results key={params.toString()} units={found} buildings={p.buildings} currency={p.currency} highlight={setHighlighted} linkTo={(u) => `/p/${p.slug}/${u.building}/${u.number}${query}`} />}
+          </section>
+        ) : <section className="buildings">
           <h2>{t.buildings}</h2>
-          {zones.length === 0 ? list(p.buildings) : zones.filter((z) => !zone || z === zone).map((z) => {
+          {zones.length === 0 ? buildingList(p.buildings) : zones.filter((z) => !zone || z === zone).map((z) => {
             const own = p.buildings.filter((b) => b.zone === z)
             const free = own.reduce((sum, b) => sum + b.availableUnits, 0)
             return (
@@ -73,13 +120,13 @@ export function ProjectPage() {
                   {p.masterplan && !zone ? <button className="link" onClick={() => openZone(z)}>{text(p.zoneWord!)} <bdi>{z}</bdi></button> : <span>{text(p.zoneWord!)} <bdi>{z}</bdi></span>}
                   <span className={free > 0 ? 'count' : 'count none'}>{free > 0 ? <>{t.available} <b>{free}</b></> : t.noneAvailable}</span>
                 </h3>
-                {list(own)}
+                {buildingList(own)}
               </Fragment>
             )
           })}
-          {zones.length > 0 && !zone && p.buildings.some((b) => !b.zone) && <><h3>{t.otherBuildings}</h3>{list(p.buildings.filter((b) => !b.zone))}</>}
+          {zones.length > 0 && !zone && p.buildings.some((b) => !b.zone) && <><h3>{t.otherBuildings}</h3>{buildingList(p.buildings.filter((b) => !b.zone))}</>}
           {zone && <button className="button plain" onClick={() => openZone(null)}>{t.allBuildings}</button>}
-        </section>
+        </section>}
       </div>
       {p.photos.length > 0 && <Photos photos={p.photos} name={text(p.name)} />}
       <div className="narrow">

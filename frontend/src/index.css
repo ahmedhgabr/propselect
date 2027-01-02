@@ -79,6 +79,11 @@ img { display: block; max-width: 100%; }
 .map text { fill: #fff; font-weight: 600; text-anchor: middle; dominant-baseline: central; user-select: none; }
 .map .small polygon { stroke-width: 1; stroke-dasharray: none; fill-opacity: .85; }
 .map a.small:hover polygon, .map a.small:focus-visible polygon, .map a.small.on polygon { fill-opacity: 1; stroke: #fff; stroke-width: 3; }
+.map .faded { opacity: .45; }
+.map .faded polygon, .map .small.faded polygon { fill: var(--sold); fill-opacity: .25; stroke: #6d7b82; }
+.map .faded circle { fill: #6d7b82; }
+.map .found circle { fill: #fff; stroke: var(--available); stroke-width: 3; }
+.map .found text { fill: var(--ink); }
 /* One light line on any drawing: white with a dark edge. */
 .map .border { cursor: zoom-in; outline: none; }
 .map .border polygon { fill: #fff; fill-opacity: 0; stroke: #fff; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #15242e); }
@@ -143,10 +148,18 @@ img { display: block; max-width: 100%; }
 .filters input[type='range'] { width: 100%; min-height: 2.75rem; }
 input[type='checkbox'] { width: 1.25rem; height: 1.25rem; }
 
+.finder { padding: 0 clamp(1rem, 4vw, 2.5rem) 1.25rem; }
+.finder h2 { margin-bottom: .5rem; }
+.finder .filters { margin-bottom: 0; }
+.filters .found { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
+.filters .found button { min-height: 2.75rem; }
+
+.buildings .units { margin-top: .5rem; }
 .units li a { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem; padding: .85rem 0; border-top: 1px solid var(--line); text-decoration: none; }
 .units li a:hover strong { text-decoration: underline; }
 .units li a > :nth-child(even) { justify-self: end; }
 .units li a > b { grid-column: 1 / -1; }
+.units .cost { font-weight: 600; }
 .units .sold { color: var(--muted); }
 .tag { display: inline-flex; align-items: center; border-radius: 99px; padding: .1rem .7rem; font-size: .875rem; font-weight: 600; line-height: 1.5; border: 1.5px solid currentColor; letter-spacing: 0; }
 .tag.available { background: var(--available); border-color: var(--available); color: #fff; }
@@ -188,6 +201,12 @@ figure img { width: 100%; border: 1px solid var(--line); margin: .75rem 0 .5rem;
 .choices label { display: flex; align-items: center; gap: .6rem; min-height: 2.5rem; }
 .choices input { width: 1.2rem; height: 1.2rem; }
 
+@media (max-width: 599px) {
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; padding: .75rem 1rem; }
+  .filters > * { grid-column: 1 / -1; }
+  /* The two short lists share a line. */
+  .filters > label:has(select):nth-of-type(-n + 2) { grid-column: auto; }
+}
 @media (max-width: 899px) {
   .map { height: 20rem; }
   .map-sheet { width: auto; height: 20rem; }

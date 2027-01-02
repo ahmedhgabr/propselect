@@ -14,6 +14,10 @@ Api ──► Infrastructure ──► Application ──► Domain
 
 `PublishedProjects()` in `PublicProjectQueries.cs` is the only route from an anonymous request to a project. It requires a published project and an active tenant. Any new public query must start there.
 
+## Project search
+
+The project page loads `GET /units` and filters it in the browser. `frontend/src/search.ts` holds the rules, shared with the building page: what fits, the order, and how the filters move between the pages in their addresses. The map gets only the number of matches per building.
+
 ## Signed-in access
 
 Four independent layers keep workspaces apart:

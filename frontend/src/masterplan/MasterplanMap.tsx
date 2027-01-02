@@ -13,10 +13,12 @@ type Props = {
   /** The zone that fills the map, or null for the whole plan. */
   zone: string | null
   openZone: (zone: string | null) => void
+  /** How many units fit the buyer's search, by building, or null without a search. Buildings that are missing have none. */
+  matches?: Map<string, number> | null
 }
 
 /** The drawing with one link per building. Availability comes from the data, never from the drawing. */
-export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, zone, openZone }: Props) {
+export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, zone, openZone, matches }: Props) {
   const { t, text, lang } = useLanguage()
   const navigate = useNavigate()
   const pressedAt = useRef({ x: 0, y: 0 })
@@ -34,6 +36,8 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, 
   }, [zoneWord, buildings, byCode, plan, ratio])
 
   const zoneName = (name: string) => `${text(zoneWord!)} ${name}`
+  const matchText = (count: number) => (count > 0 ? `${t.matches}: ${count}` : t.noMatch)
+  const zoneMatches = (name: string) => buildings.reduce((sum, b) => sum + (b.zone === name ? (matches?.get(b.code) ?? 0) : 0), 0)
 
   // Round labels would hide small buildings, so a plan with mostly small ones has the codes written on them instead.
   const small = plan.shapes.filter((s) => widthOf(s.points) < 1 / 20).length > plan.shapes.length / 2
@@ -87,7 +91,7 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, 
                 <img src={plan.imageUrl} alt="" draggable={false} />
                 <svg viewBox={`0 0 ${plan.width} ${plan.height}`} role="group" aria-label={t.masterplan}>
                   {borders.map((d) => (
-                    <g key={d.zone} className={d.zone === zone ? 'border on' : 'border'} role="button" tabIndex={0} aria-label={zoneName(d.zone)} aria-pressed={d.zone === zone}
+                    <g key={d.zone} className={d.zone === zone ? 'border on' : 'border'} role="button" tabIndex={0} aria-label={matches ? `${zoneName(d.zone)}, ${matchText(zoneMatches(d.zone))}` : zoneName(d.zone)} aria-pressed={d.zone === zone}
                       onClick={(e) => !wasDragged(e) && chooseZone(d.zone)}
                       onKeyDown={(e: KeyboardEvent) => {
                         if (e.key !== 'Enter' && e.key !== ' ') return
@@ -103,7 +107,8 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, 
                     const points = shape.points.map((p) => [p.x * plan.width, p.y * plan.height])
                     const c = labelPoint(shape.points, ratio)
                     const [cx, cy] = [c.x * plan.width, c.y * plan.height]
-                    const count = b.availableUnits > 0 ? `${b.availableUnits} ${t.available}` : t.noneAvailable
+                    const found = matches?.get(b.code) ?? 0
+                    const count = matches ? matchText(found) : b.availableUnits > 0 ? `${b.availableUnits} ${t.available}` : t.noneAvailable
                     const to = linkTo(b.code)
                     return (
                       <a
@@ -111,18 +116,24 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, 
                         href={to}
                         onClick={(e) => open(e, to, b)}
                         aria-label={`${text(b.name)}, ${count}`}
-                        className={`${b.availableUnits > 0 ? 'open' : 'full'}${highlighted === b.code ? ' on' : ''}${small ? ' small' : ''}`}
+                        className={`${b.availableUnits > 0 ? 'open' : 'full'}${matches && !found ? ' faded' : ''}${highlighted === b.code ? ' on' : ''}${small ? ' small' : ''}`}
                       >
                         <polygon points={points.map((p) => p.join(',')).join(' ')} />
                         {!small && <circle cx={cx} cy={cy} r={plan.width / 42} />}
                         <text x={cx} y={cy} fontSize={small ? plan.width * Math.min(1 / 45, labelSize(shape.points, b.code)) : plan.width / 45}>{b.code}</text>
+                        {!small && found > 0 && (
+                          <g className="found" transform={`translate(${cx + plan.width / 48} ${cy - plan.width / 48})`}>
+                            <circle r={plan.width / 75} />
+                            <text fontSize={plan.width / 60}>{found}</text>
+                          </g>
+                        )}
                       </a>
                     )
                   })}
                   {borders.filter((d) => d.zone !== zone).map((d) => {
                     const c = labelPoint(largest(d.parts), ratio)
                     return <text key={d.zone} className="zone-label" aria-hidden="true" direction={lang === 'ar' ? 'rtl' : 'ltr'} x={c.x * plan.width} y={c.y * plan.height} style={{ fontSize: `calc(${plan.width / 36}px * var(--shrink, 1))`, strokeWidth: `calc(${plan.width / 160}px * var(--shrink, 1))` }}
-                      onClick={(e) => !wasDragged(e) && chooseZone(d.zone)}>{zoneName(d.zone)}</text>
+                      onClick={(e) => !wasDragged(e) && chooseZone(d.zone)}>{zoneName(d.zone)}{matches && ` (${zoneMatches(d.zone)})`}</text>
                   })}
                 </svg>
               </div>

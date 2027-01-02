@@ -43,6 +43,14 @@ public sealed record UnitShapeView(string UnitNumber, IReadOnlyList<PlanPoint> P
 public sealed record UnitSummary(
     string Number, int? Floor, LocalizedText Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price);
 
+/// <summary>All units of a project. Kept small, because a project can have thousands and phones load them all.</summary>
+public sealed record UnitListView(IReadOnlyList<LocalizedText> Types, IReadOnlyList<ListedUnit> Units);
+
+/// <param name="Type">Position in <see cref="UnitListView.Types"/>.</param>
+/// <param name="Price">As in <see cref="UnitSummary"/>.</param>
+public sealed record ListedUnit(
+    string Building, string Number, int? Floor, int Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price);
+
 public sealed record UnitView(
     UnitSummary Unit, string BuildingCode, LocalizedText BuildingName, LocalizedText? Zone, string Currency, bool ShowPrices,
     string? FloorPlanUrl, IReadOnlyList<Room> Rooms, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions, DeveloperView Developer);

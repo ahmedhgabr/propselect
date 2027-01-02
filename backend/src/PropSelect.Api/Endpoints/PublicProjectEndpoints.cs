@@ -8,6 +8,9 @@ public static class PublicProjectEndpoints
     public const string InquiryRateLimit = "inquiries";
     public const string ReadRateLimit = "publicReads";
 
+    /// <summary>A type of its own, so that this long public list is compressed and JSON with private data is not.</summary>
+    public const string UnitList = "application/vnd.propselect.units+json";
+
     public static void MapPublicProjects(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/public/projects/{slug}").WithTags("Public projects").RequireRateLimiting(ReadRateLimit);
@@ -29,6 +32,9 @@ public static class PublicProjectEndpoints
 
         group.MapGet("/buildings/{code}", async (string slug, string code, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetBuildingAsync(slug, code, ct))).Produces<BuildingView>();
+
+        group.MapGet("/units", async (string slug, IPublicProjectQueries queries, CancellationToken ct) =>
+            await queries.GetUnitsAsync(slug, ct) is { } units ? Results.Json(units, contentType: UnitList) : Results.Problem(statusCode: StatusCodes.Status404NotFound)).Produces<UnitListView>(contentType: UnitList);
 
         group.MapGet("/buildings/{code}/units/{number}", async (string slug, string code, string number, IPublicProjectQueries queries, CancellationToken ct) =>
             OkOrNotFound(await queries.GetUnitAsync(slug, code, number, ct))).Produces<UnitView>();

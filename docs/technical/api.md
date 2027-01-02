@@ -112,6 +112,7 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /photos/{fileId}`, `GET /logo/{fileId}` | Photos of the project and the developer's current logo |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
+| `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types` |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
 | `POST /inquiries` | `202` when accepted |

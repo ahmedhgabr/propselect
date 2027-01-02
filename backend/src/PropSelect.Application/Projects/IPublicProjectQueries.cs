@@ -12,5 +12,7 @@ public interface IPublicProjectQueries
     Task<DrawingFile?> GetPhotoFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<DrawingFile?> GetLogoFileAsync(string slug, Guid fileId, CancellationToken ct);
     Task<BuildingView?> GetBuildingAsync(string slug, string buildingCode, CancellationToken ct);
+    /// <summary>Every unit buyers can see, in all buildings, so the page can search them.</summary>
+    Task<UnitListView?> GetUnitsAsync(string slug, CancellationToken ct);
     Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct);
 }
