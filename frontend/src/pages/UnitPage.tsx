@@ -6,9 +6,11 @@ import { ContactBar } from '../components/ContactBar.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { Photos } from '../components/Photos.tsx'
+import { SaveButton } from '../components/SaveButton.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
+import { OfferPage } from './OfferPage.tsx'
 import { searchForProject } from '../search.ts'
 
 export function UnitPage() {
@@ -29,11 +31,18 @@ export function UnitPage() {
   const outer = [{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(v.zone && zone ? [{ label: text(v.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]
   const subject = [text(project.data.name), ...(v.zone ? [text(v.zone)] : []), text(v.buildingName), ...(isHouse ? [] : [`${t.unit} ${u.number}`])].join(' · ')
   const buildingUrl = `/p/${slug}/${v.buildingCode}`
+  const here = (extra?: string) => {
+    const next = new URLSearchParams(params)
+    next.delete('offer')
+    if (extra) next.set(extra, '')
+    return `${buildingUrl}/${u.number}${next.size ? `?${next}` : ''}`
+  }
+  if (params.has('offer') && u.status === 'available') return <OfferPage project={project.data} unit={v} title={title} back={here()} />
 
   return (
     <Layout title={title} developer={project.data.developer} crumbs={isHouse ? outer : [...outer, { label: text(v.buildingName), to: `${buildingUrl}${params.size ? `?${params}` : ''}` }]}>
       <div className="intro">
-        <h1>{title} <StatusTag status={u.status} /></h1>
+        <h1>{title} <StatusTag status={u.status} /> <SaveButton slug={slug} building={v.buildingCode} number={u.number} name={title} labelled />{u.status === 'available' && <Link className="button outline offer-link" to={here('offer')}>{t.offerSheet}</Link>}</h1>
         {u.status === 'available' && <p className="price">{u.price === null ? t.priceOnRequest : money(u.price, v.currency)}</p>}
         <p className="muted">{t.updated} <time dateTime={v.updatedAt}>{dateTime(v.updatedAt)}</time></p>
       </div>

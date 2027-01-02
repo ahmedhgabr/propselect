@@ -1,14 +1,14 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { newId, sendInquiry } from '../api/client.ts'
 import type { Developer, InquiryType } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 import { WhatsAppLink } from './WhatsAppLink.tsx'
 
-type Props = { slug: string; title: string; subject: string; developer: Developer; whatsApp: string | null; buildingCode?: string; unitNumber?: string }
+type Props = { slug: string; title: string; subject: string; developer: Developer; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode }
 
 const types: InquiryType[] = ['callback', 'siteVisit', 'information']
 
-export function InquiryForm({ slug, title, subject, developer, whatsApp, buildingCode, unitNumber }: Props) {
+export function InquiryForm({ slug, title, subject, developer, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children }: Props) {
   const { t, lang } = useLanguage()
   const id = useId()
   const submissionId = useRef<string>(null) // Kept across retries so the server saves one request.
@@ -44,6 +44,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
       language: lang,
       buildingCode,
       unitNumber,
+      units,
     })
     if (result === 'sent') return setState('sent')
     setState('idle')
@@ -77,6 +78,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
       <h2 id={`${id}-title`}>{title}</h2>
       <p className="muted">{subject}</p>
       <form onSubmit={submit} noValidate>
+        {children}
         <fieldset className="choices">
           <legend className="hidden">{title}</legend>
           {types.map((type, i) => (
@@ -102,7 +104,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
         {failure && <p className="error" role="alert">{failure}</p>}
         <div className="contact">
           <button className="button" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
-          {whatsApp && <WhatsAppLink number={whatsApp} subject={subject} />}
+          {whatsApp && <WhatsAppLink number={whatsApp} subject={whatsAppSubject ?? subject} url={url} />}
         </div>
         <p className="muted small">{t.privacy(developer.name)}{developer.policyUrl && <> <a href={developer.policyUrl} target="_blank" rel="noopener noreferrer">{t.privacyPolicy}</a></>}</p>
       </form>

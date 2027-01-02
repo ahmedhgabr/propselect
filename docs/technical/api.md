@@ -144,10 +144,12 @@ Base: `/api/v1/public/projects/{slug}`.
   "message": "optional",
   "language": "ar | en",
   "buildingCode": "optional",
-  "unitNumber": "optional, needs buildingCode"
+  "unitNumber": "optional, needs buildingCode",
+  "units": [{ "buildingCode": "A1", "number": "101" }]
 }
 ```
 
 - Invalid fields return `400` with codes: `required`, `invalid` or `tooLong`.
+- `units` is the buyer's own list, up to 20. Units that are no longer offered are left out.
 - More than 10 requests a minute from one address return `429`. Change it with `RateLimits:InquiriesPerMinute`.
 - A filled `website` field marks a bot: it gets `202`, and nothing is saved.

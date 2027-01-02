@@ -117,7 +117,7 @@ export function ProjectPage() {
             {zone && <p>{text(p.zoneWord!)} <bdi>{zone}</bdi> · <button className="link" onClick={() => openZone(null)}>{t.searchEverywhere}</button></p>}
             {list.state === 'loading' ? <p>{t.loading}</p>
               : found.length === 0 ? <p>{t.noMatches} <button className="link" onClick={clear}>{t.clearFilters}</button></p>
-                : <Results key={params.toString()} units={found} buildings={p.buildings} currency={p.currency} highlight={setHighlighted} linkTo={(u) => `/p/${p.slug}/${u.building}/${u.number}${query}`} />}
+                : <Results key={params.toString()} slug={p.slug} units={found} buildings={p.buildings} currency={p.currency} highlight={setHighlighted} linkTo={(u) => `/p/${p.slug}/${u.building}/${u.number}${query}`} />}
           </section>
         ) : <section className="buildings">
           <h2>{t.buildings}</h2>

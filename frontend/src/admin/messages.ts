@@ -131,7 +131,7 @@ const en = {
     'Units that aren’t in the file stay as they are. Rows hidden in Excel are included.',
   ],
   remove: 'Remove', removeAsk: (n: string) => `Remove ${n}? They lose access immediately.`, joined: 'Joined', name: 'Name',
-  noActivity: 'No changes yet.', yes: 'Yes', no: 'No', emptyValue: 'empty', newer: 'Newer', older: 'Older', added: 'Added', changedCount: 'Changed',
+  inquiryUnits: 'Units on the buyer’s list', noActivity: 'No changes yet.', yes: 'Yes', no: 'No', emptyValue: 'empty', newer: 'Newer', older: 'Older', added: 'Added', changedCount: 'Changed',
   importTitle: 'Import from Excel', importIntro: 'Add or update many units at once. You’ll see every change before anything is saved.',
   importRules: [
     'Download the current units, edit them in Excel, then choose the saved file here. Your own list also works.',
@@ -322,7 +322,7 @@ const ar: AdminMessages = {
     'الوحدات غير الموجودة في الملف تبقى كما هي. الصفوف المخفية في Excel تدخل في الاستيراد.',
   ],
   remove: 'إزالة', removeAsk: (n) => `إزالة ${n}؟ سيفقد الوصول فورًا.`, joined: 'تاريخ الانضمام', name: 'الاسم',
-  noActivity: 'لا توجد تغييرات بعد.', yes: 'نعم', no: 'لا', emptyValue: 'فارغ', newer: 'الأحدث', older: 'الأقدم', added: 'أضيف', changedCount: 'عُدّل',
+  inquiryUnits: 'وحدات في قائمة المشتري', noActivity: 'لا توجد تغييرات بعد.', yes: 'نعم', no: 'لا', emptyValue: 'فارغ', newer: 'الأحدث', older: 'الأقدم', added: 'أضيف', changedCount: 'عُدّل',
   importTitle: 'استيراد من Excel', importIntro: 'أضف أو حدّث وحدات كثيرة مرة واحدة. سترى كل تغيير قبل حفظ أي شيء.',
   importRules: [
     'نزّل الوحدات الحالية وعدّلها في Excel، ثم اختر الملف المحفوظ هنا. يمكنك أيضًا استخدام قائمتك الخاصة.',

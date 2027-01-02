@@ -22,6 +22,8 @@ Under the form: which company receives their details, that they are used only to
 
 A project can also show a WhatsApp button. It is an ordinary link: WhatsApp learns nothing until the buyer presses it, and UnitScene stores nothing about it. From then on the chat is between the buyer, the developer and WhatsApp.
 
+Units that a buyer saves stay in their browser. The developer sees them only if the buyer sends them with a request, and a shared link names the units, not the person.
+
 Uploaded photos lose their hidden data, such as the place where a phone took them, before they are stored.
 
 ## When a buyer asks

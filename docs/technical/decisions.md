@@ -83,3 +83,7 @@
 | 77 | Delivery is a quarter and a year per building, finishing is per unit | Approved | Buildings are handed over as a whole; finishing can differ inside one |
 | 78 | Construction progress has no percentage, only dated photos | Chosen | A photo can be checked by eye, a percentage can't |
 | 79 | Old photos have no label until someone chooses one | Chosen | Guessing could call a render real |
+| 80 | A buyer's saved units stay in their browser, with no account | Approved | Nothing to sign up for, and no personal data to keep |
+| 81 | A shared list names units only | Approved | Whoever opens it sees today's prices, not old ones |
+| 82 | The offer is a page the browser prints, not a PDF made by the server | Chosen | Arabic prints correctly on every device, and nothing has to be stored |
+| 83 | Only available units have an offer to print | Chosen | The others have no price to offer |

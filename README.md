@@ -17,7 +17,7 @@ UnitScene turns the masterplan of your project into a sales page. Buyers open a 
 |---|---|---|---|
 | <img src="docs/screenshots/step-1-building.png" alt="The map on a phone" width="200"> | <img src="docs/screenshots/step-2-unit.png" alt="The floors of a building, with available, reserved and sold units" width="200"> | <img src="docs/screenshots/step-3-details.png" alt="A unit with its price, area and floor plan" width="200"> | <img src="docs/screenshots/step-4-request.png" alt="A form to request a call or a site visit" width="200"> |
 
-Buyers can also search the whole project by bedrooms, price, area and type, see delivery dates, finishing and dated construction photos, compare a render with the real place, and share the page of one exact unit.
+Buyers can also search the whole project by bedrooms, price, area and type, see delivery dates, finishing and dated construction photos, compare a render with the real place, save and compare units, print an offer, and share one exact unit or a whole list.
 
 ## What your team gets
 

@@ -44,7 +44,7 @@ export type BuildingInventory = { id: string; projectId: string; code: string; n
 export type InquiryItem = {
   id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
   language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; zone: Text | null; createdAt: string
-  crmStatus: DeliveryStatus | null; crmUrl: string | null
+  crmStatus: DeliveryStatus | null; crmUrl: string | null; units: { buildingCode: string; number: string }[]
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 

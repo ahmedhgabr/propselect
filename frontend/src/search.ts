@@ -54,6 +54,15 @@ export function offerWithin(u: Unit, s: Search, plans: PlanTerms[]): Offer | nul
   return best
 }
 
+/** The plan that asks for the least each quarter. Of equals, the one with the smaller down payment. */
+export function lowestInstalment(u: Unit, plans: PlanTerms[]): Offer | null {
+  let own = 0
+  return plans.flatMap((plan) => {
+    const price = plan.ownPrices ? (u.planPrices?.[own++] ?? null) : u.price
+    return price === null ? [] : [quote(plan, price)]
+  }).sort((a, b) => a.quarterly - b.quarterly || a.down - b.down)[0] ?? null
+}
+
 /** A type is known by its English name, because positions and order can change after a link was shared. */
 const fits = (u: Unit, s: Search) =>
   (s.beds === null || u.bedrooms === s.beds) &&

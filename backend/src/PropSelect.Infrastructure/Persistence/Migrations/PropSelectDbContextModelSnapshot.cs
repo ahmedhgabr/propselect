@@ -651,6 +651,36 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Inquiries.InquiryUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InquiryId", "UnitId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ProjectId", "InquiryId");
+
+                    b.HasIndex("TenantId", "ProjectId", "UnitId");
+
+                    b.ToTable("InquiryUnits", (string)null);
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Inventory.Unit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1488,6 +1518,23 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Inquiries.InquiryUnit", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Inquiries.Inquiry", null)
+                        .WithMany("Units")
+                        .HasForeignKey("TenantId", "ProjectId", "InquiryId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Inventory.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "UnitId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Inventory.Unit", b =>
                 {
                     b.HasOne("PropSelect.Domain.Buildings.Floor", null)
@@ -1675,6 +1722,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ProjectId", "UnitTypeId")
                         .HasPrincipalKey("TenantId", "ProjectId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Inquiries.Inquiry", b =>
+                {
+                    b.Navigation("Units");
                 });
 #pragma warning restore 612, 618
         }

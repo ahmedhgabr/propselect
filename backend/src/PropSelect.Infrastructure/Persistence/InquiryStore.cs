@@ -30,6 +30,18 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         return unitId is null ? null : new(project.TenantId, project.Id, buildingId, unitId);
     }
 
+    public async Task<List<Guid>> FindUnitsAsync(Guid projectId, IReadOnlyCollection<UnitRef> units, CancellationToken ct)
+    {
+        var codes = units.Select(u => u.BuildingCode).Distinct().ToList();
+        var numbers = units.Select(u => u.Number).Distinct().ToList();
+        var found = await (
+            from u in db.AcrossTenants<Unit>()
+            join b in db.AcrossTenants<Building>() on u.BuildingId equals b.Id
+            where b.ProjectId == projectId && codes.Contains(b.Code) && numbers.Contains(u.Number) && u.Status != UnitStatus.NotForSale
+            select new { u.Id, b.Code, u.Number }).ToListAsync(ct);
+        return [.. found.Where(f => units.Any(u => u.BuildingCode == f.Code && u.Number == f.Number)).Select(f => f.Id)];
+    }
+
     public async Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct)
     {
         db.Inquiries.Add(inquiry);

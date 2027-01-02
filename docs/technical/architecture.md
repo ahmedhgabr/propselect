@@ -79,6 +79,8 @@ Files are stored in SQL Server, so one backup covers everything. Only `Masterpla
 
 **Progress.** A photo is a progress photo or belongs to the project, a building or a unit type. A place (`PhotoSpot`) groups pictures taken from the same point, so `SpotViewer` can step through the days and lay a render over the real photo. Progress is its own request, made only when the project has some.
 
+**Saved units.** `shortlist.ts` keeps a buyer's list in the browser, one per project. The list page has the project's address with `?saved`, or `?u=A1/101&u=…` for a list someone shared, so it can't clash with a building's address. It reads the same unit list as the search, and so always shows current prices. `?offer` on a unit's page shows it as a sheet to print; the browser makes the PDF.
+
 **Finding buildings.** A click first looks for an outline in the file (`outline.ts`). If there is none, as in a picture, `trace.ts` finds the area of similar colour around the click, closes thin lines, ignores printed numbers, and turns its edge into corners. It runs in the browser on a small part of the drawing. Shapes that are too large, long or ragged for a building are refused. Once three buildings are marked, so is anything more than four times the largest of them.
 
 **New buildings** can be made in the editor: mark a shape, then enter the code. The building is saved first and its shape after that, so if the shape fails to save the building is still listed as not on the plan. The editor adds the building to its list itself instead of reloading the project, because a failed reload would close the editor.

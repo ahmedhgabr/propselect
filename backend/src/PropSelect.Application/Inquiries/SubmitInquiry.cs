@@ -5,7 +5,8 @@ namespace PropSelect.Application.Inquiries;
 public sealed record SubmitInquiryRequest(
     Guid SubmissionId, InquiryType? Type, string? FullName, string? Phone, string? Message,
     string? Language, string? BuildingCode, string? UnitNumber,
-    string? Website); // Hidden field: people leave it empty, simple bots fill it in.
+    string? Website, // Hidden field: people leave it empty, simple bots fill it in.
+    List<UnitRef>? Units = null); // The buyer's own list. Units no longer offered are left out.
 
 public enum SubmitInquiryOutcome { Accepted, Invalid, NotFound }
 
@@ -29,6 +30,7 @@ public sealed class SubmitInquiry(IInquiryStore store, IInquiryAlerts alerts, Ti
         if (request.Message?.Trim().Length > 1000) errors["message"] = ["tooLong"];
         if (request.Language is not ("en" or "ar")) errors["language"] = ["invalid"];
         if (request.UnitNumber is not null && request.BuildingCode is null) errors["buildingCode"] = ["required"];
+        if (request.Units is { } list && (list.Count > InquiryUnit.Most || list.Any(u => u?.BuildingCode is null || u.Number is null))) errors["units"] = ["invalid"];
         if (errors.Count > 0) return new(SubmitInquiryOutcome.Invalid, errors);
 
         var target = await store.FindTargetAsync(slug, request.BuildingCode, request.UnitNumber, ct);
@@ -38,6 +40,7 @@ public sealed class SubmitInquiry(IInquiryStore store, IInquiryAlerts alerts, Ti
         var inquiry = new Inquiry(
             target.TenantId, target.ProjectId, target.BuildingId, target.UnitId, request.SubmissionId,
             request.Type!.Value, name, phone, request.Message, request.Language!, clock.GetUtcNow().UtcDateTime);
+        if (request.Units is { Count: > 0 }) inquiry.AddUnits(await store.FindUnitsAsync(target.ProjectId, request.Units, ct));
         if (await store.AddOnceAsync(inquiry, ct)) await alerts.SendAsync(inquiry, ct);
         return new(SubmitInquiryOutcome.Accepted);
     }

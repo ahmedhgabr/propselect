@@ -11,7 +11,7 @@ namespace PropSelect.Application.Inquiries;
 public sealed record InquiryItem(
     Guid Id, InquiryType Type, InquiryStatus Status, string FullName, string Phone, string? Message, string Language,
     LocalizedText ProjectName, string? BuildingCode, string? UnitNumber, LocalizedText? Zone, DateTime CreatedAt,
-    CrmDeliveryStatus? CrmStatus, string? CrmUrl);
+    CrmDeliveryStatus? CrmStatus, string? CrmUrl, IReadOnlyList<UnitRef> Units);
 
 public sealed record InquiryPage(IReadOnlyList<InquiryItem> Items, int Total, int Page, int PageSize);
 
@@ -37,7 +37,12 @@ public sealed class InquiryInbox(IAppDb db, ITenantContext context)
                     db.Buildings.Where(b => b.Id == i.BuildingId).Select(b => b.Zone).SingleOrDefault()),
                 i.CreatedAt,
                 db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => (CrmDeliveryStatus?)d.Status).SingleOrDefault(),
-                db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => d.LeadUrl).SingleOrDefault()))
+                db.CrmDeliveries.Where(d => d.InquiryId == i.Id).Select(d => d.LeadUrl).SingleOrDefault(),
+                (from x in i.Units
+                 join u in db.Units on x.UnitId equals u.Id
+                 join b in db.Buildings on u.BuildingId equals b.Id
+                 orderby b.SortOrder, b.Code, u.Number
+                 select new UnitRef(b.Code, u.Number)).ToList()))
             .ToListAsync(ct);
         return new(items, total, page, PageSize);
     }

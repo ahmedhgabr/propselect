@@ -310,6 +310,7 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
         b.Property(x => x.Message).HasMaxLength(1000);
         b.Property(x => x.Language).HasMaxLength(2).IsUnicode(false);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.HasIndex(x => new { x.ProjectId, x.SubmissionId }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
@@ -319,6 +320,20 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
         b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.BuildingId, x.UnitId })
             .HasPrincipalKey(x => new { x.TenantId, x.BuildingId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.ToTable(t => t.HasCheckConstraint("CK_Inquiries_UnitNeedsBuilding", "[UnitId] IS NULL OR [BuildingId] IS NOT NULL"));
+    }
+}
+
+internal sealed class InquiryUnitConfiguration : IEntityTypeConfiguration<InquiryUnit>
+{
+    public void Configure(EntityTypeBuilder<InquiryUnit> b)
+    {
+        b.ToTable("InquiryUnits");
+        b.HasIndex(x => new { x.InquiryId, x.UnitId }).IsUnique();
+        // The list is part of the request, and goes with it.
+        b.HasOne<Inquiry>().WithMany(x => x.Units).HasForeignKey(x => new { x.TenantId, x.ProjectId, x.InquiryId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

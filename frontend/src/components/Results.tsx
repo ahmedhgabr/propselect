@@ -4,6 +4,7 @@ import type { Building, Unit } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 import type { Offer } from '../search.ts'
 import { OfferLine } from './OfferLine.tsx'
+import { SaveButton } from './SaveButton.tsx'
 import { StatusTag } from './StatusTag.tsx'
 
 export type FoundUnit = Unit & { building: string; offer?: Offer }
@@ -11,7 +12,8 @@ export type FoundUnit = Unit & { building: string; offer?: Offer }
 const pageSize = 30
 
 /** Units of several buildings. Give it a new key for a new search, so it starts from the top again. */
-export function Results({ units, buildings, currency, linkTo, highlight }: {
+export function Results({ units, buildings, slug, currency, linkTo, highlight }: {
+  slug: string
   units: FoundUnit[]; buildings: Building[]; currency: string
   linkTo: (u: FoundUnit) => string
   highlight: (building: string | null) => void
@@ -39,6 +41,7 @@ export function Results({ units, buildings, currency, linkTo, highlight }: {
                 {!alone && <span className="muted">{text(u.type)}</span>}
                 {u.offer && <OfferLine offer={u.offer} currency={currency} />}
               </Link>
+              <SaveButton slug={slug} building={u.building} number={u.number} name={alone ? building : `${building} · ${t.unit} ${u.number}`} />
             </li>
           )
         })}

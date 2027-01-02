@@ -47,6 +47,7 @@ export function InquiriesAdmin() {
               </div>
               <div>
                 <span>{a.inquiryType[i.type]} · {[text(i.projectName), i.zone && text(i.zone), i.buildingCode, i.unitNumber && `${t.unit} ${i.unitNumber}`].filter(Boolean).join(' · ')}</span>
+                {i.units.length > 0 && <span>{a.inquiryUnits}: {i.units.map((u) => `${u.buildingCode} · ${u.number}`).join(t.comma)}</span>}
                 <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
                 {i.crmStatus && <span className="small">{i.crmUrl ? <a href={i.crmUrl} target="_blank" rel="noopener noreferrer">{a.openInOdoo}<span className="hidden">: {i.fullName}</span></a> : <span className="muted">{a.odooStatus[i.crmStatus]}</span>}</span>}
               </div>

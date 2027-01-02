@@ -41,6 +41,8 @@ export type InquiryInput = {
   language: string
   buildingCode?: string
   unitNumber?: string
+  /** The buyer's own list, if they send it along. */
+  units?: { buildingCode: string; number: string }[]
   website: string
 }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using PropSelect.Application.Inquiries;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Inquiries;
 
@@ -9,7 +10,7 @@ namespace PropSelect.Application.Crm;
 public sealed record LeadSource(
     Guid InquiryId, InquiryType Type, string FullName, string Phone, string? Message, string BuyerLanguage, DateTime CreatedAt,
     LocalizedText ProjectName, string? BuildingCode, LocalizedText? BuildingName, LocalizedText? Zone,
-    string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency);
+    string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency, IReadOnlyList<UnitRef> Units);
 
 /// <summary>Writes an inquiry as a CRM lead, in the language the sales team chose.</summary>
 public static class LeadText
@@ -42,6 +43,7 @@ public static class LeadText
         Line(Say("Area", "المساحة"), s.Area is { } area ? $"{Number(area)} {Say("m²", "م²")}" : null);
         Line(Say("Bedrooms", "غرف النوم"), s.Bedrooms?.ToString(CultureInfo.InvariantCulture));
         Line(Say("Price when sent", "السعر وقت الإرسال"), s.Price is { } price ? $"{Number(price)} {s.Currency}" : null);
+        Line(Say("Units on the buyer's list", "وحدات في قائمة المشتري"), string.Join(Say(", ", "، "), s.Units.Select(u => $"{u.BuildingCode} · {u.Number}")));
         Line(Say("Prefers", "يفضّل"), s.BuyerLanguage == "ar" ? Say("Arabic", "العربية") : Say("English", "الإنجليزية"));
         Line(Say("Requested", "وقت الطلب"), TimeZoneInfo.ConvertTimeFromUtc(s.CreatedAt, Cairo).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
             + (Cairo == TimeZoneInfo.Utc ? " UTC" : Say(" (Cairo)", " (القاهرة)")));

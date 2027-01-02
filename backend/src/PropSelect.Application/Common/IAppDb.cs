@@ -31,6 +31,7 @@ public interface IAppDb
     DbSet<MasterplanShape> MasterplanShapes { get; }
     DbSet<MasterplanBorder> MasterplanBorders { get; }
     DbSet<Inquiry> Inquiries { get; }
+    DbSet<InquiryUnit> InquiryUnits { get; }
     DbSet<CrmConnection> CrmConnections { get; }
     DbSet<CrmDelivery> CrmDeliveries { get; }
     DbSet<PrivacySettings> PrivacySettings { get; }

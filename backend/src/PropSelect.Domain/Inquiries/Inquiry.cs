@@ -8,6 +8,8 @@ public enum InquiryStatus { New, Contacted, Closed }
 /// <summary>A buyer's request. Several inquiries may share a phone number.</summary>
 public sealed class Inquiry : IAudited
 {
+    private readonly List<InquiryUnit> _units = [];
+
     private Inquiry() { }
 
     public Inquiry(Guid tenantId, Guid projectId, Guid? buildingId, Guid? unitId, Guid submissionId,
@@ -42,9 +44,17 @@ public sealed class Inquiry : IAudited
     public string? Message { get; private set; }
     public string Language { get; private set; } = null!;
     public DateTime CreatedAt { get; private set; }
+    /// <summary>The buyer's own list, if they sent it.</summary>
+    public IReadOnlyList<InquiryUnit> Units => _units;
 
     /// <summary>Left empty so buyers' details never enter the change history.</summary>
     public string AuditLabel => "";
+
+    public void AddUnits(IEnumerable<Guid> unitIds)
+    {
+        _units.AddRange(unitIds.Distinct().Select(id => new InquiryUnit(this, id)));
+        if (_units.Count > InquiryUnit.Most) throw new DomainException("Too many units.");
+    }
 
     public void ChangeStatus(InquiryStatus status) => Status = status;
 }

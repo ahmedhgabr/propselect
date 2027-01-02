@@ -6,6 +6,7 @@ import { Filters } from '../components/Filters.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { OfferLine } from '../components/OfferLine.tsx'
 import { Photos } from '../components/Photos.tsx'
+import { SaveButton } from '../components/SaveButton.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
@@ -114,6 +115,7 @@ export function BuildingPage() {
                     {u.status === 'available' && <b>{u.price === null ? t.priceOnRequest : money(u.price, b.currency)}</b>}
                     {u.offer && <OfferLine offer={u.offer} currency={b.currency} />}
                   </Link>
+                  <SaveButton slug={slug} building={b.code} number={u.number} name={`${t.unit} ${u.number}`} />
                 </li>
               ))}
             </ul>
