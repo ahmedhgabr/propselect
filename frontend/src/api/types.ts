@@ -42,6 +42,8 @@ export type ProjectView = {
   hasSpots: boolean
   mapUrl: string | null
   nearby: NearbyPlace[]
+  /** Whose link this is, if this broker will see the details of buyers who send a request. */
+  broker: string | null
 }
 
 /** Who receives a buyer's details, and how their pages look. */

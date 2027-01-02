@@ -41,6 +41,11 @@ erDiagram
   Units ||--o| Reservations : "is held by"
   Projects ||--o{ SourceLinks : "is shared through"
   SourceLinks |o--o{ Inquiries : brought
+  Memberships ||--o{ BrokerAccess : "works as broker in"
+  Projects ||--o{ BrokerAccess : "is open to"
+  AspNetUsers |o--o{ SourceLinks : "shares as broker"
+  Units ||--o{ ReservationAsks : "is asked for in"
+  Memberships ||--o{ ReservationAsks : asks
   Units ||--o{ InquiryUnits : "is on the list of"
   Tenants ||--o| CrmConnections : "sends through"
   Inquiries ||--o| CrmDeliveries : "is sent as"
@@ -58,6 +63,7 @@ erDiagram
 | One drawing per floor, one shape per unit on it | Unique `BuildingId, Floor` and `FloorLayoutId, UnitId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
 | One reservation per unit | Unique `UnitId` in `Reservations` |
+| A broker has one set of switches per project | Unique `ProjectId, BrokerId` in `BrokerAccess`, where `BrokerId` is a user |
 | A request and its link share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
 | One masterplan draft per project | Filtered unique index. A draft has no `PublishedAt` |

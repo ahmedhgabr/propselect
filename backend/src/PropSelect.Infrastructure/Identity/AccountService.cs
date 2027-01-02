@@ -7,7 +7,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using PropSelect.Application.Common;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Identity;
+using PropSelect.Domain.Projects;
 using PropSelect.Infrastructure.Mail;
 using PropSelect.Infrastructure.Persistence;
 
@@ -179,7 +181,12 @@ public sealed partial class AccountService(PropSelectDbContext db, UserManager<A
             var invitation = await FindInvitationAsync(input.Token, ct);
             var joining = await users.FindByEmailAsync(email) ?? await CreateUserAsync(input.FullName, email, input.Password, NameErrors(input.FullName));
             if (!await db.AcrossTenants<Membership>().AnyAsync(m => m.TenantId == invitation.TenantId && m.UserId == joining.Id, ct))
+            {
                 db.Add(new Membership(invitation.TenantId, joining.Id, invitation.Role, Now));
+                // Their links wait until they enter a WhatsApp number.
+                var projects = await db.AcrossTenants<Project>().Where(p => p.TenantId == invitation.TenantId).Select(p => p.Id).ToListAsync(ct);
+                db.AddRange(invitation.Grants.Where(g => projects.Contains(g.ProjectId)).Select(g => new BrokerAccess(invitation.TenantId, g.ProjectId, joining.Id, g.Switches)));
+            }
             joining.EmailConfirmed = true; // The link was emailed there, or there is no mail server to check with.
             db.Remove(invitation); // Two people using the link at once: the second delete finds no row and fails.
             try

@@ -65,7 +65,8 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone, Delivery(b.DeliveryYear, b.DeliveryQuarter));
             })], await DeveloperAsync(project, ct), link?.WhatsApp ?? project.WhatsApp,
             DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project),
-            await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct), project.MapUrl, project.Nearby);
+            await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct), project.MapUrl, project.Nearby,
+            link is not null && await db.BrokerSeesBuyersAsync(link, ct) ? link.Name : null);
     }
 
     public Task CountPressAsync(string slug, string via, CancellationToken ct) =>
@@ -291,7 +292,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         db.AcrossTenants<PaymentPlan>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ToListAsync(ct);
 
     private static IReadOnlyList<PlanTerms> Terms(Project project, List<PaymentPlan> plans) =>
-        project.ShowPrices ? plans.ConvertAll(p => new PlanTerms(p.DownPaymentPercent, p.Years, p.InstallmentCount, p.HasOwnPrices)) : [];
+        project.ShowPrices ? plans.ConvertAll(PlanTerms.Of) : [];
 
     /// <summary>Of units whose price buyers may see, in the order of the plans that have their own prices.</summary>
     private async Task<Dictionary<Guid, IReadOnlyList<decimal?>>> PlanPricesAsync(Project project, List<PaymentPlan> plans, Guid? buildingId, CancellationToken ct)

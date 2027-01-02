@@ -26,6 +26,7 @@ Buyers can also search the whole project by bedrooms, price, area and type, see 
 - **Quick updates from Excel.** Upload your price list and check every change before it goes live.
 - **Requests that say what the buyer wants.** Each one names the project, building or unit the buyer was looking at.
 - **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
+- **Brokers, on your terms.** Each broker sees only the projects you open to them, and you choose what they may do there. Their link starts a chat with them.
 - **Your own look**, with your logo and main colour.
 - **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
 - **Odoo connection.** New requests can go straight into your CRM as leads.

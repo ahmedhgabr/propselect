@@ -111,6 +111,11 @@ Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`
 | `PUT …/units/{id}/reservation` | `holderId`, `endsOn`, `note` and the unit's `version`. Reserves an available unit, or changes who holds it and until when. `POST …/units/{id}/release` makes it available again |
 | `GET …/reservations` | Every reserved unit, soonest end first. Those without a `reservation` were marked in a file or form that doesn't say by whom. `…/reservations/people` lists who may hold a unit |
 | `GET`, `POST …/projects/{id}/links` | Named links, each with a `code` for `?via=` in the project's address. `PUT`, `DELETE …/links/{id}`; one that brought requests can only be switched off |
+| `GET …/brokers` | Brokers with their projects, `switches` and counts, and open invitations. `POST …/brokers/invitations` takes `email` and `projects`, each with `projectId` and `switches`. Owners and administrators |
+| `PUT …/brokers/{id}/projects/{projectId}` | The switches `seePlan`, `seePrices`, `shareLink`, `askReservations` and `seeBuyers`. Opens the project if it was closed; `DELETE` closes it. `PUT …/brokers/{id}/whatsapp`, `DELETE …/brokers/{id}` |
+| `POST …/reservations/asks/{id}/decline` | To approve, send the ask's id as `askId` when reserving the unit |
+| `GET …/broker` | For brokers only: their number, projects, links and asks. `…/broker/projects/{id}` has the units, with `null` for what they may not see, and `…/broker/buyers` the buyers who were told |
+| `POST …/broker/units/{id}/ask` | Asks the team to reserve it. `DELETE …/broker/asks/{id}` withdraws a waiting one. `PUT …/broker/whatsapp` sets their number |
 | `GET …/inquiries` | Newest first. `status` filters; `released=true` gives buyers still waiting for a unit that is available now, and `unit={id}` those waiting for one unit. `GET …/inquiries/new-count` has the numbers |
 | `DELETE …/inquiries/{id}` | Owners and administrators. Not sent to Odoo if still waiting. A lead already there stays |
 | `GET /health` | `200` or `503`, with a state for the database, the Odoo sender and the backup |
@@ -131,7 +136,7 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types`. `planPrices` has one entry for each plan in `plans` with `ownPrices`, empty where the unit isn't offered on it |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
-| `POST /inquiries` | `202` when accepted. `via` is the code of a named link; an unknown one is ignored |
+| `POST /inquiries` | `202` when accepted. `via` is the code of a named link; an unknown one is ignored. `brokerNamed` says that the form named the broker, and without it the broker never sees the request |
 | `POST /links/{code}/whatsapp` | Adds one to the link's count. Always `204` |
 
 - Unpublished projects, unknown codes and units not for sale all return `404`.

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
 using PropSelect.Domain.Auditing;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Identity;
 
 namespace PropSelect.Application.Team;
@@ -28,9 +29,9 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
     {
         context.Demand(Permission.ManageTeam);
         var now = Now;
-        var members = await db.Memberships.AsNoTracking().OrderBy(m => m.JoinedAt).ToListAsync(ct);
+        var members = await db.Memberships.AsNoTracking().Where(m => m.Role != MemberRole.Broker).OrderBy(m => m.JoinedAt).ToListAsync(ct);
         var names = await users.FindAsync([.. members.Select(m => m.UserId)], ct);
-        var invitations = await db.Invitations.AsNoTracking().Where(i => i.ExpiresAt > now).OrderBy(i => i.Email)
+        var invitations = await db.Invitations.AsNoTracking().Where(i => i.ExpiresAt > now && i.Role != MemberRole.Broker).OrderBy(i => i.Email)
             .Select(i => new InvitationItem(i.Id, i.Email, i.Role, i.ExpiresAt)).ToListAsync(ct);
         return new([.. members.Select(m => new MemberItem(m.Id, names[m.UserId].FullName, names[m.UserId].Email, m.Role, m.EffectiveImportAccess, m.InquiryAlerts, m.JoinedAt, m.UserId == context.UserId))],
             invitations, mail.Enabled);
@@ -40,16 +41,23 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
     /// Emails the link and returns nothing: following it proves who owns the address, so the inviter must not have it.
     /// Without a mail server it returns the link's secret, to be passed on by hand. It cannot be read again later.
     /// </summary>
-    public async Task<string?> InviteAsync(InvitationInput input, CancellationToken ct)
+    public Task<string?> InviteAsync(InvitationInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageTeam);
+        new Check().That("role", input.Role is not MemberRole.Broker).Throw(); // Brokers are invited to projects.
+        return InviteAsync(input.Email, input.Role, input.Language, null, ct);
+    }
+
+    internal async Task<string?> InviteAsync(string? address, MemberRole? role, string? language, IReadOnlyList<BrokerGrant>? grants, CancellationToken ct)
     {
         var tenantId = context.Demand(Permission.ManageTeam);
-        var email = input.Email?.Trim().ToLowerInvariant() ?? "";
+        var email = address?.Trim().ToLowerInvariant() ?? "";
         new Check()
             .Text("email", email, 256)
             .That("email", System.Net.Mail.MailAddress.TryCreate(email, out var parsed) && parsed.Address == email)
-            .That("role", input.Role is not null, "required")
+            .That("role", role is not null, "required")
             .Throw();
-        DemandAuthorityOver(input.Role!.Value);
+        DemandAuthorityOver(role!.Value);
 
         var memberIds = await db.Memberships.Select(m => m.UserId).ToListAsync(ct);
         if ((await users.FindAsync(memberIds, ct)).Values.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)))
@@ -58,10 +66,10 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
         // A new link replaces any earlier one for the same person.
         db.Invitations.RemoveRange(await db.Invitations.Where(i => i.Email == email).ToListAsync(ct));
         var token = Invitation.NewToken();
-        db.Invitations.Add(new Invitation(tenantId, email, input.Role.Value, token, Now));
+        db.Invitations.Add(new Invitation(tenantId, email, role.Value, token, Now, grants));
         await db.SaveAsync(ct);
         if (!mail.Enabled) return token;
-        mail.Invite(email, await users.WorkspaceNameAsync(tenantId, ct), token, input.Language);
+        mail.Invite(email, await users.WorkspaceNameAsync(tenantId, ct), token, language);
         return null;
     }
 
@@ -75,8 +83,9 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
     public async Task ChangeAccessAsync(Guid memberId, MemberRole role, ImportAccess? importAccess, bool? inquiryAlerts, CancellationToken ct)
     {
         context.Demand(Permission.ManageTeam);
-        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId && m.Role != MemberRole.Broker, ct) ?? throw new NotFoundException();
         DemandAuthorityOver(member.Role);
+        new Check().That("role", role != MemberRole.Broker).Throw();
         DemandAuthorityOver(role);
         if (role != MemberRole.Owner) await KeepAnOwnerAsync(member, ct);
         member.ChangeAccess(role, importAccess, inquiryAlerts ?? (member.Role == role ? member.InquiryAlerts : null));
@@ -86,7 +95,7 @@ public sealed class TeamService(IAppDb db, ITenantContext context, IUserDirector
     public async Task RemoveAsync(Guid memberId, CancellationToken ct)
     {
         context.Demand(Permission.ManageTeam);
-        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId, ct) ?? throw new NotFoundException();
+        var member = await db.Memberships.SingleOrDefaultAsync(m => m.Id == memberId && m.Role != MemberRole.Broker, ct) ?? throw new NotFoundException();
         DemandAuthorityOver(member.Role);
         await KeepAnOwnerAsync(member, ct);
         db.Memberships.Remove(member);

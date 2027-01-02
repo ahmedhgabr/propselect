@@ -70,7 +70,10 @@ public sealed class Inquiry : IAudited
         if (_units.Count > InquiryUnit.Most) throw new DomainException("Too many units.");
     }
 
-    public void CameThrough(Guid? sourceLinkId) => SourceLinkId = sourceLinkId;
+    /// <summary>The page told the buyer that the broker whose link it is sees their details too. Without that the broker never does.</summary>
+    public bool SharedWithBroker { get; private set; }
+
+    public void CameThrough(Guid? sourceLinkId, bool sharedWithBroker) => (SourceLinkId, SharedWithBroker) = (sourceLinkId, sharedWithBroker && sourceLinkId is not null);
 
     public void ChangeStatus(InquiryStatus status) => Status = status;
 }

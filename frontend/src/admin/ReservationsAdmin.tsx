@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { send, useLoad } from './api.ts'
+import { send, useLoad, waitingChangedEvent } from './api.ts'
 import { useAdmin } from './messages.ts'
 import { useReservation } from './reservation.ts'
 import { useWorkspace } from './session.ts'
@@ -11,10 +11,10 @@ import { useFormDialog } from './useFormDialog.tsx'
 const dayBefore = (day: string) => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10)
 
 export function ReservationsAdmin() {
-  const { a, text, number, date } = useAdmin()
+  const { a, text, number, date, dateTime } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<ReservationList>(`${w.api}/reservations`)
-  const form = useFormDialog(load.reload)
+  const form = useFormDialog(() => { load.reload(); window.dispatchEvent(new Event(waitingChangedEvent)) })
   const reserve = useReservation()
   const [mine, setMine] = useState(false)
   const d = load.data
@@ -29,6 +29,23 @@ export function ReservationsAdmin() {
     <>
       <PageHead title={a.reservations} />
       <p className="muted">{a.reservationsAbout}</p>
+      {d.asks.length > 0 && (
+        <section>
+          <h2>{a.asks}</h2>
+          <ul className="rows">
+            {d.asks.map((x) => (
+              <li key={x.id}>
+                <span><strong>{x.buildingCode} · {x.number}</strong> <span className="muted">{text(x.projectName)}</span>{x.note && <span className="change" dir="auto">{x.note}</span>}{x.status !== 'available' && <span className="change warn">{a.unitIs(a.unitStatus[x.status])}</span>}</span>
+                <span className="muted">{a.askBy(x.brokerName, dateTime(x.createdAt))}</span>
+                <span className="row-actions">
+                  {x.status === 'available' && <button className="link" onClick={() => form.open(reserve({ ...x, reservation: null }, x.id))}>{a.approve}<span className="hidden"> {x.number}, {x.brokerName}</span></button>}
+                  <button className="link" onClick={() => form.open({ title: a.declineAsk(x.number, x.brokerName), text: a.declineText, fields: [], submitLabel: a.decline, submit: () => send('POST', `${w.api}/reservations/asks/${x.id}/decline`) })}>{a.decline}<span className="hidden"> {x.number}, {x.brokerName}</span></button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {d.units.some((u) => u.reservation?.isYou) && <label className="only-mine"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> {a.onlyMine}</label>}
       {shown.length === 0 ? <p>{a.noReservations}</p> : (
         <ul className="rows">
@@ -37,6 +54,7 @@ export function ReservationsAdmin() {
               <span>
                 <Link to={`${w.home}/buildings/${u.buildingId}`}><strong>{u.buildingCode} · {u.number}</strong></Link> <span className="muted">{text(u.projectName)}</span>
                 {!!u.waiting && <> <Link className="small" to={`${w.home}/inquiries?unit=${u.unitId}`}>{a.waitingCount(number(u.waiting))}</Link></>}
+                {u.reservation?.brokerName && <span className="change">{a.forBroker(u.reservation.brokerName)}</span>}
                 {u.reservation?.note && <span className="change" dir="auto">{u.reservation.note}</span>}
               </span>
               {u.reservation ? (

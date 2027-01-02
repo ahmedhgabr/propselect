@@ -6,11 +6,12 @@ using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Projects;
 
+/// <param name="Broker">The broker whose link this is, if they will see the details of buyers who send a request. Buyers must be told.</param>
 public sealed record ProjectView(
     string Slug, LocalizedText Name, LocalizedText Location, string Currency, bool ShowPrices,
     DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer, string? WhatsApp,
     DescriptionText? Description, IReadOnlyList<PhotoView> Photos, DescriptionText? ZoneWord,
-    DateOnly? ProgressAt, bool HasSpots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby);
+    DateOnly? ProgressAt, bool HasSpots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby, string? Broker);
 
 /// <summary>Optional text that is either in both languages or missing.</summary>
 public sealed record DescriptionText(string En, string Ar)
@@ -55,7 +56,10 @@ public sealed record FloorDrawingView(int Floor, string ImageUrl, int Width, int
 public sealed record UnitShapeView(string UnitNumber, IReadOnlyList<PlanPoint> Points);
 
 /// <summary>A payment plan to search by. Without <paramref name="OwnPrices"/> it is for the unit's main price.</summary>
-public sealed record PlanTerms(decimal DownPaymentPercent, int Years, int InstallmentCount, bool OwnPrices);
+public sealed record PlanTerms(decimal DownPaymentPercent, int Years, int InstallmentCount, bool OwnPrices)
+{
+    public static PlanTerms Of(PaymentPlan p) => new(p.DownPaymentPercent, p.Years, p.InstallmentCount, p.HasOwnPrices);
+}
 
 /// <summary>Price is present only for available units in projects that publish prices.</summary>
 /// <param name="PlanPrices">One for each of the plans with their own prices, in their order. Empty where the unit isn't offered on it. Left out if there are none.</param>

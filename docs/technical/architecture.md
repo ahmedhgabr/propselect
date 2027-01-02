@@ -42,6 +42,15 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 
 Import access is stored on the membership, apart from the role: `None`, `Offers` (price and status of existing units) or `Everything`. Project managers start with `Everything`, sales managers and viewers with `None`. Every import, of any kind, starts with `context.DemandImport()` and must keep to the level it returns.
 
+## Brokers
+
+A broker is a membership with the role `Broker` and the single permission `WorkAsBroker`, so every page of the team refuses them. What they may do is in `BrokerAccess`, one row for each project opened to them, with five separate switches: see the plan and availability, see prices, share their own link, ask for reservations, see buyers from their link.
+
+- `BrokerService` is the only code that answers a broker. It starts from their own `BrokerAccess` rows and published projects, and leaves out every value that a switch hides. Switches are read on every request, so a change takes effect at once.
+- Their link is an ordinary `SourceLink` that carries the broker. `BrokerAdminService.SyncLinkAsync` switches it on only while they have the switch and a WhatsApp number.
+- They see a buyer's details only if the page told that buyer so (`Inquiry.SharedWithBroker`) and the switch is still on.
+- Asking for a unit changes nothing about it. A `ReservationAsk` waits until someone on the team reserves the unit or declines.
+
 ## Excel import
 
 `UnitImportService` compares the file with the project and returns every change plus a token. The token is a hash of the outcome and the versions of the units it changes. Importing sends the file and token back, and the service compares again. A different token means the file or the data changed, so nothing is saved. A change that lands between that check and the save is caught by `rowversion` and unique indexes.

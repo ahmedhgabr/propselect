@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { inquiriesChangedEvent, useLoad, type Failure, type Load } from './api.ts'
+import { waitingChangedEvent, useLoad, type Failure, type Load } from './api.ts'
 import { useAdmin } from './messages.ts'
 import { useSession, useTitle, useWorkspace } from './session.ts'
 import type { Permission } from './types.ts'
@@ -29,10 +29,10 @@ function Waiting({ path, label }: { path: string; label: (n: string) => string }
   useEffect(reload, [pathname, reload])
   useEffect(() => {
     window.addEventListener('focus', reload)
-    window.addEventListener(inquiriesChangedEvent, reload)
+    window.addEventListener(waitingChangedEvent, reload)
     return () => {
       window.removeEventListener('focus', reload)
-      window.removeEventListener(inquiriesChangedEvent, reload)
+      window.removeEventListener(waitingChangedEvent, reload)
     }
   }, [reload])
   if (!data?.count) return null
@@ -47,9 +47,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   type Page = [path: string, label: string, permission: Permission]
   const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
-  const daily = allowed([['projects', a.projects, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
+  const daily = allowed([['broker', a.myProjects, 'workAsBroker'], ['projects', a.projects, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
   const settings = allowed([
-    ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
+    ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['brokers', a.brokers, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ])
   const open = pathname.slice(w.home.length + 1).split('/')[0]
   const here = open === 'buildings' ? 'projects' : open // Buildings belong to a project, whatever their address.

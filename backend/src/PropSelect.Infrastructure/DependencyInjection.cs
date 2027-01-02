@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PropSelect.Application.Brokers;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicProjectQueries, PublicProjectQueries>();
         services.AddScoped<IInquiryStore, InquiryStore>();
         services.AddScoped<IInquiryAlerts, InquiryAlerts>();
+        services.AddScoped<IReservationMail, ReservationMail>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<AccountService>();
         services.AddSingleton<ISpreadsheets, ExcelSpreadsheets>();

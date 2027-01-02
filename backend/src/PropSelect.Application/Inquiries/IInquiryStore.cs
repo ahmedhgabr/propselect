@@ -4,6 +4,9 @@ namespace PropSelect.Application.Inquiries;
 
 public sealed record InquiryTarget(Guid TenantId, Guid ProjectId, Guid? BuildingId, Guid? UnitId);
 
+/// <param name="BrokerSeesBuyers">It belongs to a broker who may see the buyers it brings.</param>
+public sealed record LinkTarget(Guid Id, bool BrokerSeesBuyers);
+
 public sealed record UnitRef(string BuildingCode, string Number);
 
 public interface IInquiryStore
@@ -15,7 +18,7 @@ public interface IInquiryStore
     Task<List<Guid>> FindUnitsAsync(Guid projectId, IReadOnlyCollection<UnitRef> units, CancellationToken ct);
 
     /// <summary>The named link with this code, or null if there is none or it is switched off.</summary>
-    Task<Guid?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct);
+    Task<LinkTarget?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct);
 
     /// <summary>Saves the inquiry. Returns false and does nothing if its submission ID was already stored.</summary>
     Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct);

@@ -63,6 +63,8 @@ export type InquiryInput = {
   visitDay?: string | null
   visitTime?: string | null
   via: string | null
+  /** The form said that the broker sees the details too. */
+  brokerNamed: boolean
 }
 
 export type InquiryResult = 'sent' | 'tooMany' | 'failed' | { errors: Record<string, string[]> }

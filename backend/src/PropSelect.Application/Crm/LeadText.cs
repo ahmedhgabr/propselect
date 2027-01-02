@@ -12,7 +12,7 @@ public sealed record LeadSource(
     Guid InquiryId, InquiryType Type, string FullName, string Phone, string? Message, string BuyerLanguage, DateTime CreatedAt,
     LocalizedText ProjectName, string? BuildingCode, LocalizedText? BuildingName, LocalizedText? Zone,
     string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency, IReadOnlyList<UnitRef> Units,
-    DateOnly? VisitDay = null, DayPart? VisitTime = null, string? Source = null);
+    DateOnly? VisitDay = null, DayPart? VisitTime = null, string? Source = null, bool ByBroker = false);
 
 /// <summary>Writes an inquiry as a CRM lead, in the language the sales team chose.</summary>
 public static class LeadText
@@ -47,7 +47,7 @@ public static class LeadText
         Line(Say("Units on the buyer's list", "وحدات في قائمة المشتري"), string.Join(Say(", ", "، "), s.Units.Select(u => $"{u.BuildingCode} · {u.Number}")));
         var part = s.VisitTime switch { DayPart.Morning => Say("morning", "صباحًا"), DayPart.Afternoon => Say("afternoon", "بعد الظهر"), DayPart.Evening => Say("evening", "مساءً"), _ => null };
         Line(Say("Would like to visit", "يفضّل الزيارة"), string.Join(Say(", ", "، "), new[] { s.VisitDay?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), part }.Where(x => x is not null)));
-        Line(Say("Came through", "جاء عبر"), s.Source);
+        Line(s.ByBroker ? Say("Broker", "الوسيط") : Say("Came through", "جاء عبر"), s.Source);
         Line(Say("Prefers", "يفضّل"), s.BuyerLanguage == "ar" ? Say("Arabic", "العربية") : Say("English", "الإنجليزية"));
         Line(Say("Requested", "وقت الطلب"), CairoTime.Of(s.CreatedAt).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
             + (CairoTime.Zone == TimeZoneInfo.Utc ? " UTC" : Say(" (Cairo)", " (القاهرة)")));

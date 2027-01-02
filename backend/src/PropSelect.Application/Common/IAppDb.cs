@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Domain.Auditing;
 using PropSelect.Domain.Branding;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
@@ -28,6 +29,8 @@ public interface IAppDb
     DbSet<Unit> Units { get; }
     DbSet<Reservation> Reservations { get; }
     DbSet<SourceLink> SourceLinks { get; }
+    DbSet<BrokerAccess> BrokerAccesses { get; }
+    DbSet<ReservationAsk> ReservationAsks { get; }
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }

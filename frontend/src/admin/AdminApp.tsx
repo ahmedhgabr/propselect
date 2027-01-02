@@ -9,6 +9,8 @@ import '@fontsource/noto-sans-arabic/arabic-600.css'
 import './admin.css'
 import { ConfirmPage, ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './AccountPages.tsx'
 import { BrandAdmin } from './BrandAdmin.tsx'
+import { BrokerBuyersPage, BrokerHomePage, BrokerProjectPage } from './BrokerPages.tsx'
+import { BrokersAdmin } from './BrokersAdmin.tsx'
 import { BuildingAdmin } from './BuildingAdmin.tsx'
 import { FloorDrawings } from './FloorDrawings.tsx'
 import { ImportAdmin } from './ImportAdmin.tsx'
@@ -121,7 +123,7 @@ function WorkspaceRoutes() {
     <WorkspaceContext value={current}>
       <Shell>
         <Routes>
-          <Route path="/" element={<Navigate to="projects" replace />} />
+          <Route path="/" element={<Navigate to={current.role === 'broker' ? 'broker' : 'projects'} replace />} />
           <Route path="projects" element={<ProjectsAdmin />} />
           <Route path="projects/:id" element={<ProjectAdmin />} />
           <Route path="projects/:id/import" element={<ImportAdmin />} />
@@ -135,6 +137,10 @@ function WorkspaceRoutes() {
           <Route path="odoo" element={<OdooAdmin />} />
           <Route path="brand" element={<BrandAdmin />} />
           <Route path="privacy" element={<PrivacyAdmin />} />
+          <Route path="brokers" element={<BrokersAdmin />} />
+          <Route path="broker" element={<BrokerHomePage />} />
+          <Route path="broker/projects/:id" element={<BrokerProjectPage />} />
+          <Route path="broker/buyers" element={<BrokerBuyersPage />} />
           <Route path="team" element={<TeamAdmin />} />
           <Route path="activity" element={<ActivityAdmin />} />
           <Route path="*" element={<Notice title={t.notFoundTitle} text={a.errors.gone} />} />

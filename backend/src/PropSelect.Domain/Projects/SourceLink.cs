@@ -14,12 +14,13 @@ public sealed class SourceLink : IAudited
 
     private SourceLink() { }
 
-    public SourceLink(Guid tenantId, Guid projectId, string name, string? whatsApp, DateTime createdAtUtc)
+    public SourceLink(Guid tenantId, Guid projectId, string name, string? whatsApp, DateTime createdAtUtc, Guid? brokerId = null)
     {
         TenantId = tenantId;
         ProjectId = projectId;
         Code = RandomNumberGenerator.GetString(Letters, CodeLength);
         CreatedAt = createdAtUtc;
+        BrokerId = brokerId;
         Change(name, whatsApp, isActive: true);
     }
 
@@ -37,6 +38,8 @@ public sealed class SourceLink : IAudited
     /// <summary>How often buyers pressed WhatsApp after coming through this link. Only a number: nothing about who or when.</summary>
     public int Presses { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    /// <summary>Whose own link this is. Their access switches it on and off.</summary>
+    public Guid? BrokerId { get; private set; }
 
     public string AuditLabel => Name;
     public IReadOnlySet<string> HiddenFromHistory => Hidden;

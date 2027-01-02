@@ -1,10 +1,11 @@
-import type { DayPart, Finishing, InquiryType, NearbyPlace, Room, Text } from '../api/types.ts'
+import type { Building, DayPart, Finishing, InquiryType, Masterplan, NearbyPlace, PlanTerms, Room, Text } from '../api/types.ts'
 
-export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
-export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand'
+export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer' | 'broker'
+export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand' | 'workAsBroker'
 export type Status = 'available' | 'reserved' | 'sold' | 'notForSale'
 export type InquiryStatus = 'new' | 'contacted' | 'closed'
 
+/** Of the team. Brokers are apart. */
 export const roles: Role[] = ['owner', 'administrator', 'projectManager', 'salesManager', 'viewer']
 export const statuses: Status[] = ['available', 'reserved', 'sold', 'notForSale']
 export const inquiryStatuses: InquiryStatus[] = ['new', 'contacted', 'closed']
@@ -44,9 +45,11 @@ export type UnitItem = {
   /** Empty for people who can't reserve, too. */
   reservation: Reservation | null
 }
-export type Reservation = { holderId: string; holderName: string; isYou: boolean; hasLeft: boolean; endsOn: string; note: string | null }
+export type Reservation = { holderId: string; holderName: string; isYou: boolean; hasLeft: boolean; endsOn: string; note: string | null; brokerName: string | null }
 export type ReservedUnit = { unitId: string; number: string; version: string; buildingId: string; buildingCode: string; projectId: string; projectName: Text; reservation: Reservation | null; waiting: number | null }
-export type ReservationList = { units: ReservedUnit[]; today: string }
+export type ReservationList = { units: ReservedUnit[]; asks: BrokerRequest[]; today: string }
+/** A broker asking for a unit. */
+export type BrokerRequest = { id: string; unitId: string; number: string; version: string; status: Status; buildingCode: string; projectName: Text; brokerName: string; note: string | null; createdAt: string }
 export type Person = { id: string; name: string; isYou: boolean }
 /** `code` is what follows "via" in its address. */
 export type SourceLink = { id: string; code: string; name: string; whatsApp: string | null; isActive: boolean; requests: number; presses: number }
@@ -60,6 +63,7 @@ export type InquiryItem = {
   visitDay: string | null; visitTime: DayPart | null; unitStatus: Status | null
   /** The name of the link the buyer came through. */
   source: string | null
+  byBroker: boolean
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 
@@ -101,3 +105,23 @@ export type Delivery = {
   lastAttemptAt: string | null; nextAttemptAt: string | null; attempts: number; problem: string | null; problemDetail: string | null; sentAt: string | null; leadUrl: string | null
 }
 export type DeliveryPage = { items: Delivery[]; total: number; page: number; pageSize: number }
+
+/** Each stands alone, so any combination is possible. */
+export type BrokerSwitches = { seePlan: boolean; seePrices: boolean; shareLink: boolean; askReservations: boolean; seeBuyers: boolean }
+export const brokerSwitches: (keyof BrokerSwitches)[] = ['seePlan', 'seePrices', 'shareLink', 'askReservations', 'seeBuyers']
+export const usualSwitches: BrokerSwitches = { seePlan: true, seePrices: true, shareLink: true, askReservations: false, seeBuyers: false }
+export type BrokerItem = { id: string; fullName: string; email: string; whatsApp: string | null; projects: { projectId: string; switches: BrokerSwitches; linkWorks: boolean; requests: number; presses: number }[] }
+export type BrokersView = { brokers: BrokerItem[]; invitations: { id: string; email: string; expiresAt: string; projectIds: string[] }[]; projects: { id: string; name: Text }[] }
+
+/** What a broker gets for themselves. */
+export type BrokerProject = { id: string; slug: string; name: Text; location: Text; switches: BrokerSwitches; linkCode: string | null; requests: number; presses: number }
+export type BrokerHome = {
+  whatsApp: string | null; projects: BrokerProject[]
+  asks: { id: string; projectName: Text; buildingCode: string; unitNumber: string; state: 'waiting' | 'reserved' | 'declined' | 'ended'; endsOn: string | null; createdAt: string }[]
+}
+export type BrokerUnit = {
+  id: string; building: string; number: string; floor: number | null; type: number; area: number; bedrooms: number; bathrooms: number; finishing: Finishing | null
+  status: Status | null; price: number | null; planPrices: (number | null)[] | null; asked: boolean
+}
+export type BrokerInventory = { project: BrokerProject; currency: string; masterplan: Masterplan | null; buildings: Building[]; zoneWord: Text | null; types: Text[]; plans: PlanTerms[]; units: BrokerUnit[] }
+export type BrokerBuyers = { items: { id: string; type: InquiryType; fullName: string; phone: string; message: string | null; language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; createdAt: string }[]; hasMore: boolean }

@@ -94,3 +94,7 @@
 | 88 | Any other status ends the reservation, also from Excel | Chosen | The import preview counts the held units it would free |
 | 89 | A named link's code is random | Chosen | Buyers would see a name such as "low budget campaign" in the address |
 | 90 | A link that is switched off still opens the project | Approved | Printed and shared links keep working, with the sales team's number |
+| 91 | A broker is a member with one permission of their own | Chosen | Nothing built for the team can open to them by mistake |
+| 92 | Five separate switches per broker and project | Approved | Any combination must be possible. Three start on, and two start off: asking for reservations and seeing buyers |
+| 93 | A broker sees a buyer only if the form named the broker | Chosen | Buyers must know who receives their number. Turning the switch on later doesn't reveal older requests |
+| 94 | A broker's request for a unit holds nothing | Approved | Otherwise a broker could block units. The sales team reserves it |

@@ -272,3 +272,6 @@ dialog::backdrop { background: #20282680; }
 @media (min-width: 900px) { .places li { grid-template-columns: 1fr 1fr 8rem 10rem; } }
 .held { display: block; min-height: 2.75rem; font-size: .875rem; text-align: start; }
 .only-mine { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.copy-text { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; max-width: 42rem; }
+.copy-text .copy { flex: 1 1 14rem; width: auto; margin: 0; }
+.broker-plan { max-width: 56rem; margin-block: 1rem; }

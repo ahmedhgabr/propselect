@@ -146,7 +146,7 @@ export function ProjectPage() {
       {spot && <SpotViewer spot={spot} close={() => setSpot(null)} />}
       {(p.mapUrl || p.nearby.length > 0) && <LocationSection location={text(p.location)} mapUrl={p.mapUrl} nearby={p.nearby} />}
       <div className="narrow">
-        <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} whatsApp={p.whatsApp} />
+        <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} broker={p.broker} whatsApp={p.whatsApp} />
       </div>
     </Layout>
   )

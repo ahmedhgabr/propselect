@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PropSelect.Domain.Branding;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
@@ -263,6 +264,36 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
         b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade); // Means nothing without its unit.
         b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.HolderId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BrokerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class BrokerAccessConfiguration : IEntityTypeConfiguration<BrokerAccess>
+{
+    public void Configure(EntityTypeBuilder<BrokerAccess> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Ignore(x => x.Switches);
+        b.HasIndex(x => new { x.ProjectId, x.BrokerId }).IsUnique();
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        // Nobody keeps access after leaving the workspace.
+        b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.BrokerId })
+            .HasPrincipalKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ReservationAskConfiguration : IEntityTypeConfiguration<ReservationAsk>
+{
+    public void Configure(EntityTypeBuilder<ReservationAsk> b)
+    {
+        b.Property(x => x.Note).HasMaxLength(ReservationAsk.MaxNote);
+        b.Property(x => x.Answer).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => new { x.UnitId, x.BrokerId }).IsUnique().HasFilter("[Answer] = 'Waiting'");
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.BrokerId })
+            .HasPrincipalKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -275,6 +306,8 @@ internal sealed class SourceLinkConfiguration : IEntityTypeConfiguration<SourceL
         b.Property(x => x.Name).HasMaxLength(SourceLink.MaxName);
         b.Property(x => x.WhatsApp).HasMaxLength(16).IsUnicode(false);
         b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+        b.HasIndex(x => new { x.ProjectId, x.BrokerId }).IsUnique().HasFilter("[BrokerId] IS NOT NULL"); // One each, so its address never changes.
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.BrokerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }

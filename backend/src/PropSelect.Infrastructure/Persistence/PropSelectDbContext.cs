@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PropSelect.Application.Common;
 using PropSelect.Domain.Auditing;
 using PropSelect.Domain.Branding;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Crm;
@@ -42,6 +43,8 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<SourceLink> SourceLinks => Set<SourceLink>();
+    public DbSet<BrokerAccess> BrokerAccesses => Set<BrokerAccess>();
+    public DbSet<ReservationAsk> ReservationAsks => Set<ReservationAsk>();
     public DbSet<PlanFile> PlanFiles => Set<PlanFile>();
     public DbSet<Masterplan> Masterplans => Set<Masterplan>();
     public DbSet<MasterplanShape> MasterplanShapes => Set<MasterplanShape>();
@@ -63,6 +66,10 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     /// <summary>What a code in a public address stands for. One that is switched off counts as none.</summary>
     internal IQueryable<SourceLink> ActiveLinks(Guid projectId, string code) =>
         AcrossTenants<SourceLink>().AsNoTracking().Where(l => l.ProjectId == projectId && l.Code == code && l.IsActive);
+
+    /// <summary>Whether the link is a broker's who may see the buyers it brings.</summary>
+    internal Task<bool> BrokerSeesBuyersAsync(SourceLink link, CancellationToken ct) =>
+        AcrossTenants<BrokerAccess>().AnyAsync(a => a.ProjectId == link.ProjectId && a.BrokerId == link.BrokerId && a.SeeBuyers, ct);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

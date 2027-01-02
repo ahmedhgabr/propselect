@@ -7,7 +7,8 @@ public sealed record SubmitInquiryRequest(
     string? Language, string? BuildingCode, string? UnitNumber,
     string? Website, // Hidden field: people leave it empty, simple bots fill it in.
     List<UnitRef>? Units = null, DateOnly? VisitDay = null, DayPart? VisitTime = null, // The buyer's own list. Units no longer offered are left out.
-    string? Via = null); // The code of a named link. An unknown one is ignored.
+    string? Via = null, // The code of a named link. An unknown one is ignored.
+    bool BrokerNamed = false); // The page said that the broker sees the details too. If it was opened before that was so, they don't.
 
 public enum SubmitInquiryOutcome { Accepted, Invalid, NotFound }
 
@@ -49,7 +50,8 @@ public sealed class SubmitInquiry(IInquiryStore store, IInquiryAlerts alerts, Ti
             request.Type!.Value, name, phone, request.Message, request.Language!, clock.GetUtcNow().UtcDateTime);
         if (inquiry.Type == InquiryType.SiteVisit) inquiry.PreferVisit(request.VisitDay, request.VisitTime);
         if (request.Units is { Count: > 0 }) inquiry.AddUnits(await store.FindUnitsAsync(target.ProjectId, request.Units, ct));
-        inquiry.CameThrough(await store.FindLinkAsync(target.ProjectId, request.Via, ct));
+        var link = await store.FindLinkAsync(target.ProjectId, request.Via, ct);
+        inquiry.CameThrough(link?.Id, request.BrokerNamed && link?.BrokerSeesBuyers == true);
         if (await store.AddOnceAsync(inquiry, ct)) await alerts.SendAsync(inquiry, ct);
         return new(SubmitInquiryOutcome.Accepted);
     }

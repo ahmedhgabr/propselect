@@ -12,7 +12,7 @@ public sealed record LinkInput(string? Name, string? WhatsApp, bool IsActive = t
 /// <param name="Presses">How often WhatsApp was pressed after coming through it.</param>
 public sealed record LinkItem(Guid Id, string Code, string Name, string? WhatsApp, bool IsActive, int Requests, int Presses);
 
-/// <summary>Addresses for ads, channels and people, so the team knows where requests come from.</summary>
+/// <summary>Addresses for ads, channels and people, so the team knows where requests come from. Brokers' own links follow their access instead.</summary>
 public sealed class LinkService(IAppDb db, ITenantContext context, TimeProvider clock)
 {
     private const int MostPerProject = 200;
@@ -21,7 +21,7 @@ public sealed class LinkService(IAppDb db, ITenantContext context, TimeProvider 
     {
         context.Demand(Permission.ChangeOffers);
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
-        return await db.SourceLinks.AsNoTracking().Where(l => l.ProjectId == projectId).OrderByDescending(l => l.IsActive).ThenBy(l => l.Name)
+        return await db.SourceLinks.AsNoTracking().Where(l => l.ProjectId == projectId && l.BrokerId == null).OrderByDescending(l => l.IsActive).ThenBy(l => l.Name)
             .Select(l => new LinkItem(l.Id, l.Code, l.Name, l.WhatsApp, l.IsActive, db.Inquiries.Count(i => i.SourceLinkId == l.Id), l.Presses)).ToListAsync(ct);
     }
 
@@ -30,7 +30,7 @@ public sealed class LinkService(IAppDb db, ITenantContext context, TimeProvider 
         var tenantId = context.Demand(Permission.ChangeOffers);
         Validate(input);
         if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
-        if (await db.SourceLinks.CountAsync(l => l.ProjectId == projectId, ct) >= MostPerProject) throw new ConflictException("tooManyLinks");
+        if (await db.SourceLinks.CountAsync(l => l.ProjectId == projectId && l.BrokerId == null, ct) >= MostPerProject) throw new ConflictException("tooManyLinks");
         var link = new SourceLink(tenantId, projectId, input.Name!, input.WhatsApp, clock.GetUtcNow().UtcDateTime);
         db.SourceLinks.Add(link);
         await db.SaveAsync(ct);
@@ -53,7 +53,7 @@ public sealed class LinkService(IAppDb db, ITenantContext context, TimeProvider 
         await db.SaveAsync(ct);
     }
 
-    private async Task<SourceLink> FindAsync(Guid id, CancellationToken ct) => await db.SourceLinks.SingleOrDefaultAsync(l => l.Id == id, ct) ?? throw new NotFoundException();
+    private async Task<SourceLink> FindAsync(Guid id, CancellationToken ct) => await db.SourceLinks.SingleOrDefaultAsync(l => l.Id == id && l.BrokerId == null, ct) ?? throw new NotFoundException();
 
     private static void Validate(LinkInput input) => new Check()
         .Text("name", input.Name, SourceLink.MaxName)

@@ -14,7 +14,7 @@ public sealed record InquiryItem(
     Guid Id, InquiryType Type, InquiryStatus Status, string FullName, string Phone, string? Message, string Language,
     LocalizedText ProjectName, string? BuildingCode, string? UnitNumber, LocalizedText? Zone, DateTime CreatedAt,
     CrmDeliveryStatus? CrmStatus, string? CrmUrl, IReadOnlyList<UnitRef> Units,
-    DateOnly? VisitDay, DayPart? VisitTime, UnitStatus? UnitStatus, string? Source);
+    DateOnly? VisitDay, DayPart? VisitTime, UnitStatus? UnitStatus, string? Source, bool ByBroker);
 
 public sealed record InquiryPage(IReadOnlyList<InquiryItem> Items, int Total, int Page, int PageSize);
 
@@ -55,7 +55,7 @@ public sealed class InquiryInbox(IAppDb db, ITenantContext context)
                  orderby b.SortOrder, b.Code, u.Number
                  select new UnitRef(b.Code, u.Number)).ToList(),
                 i.VisitDay, i.VisitTime, db.Units.Where(u => u.Id == i.UnitId).Select(u => (UnitStatus?)u.Status).SingleOrDefault(),
-                db.SourceLinks.Where(l => l.Id == i.SourceLinkId).Select(l => l.Name).SingleOrDefault()))
+                db.SourceLinks.Where(l => l.Id == i.SourceLinkId).Select(l => l.Name).SingleOrDefault(), db.SourceLinks.Any(l => l.Id == i.SourceLinkId && l.BrokerId != null)))
             .ToListAsync(ct);
         return new(items, total, page, PageSize);
     }

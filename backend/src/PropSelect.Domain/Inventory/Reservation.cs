@@ -30,6 +30,8 @@ public sealed class Reservation : IAudited
     public Guid UnitId { get; private set; }
     /// <summary>The account of the salesperson. Kept when they leave the team, until someone else takes over.</summary>
     public Guid HolderId { get; private set; }
+    /// <summary>The broker who asked for it, if any.</summary>
+    public Guid? BrokerId { get; private set; }
     public DateOnly EndsOn { get; private set; }
     public string? Note { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -39,6 +41,8 @@ public sealed class Reservation : IAudited
     /// <summary>Not stored: the unit's number, set by whoever changes the record.</summary>
     public string AuditLabel { get; set; } = "";
     public IReadOnlySet<string> HiddenFromHistory => Hidden;
+
+    public void HoldFor(Guid? brokerId) => BrokerId = brokerId;
 
     public void Change(Guid holderId, DateOnly endsOn, string? note)
     {

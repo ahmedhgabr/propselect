@@ -6,14 +6,14 @@ import { useLanguage } from '../i18n/language.ts'
 import { useVia } from '../via.ts'
 import { WhatsAppLink } from './WhatsAppLink.tsx'
 
-type Props = { slug: string; title: string; subject: string; developer: Developer; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode
+type Props = { slug: string; title: string; subject: string; developer: Developer; broker: string | null; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode
   /** The unit is reserved, so first of all offer to tell the buyer when it is free. */
   reserved?: boolean }
 
 const usual: InquiryType[] = ['callback', 'siteVisit', 'information']
 const dayParts: DayPart[] = ['morning', 'afternoon', 'evening']
 
-export function InquiryForm({ slug, title, subject, developer, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children, reserved = false }: Props) {
+export function InquiryForm({ slug, title, subject, developer, broker, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children, reserved = false }: Props) {
   const { t, lang } = useLanguage()
   const via = useVia()
   const id = useId()
@@ -55,6 +55,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
       unitNumber,
       units,
       via,
+      brokerNamed: broker !== null,
     })
     if (result === 'sent') return setState('sent')
     setState('idle')
@@ -127,7 +128,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
           <button className="button" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
           {whatsApp && <WhatsAppLink number={whatsApp} subject={whatsAppSubject ?? subject} url={url} />}
         </div>
-        <p className="muted small">{t.privacy(developer.name)}{developer.policyUrl && <> <a href={developer.policyUrl} target="_blank" rel="noopener noreferrer">{t.privacyPolicy}</a></>}</p>
+        <p className="muted small">{broker ? t.privacyBroker(developer.name, broker) : t.privacy(developer.name)}{developer.policyUrl && <> <a href={developer.policyUrl} target="_blank" rel="noopener noreferrer">{t.privacyPolicy}</a></>}</p>
       </form>
     </section>
   )

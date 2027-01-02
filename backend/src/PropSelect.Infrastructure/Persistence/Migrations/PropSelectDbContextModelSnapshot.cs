@@ -159,6 +159,91 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.ToTable("Brands");
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Brokers.BrokerAccess", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AskReservations")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("BrokerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("SeeBuyers")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SeePlan")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("SeePrices")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShareLink")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "BrokerId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "BrokerId");
+
+                    b.HasIndex("TenantId", "ProjectId");
+
+                    b.ToTable("BrokerAccesses");
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Brokers.ReservationAsk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("BrokerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "BrokerId");
+
+                    b.HasIndex("UnitId", "BrokerId")
+                        .IsUnique()
+                        .HasFilter("[Answer] = 'Waiting'");
+
+                    b.HasIndex("TenantId", "ProjectId", "UnitId");
+
+                    b.ToTable("ReservationAsks");
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Buildings.Building", b =>
                 {
                     b.Property<Guid>("Id")
@@ -489,6 +574,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Grants")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -542,12 +631,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("WhatsApp")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
-
-                    b.HasIndex("TenantId", "UserId")
-                        .IsUnique();
 
                     b.ToTable("Memberships");
                 });
@@ -614,6 +705,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("SharedWithBroker")
+                        .HasColumnType("bit");
 
                     b.Property<Guid?>("SourceLinkId")
                         .HasColumnType("uniqueidentifier");
@@ -699,6 +793,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BrokerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -725,6 +822,8 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BrokerId");
 
                     b.HasIndex("EndsOn");
 
@@ -1342,6 +1441,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BrokerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(6)
@@ -1374,6 +1476,12 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(16)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BrokerId");
+
+                    b.HasIndex("ProjectId", "BrokerId")
+                        .IsUnique()
+                        .HasFilter("[BrokerId] IS NOT NULL");
 
                     b.HasIndex("ProjectId", "Code")
                         .IsUnique();
@@ -1507,6 +1615,40 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "LogoFileId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Brokers.BrokerAccess", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Identity.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BrokerId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Brokers.ReservationAsk", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Identity.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BrokerId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Inventory.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "UnitId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Buildings.Building", b =>
@@ -1653,6 +1795,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PropSelect.Domain.Inventory.Reservation", b =>
                 {
+                    b.HasOne("PropSelect.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("BrokerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PropSelect.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("HolderId")
@@ -1858,6 +2005,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PropSelect.Domain.Projects.SourceLink", b =>
                 {
+                    b.HasOne("PropSelect.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("BrokerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PropSelect.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId")

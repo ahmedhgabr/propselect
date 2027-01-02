@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { inquiriesChangedEvent, send, useLoad } from './api.ts'
+import { waitingChangedEvent, send, useLoad } from './api.ts'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
@@ -22,7 +22,7 @@ export function InquiriesAdmin() {
   const refresh = () => {
     load.reload()
     counts.reload()
-    window.dispatchEvent(new Event(inquiriesChangedEvent))
+    window.dispatchEvent(new Event(waitingChangedEvent))
   }
   const form = useFormDialog(refresh)
   const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(unit && { unit }), ...(released && { released: '' }), ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
@@ -57,7 +57,7 @@ export function InquiriesAdmin() {
                 {i.type === 'availability' && i.unitStatus && <span>{a.unitNow}: <b>{a.unitStatus[i.unitStatus]}</b></span>}
                 {(i.visitDay || i.visitTime) && <span>{a.visitWish}: <b>{[i.visitDay && date(i.visitDay), i.visitTime && t.dayParts[i.visitTime]].filter(Boolean).join(t.comma)}</b></span>}
                 {i.units.length > 0 && <span>{a.inquiryUnits}: {i.units.map((u) => `${u.buildingCode} · ${u.number}`).join(t.comma)}</span>}
-                {i.source && <span>{a.sourceOf}: <bdi>{i.source}</bdi></span>}
+                {i.source && <span>{i.byBroker ? a.broker : a.sourceOf}: <bdi>{i.source}</bdi></span>}
                 <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
                 {i.crmStatus && <span className="small">{i.crmUrl ? <a href={i.crmUrl} target="_blank" rel="noopener noreferrer">{a.openInOdoo}<span className="hidden">: {i.fullName}</span></a> : <span className="muted">{a.odooStatus[i.crmStatus]}</span>}</span>}
               </div>

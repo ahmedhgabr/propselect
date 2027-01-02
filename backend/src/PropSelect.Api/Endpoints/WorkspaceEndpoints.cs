@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using PropSelect.Application.Branding;
+using PropSelect.Application.Brokers;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
 using PropSelect.Application.Imports;
@@ -12,6 +13,7 @@ using PropSelect.Application.Masterplans;
 using PropSelect.Application.Privacy;
 using PropSelect.Application.Projects;
 using PropSelect.Application.Team;
+using PropSelect.Domain.Brokers;
 using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
@@ -130,6 +132,7 @@ public static class WorkspaceEndpoints
         w.MapPut("/units/{id:guid}/reservation", (Guid id, ReservationInput input, ReservationService s, CancellationToken ct) => s.SetAsync(id, input, ct));
         w.MapPost("/units/{id:guid}/release", (Guid id, ReleaseInput input, ReservationService s, CancellationToken ct) => s.ReleaseAsync(id, input.Version, ct));
         w.MapGet("/reservations", (ReservationService s, CancellationToken ct) => s.ListAsync(ct));
+        w.MapPost("/reservations/asks/{id:guid}/decline", (Guid id, ReservationService s, CancellationToken ct) => s.DeclineAsync(id, ct));
         w.MapGet("/reservations/people", (ReservationService s, CancellationToken ct) => s.PeopleAsync(ct));
         w.MapGet("/reservations/ending-count", async (ReservationService s, CancellationToken ct) => new CountView(await s.CountEndingAsync(ct)));
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
@@ -175,6 +178,25 @@ public static class WorkspaceEndpoints
         w.MapDelete("/team/invitations/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RevokeInvitationAsync(id, ct));
         w.MapPut("/team/members/{id:guid}/access", (Guid id, AccessInput input, TeamService s, CancellationToken ct) => s.ChangeAccessAsync(id, input.Role, input.ImportAccess, input.InquiryAlerts, ct));
         w.MapDelete("/team/members/{id:guid}", (Guid id, TeamService s, CancellationToken ct) => s.RemoveAsync(id, ct));
+        var brokers = w.MapGroup("/brokers");
+        brokers.MapGet("/", (BrokerAdminService s, CancellationToken ct) => s.GetAsync(ct));
+        brokers.MapPost("/invitations", async (BrokerInvitationInput input, BrokerAdminService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
+            .RequireRateLimiting(AccountEndpoints.AccountRateLimit);
+        brokers.MapDelete("/{id:guid}", (Guid id, BrokerAdminService s, CancellationToken ct) => s.RemoveAsync(id, ct));
+        brokers.MapPut("/{id:guid}/whatsapp", (Guid id, WhatsAppInput input, BrokerAdminService s, CancellationToken ct) => s.SetWhatsAppAsync(id, input.WhatsApp, ct));
+        brokers.MapPut("/{id:guid}/projects/{projectId:guid}", (Guid id, Guid projectId, BrokerSwitches input, BrokerAdminService s, CancellationToken ct) => s.SetAccessAsync(id, projectId, input, ct));
+        brokers.MapDelete("/{id:guid}/projects/{projectId:guid}", (Guid id, Guid projectId, BrokerAdminService s, CancellationToken ct) => s.CloseProjectAsync(id, projectId, ct));
+
+        // The broker's own pages. Everything above refuses them.
+        var own = w.MapGroup("/broker");
+        own.MapGet("/", (BrokerService s, CancellationToken ct) => s.GetAsync(ct));
+        own.MapPut("/whatsapp", (WhatsAppInput input, BrokerService s, CancellationToken ct) => s.SetWhatsAppAsync(input.WhatsApp, ct));
+        own.MapGet("/projects/{id:guid}", (Guid id, BrokerService s, CancellationToken ct) => s.GetProjectAsync(id, ct));
+        own.MapGet("/projects/{id:guid}/plan/{fileId:guid}", async (Guid id, Guid fileId, BrokerService s, CancellationToken ct) => new DrawingResult(await s.GetPlanFileAsync(id, fileId, ct), isPublic: false));
+        own.MapGet("/buyers", (int? page, BrokerService s, CancellationToken ct) => s.GetBuyersAsync(page ?? 1, ct));
+        own.MapPost("/units/{id:guid}/ask", (Guid id, AskInput input, BrokerService s, CancellationToken ct) => s.AskAsync(id, input.Note, ct));
+        own.MapDelete("/asks/{id:guid}", (Guid id, BrokerService s, CancellationToken ct) => s.WithdrawAsync(id, ct));
+
         w.MapGet("/activity", (int? page, TeamService s, CancellationToken ct) => s.GetActivityAsync(page ?? 1, ct));
     }
 

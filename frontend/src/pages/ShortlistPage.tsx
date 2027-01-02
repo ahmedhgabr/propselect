@@ -110,7 +110,7 @@ export function ShortlistPage() {
           )}
           {units.some((u) => u.lowest) && <p className="finder muted small">{t.paymentNote}</p>}
           <div className="narrow" ref={form}>
-            <InquiryForm slug={slug} title={t.askAboutList} subject={text(p.name)} developer={p.developer} whatsApp={p.whatsApp} whatsAppSubject={subject} url={url}
+            <InquiryForm slug={slug} title={t.askAboutList} subject={text(p.name)} developer={p.developer} broker={p.broker} whatsApp={p.whatsApp} whatsAppSubject={subject} url={url}
               units={units.filter((u) => !hidden.includes(u.id)).map((u) => ({ buildingCode: u.building, number: u.number }))}>
               <fieldset className="choices sent-units">
                 <legend>{t.unitsToAsk}</legend>

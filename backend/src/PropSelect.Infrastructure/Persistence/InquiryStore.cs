@@ -42,8 +42,8 @@ internal sealed class InquiryStore(PropSelectDbContext db) : IInquiryStore
         return [.. found.Where(f => units.Any(u => u.BuildingCode == f.Code && u.Number == f.Number)).Select(f => f.Id)];
     }
 
-    public async Task<Guid?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct) =>
-        string.IsNullOrEmpty(code) ? null : await db.ActiveLinks(projectId, code).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct);
+    public async Task<LinkTarget?> FindLinkAsync(Guid projectId, string? code, CancellationToken ct) =>
+        string.IsNullOrEmpty(code) || await db.ActiveLinks(projectId, code).SingleOrDefaultAsync(ct) is not { } link ? null : new(link.Id, await db.BrokerSeesBuyersAsync(link, ct));
 
     public async Task<bool> AddOnceAsync(Inquiry inquiry, CancellationToken ct)
     {

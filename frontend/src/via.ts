@@ -39,3 +39,6 @@ export function useSharedUrl(url?: string): string {
   if (via) full.searchParams.set('via', via)
   return full.href
 }
+
+/** A named link's whole address. */
+export const viaAddress = (slug: string, code: string) => `${window.location.origin}/p/${slug}?via=${code}`
