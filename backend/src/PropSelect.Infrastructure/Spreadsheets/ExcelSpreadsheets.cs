@@ -109,6 +109,12 @@ internal sealed class ExcelSpreadsheets : ISpreadsheets
             sheet.Row(1).Style.Font.Bold = true;
             sheet.SheetView.FreezeRows(1);
             sheet.Columns(1, content.Rows[0].Count).Width = 18;
+            for (var c = 0; c < (content.Widths?.Count ?? 0); c++)
+            {
+                sheet.Column(c + 1).Width = content.Widths![c];
+                sheet.Column(c + 1).Style.Alignment.WrapText = true;
+                sheet.Column(c + 1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+            }
         }
         using var file = new MemoryStream();
         book.SaveAs(file);

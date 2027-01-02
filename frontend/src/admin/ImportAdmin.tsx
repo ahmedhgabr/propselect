@@ -107,7 +107,7 @@ export function ImportAdmin() {
       ) : (
         <div className="import-start">
           <p>{a.importIntro}</p>
-          <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : a.importRules).map((r) => <li key={r}>{r}</li>)}
+          <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : [a.importTemplate, ...a.importRules]).map((r) => <li key={r}>{r}</li>)}
             {p.zoneWord && w.importAccess === 'everything' && <li>{a.importZones(text(p.zoneWord))}</li>}
             {p.paymentPlans.some((x) => x.pricedUnits !== null) && <li>{a.importPlans}</li>}</ul>
           <div className="form-actions">
@@ -115,7 +115,8 @@ export function ImportAdmin() {
               {file ? a.chooseAnother : a.chooseFile}
               <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => void choose(e.currentTarget)} />
             </label>
-            <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>
+            {w.importAccess === 'everything' && <a className="button plain" href={`${url}/units-template.xlsx?lang=${lang}`} download>{a.downloadTemplate}</a>}
+            {p.buildings.some((b) => b.units > 0) && <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>}
           </div>
           {file && <p className="muted"><bdi>{file.name}</bdi> <button className="link" disabled={busy} onClick={() => void match(file)}>{a.matchColumns}</button></p>}
         </div>

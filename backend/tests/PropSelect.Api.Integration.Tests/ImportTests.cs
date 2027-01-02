@@ -144,6 +144,23 @@ public class ImportTests(ApiFixture api)
         AssertCounts(await PreviewAsync(w, x.Project, file), 0, 0, unchanged: 2, problems: 0);
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task The_template_imports_once_its_buildings_and_types_are_created(string lang)
+    {
+        var (w, x) = await NewAsync();
+        (await w.SendAsync("POST", $"/projects/{x.Project}/payment-plans", new { downPaymentPercent = 15, years = 7, ownPrices = true })).EnsureSuccessStatusCode();
+        var file = await w.Http.GetByteArrayAsync($"{w.Root}/projects/{x.Project}/units-template.xlsx?lang={lang}");
+        var missing = (await PreviewAsync(w, x.Project, file)).GetProperty("missing");
+        Assert.Equal((2, 3), (missing.GetProperty("buildings").GetArrayLength(), missing.GetProperty("types").GetArrayLength()));
+        (await w.SendAsync("POST", $"/projects/{x.Project}/import/missing", new { buildings = missing.GetProperty("buildings"), types = missing.GetProperty("types").EnumerateArray().Select(t => new { name = t.GetString() }) })).EnsureSuccessStatusCode();
+        var preview = await PreviewAsync(w, x.Project, file);
+        AssertCounts(preview, 5, 0, 0, 0, notInFile: 1);
+        Assert.Empty(preview.GetProperty("ignoredColumns").EnumerateArray());
+        (await PostAsync(w, x.Project, file, Token(preview))).EnsureSuccessStatusCode();
+    }
+
     [Fact]
     public async Task Arabic_lists_with_a_title_merged_cells_and_local_number_formats_are_understood()
     {

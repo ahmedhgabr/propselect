@@ -10,7 +10,8 @@ public sealed record SheetRow(int Number, IReadOnlyList<SheetCell> Cells);
 
 /// <param name="Name">Sheet name.</param>
 /// <param name="Rows">The first row holds the headers.</param>
-public sealed record SheetContent(string Name, IReadOnlyList<IReadOnlyList<object?>> Rows);
+/// <param name="Widths">Of the columns, for sheets with long texts, which are then wrapped.</param>
+public sealed record SheetContent(string Name, IReadOnlyList<IReadOnlyList<object?>> Rows, IReadOnlyList<int>? Widths = null);
 
 public interface ISpreadsheets
 {

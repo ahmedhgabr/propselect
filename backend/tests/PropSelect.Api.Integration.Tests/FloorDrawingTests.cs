@@ -164,6 +164,57 @@ public class FloorDrawingTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task All_drawings_are_copied_to_other_buildings_whose_units_match()
+    {
+        var (w, x) = await NewAsync();
+        var above = await w.CreateAsync($"/buildings/{x.Building}/units", Workspace.UnitBody(x.Type, "201", floor: 2));
+        (await UploadAsync(w, x, 2)).EnsureSuccessStatusCode();
+        (await MarkAsync(w, x, 2, above)).EnsureSuccessStatusCode();
+        var other = await w.CreateAsync($"/projects/{x.Project}/unit-types", new { nameEn = "Studio", nameAr = "استوديو" });
+        async Task<Guid> Building(string code, params (string Number, int Floor, Guid Type)[] units)
+        {
+            var id = await w.CreateAsync($"/projects/{x.Project}/buildings", Workspace.BuildingBody(code));
+            foreach (var u in units) await w.CreateAsync($"/buildings/{id}/units", Workspace.UnitBody(u.Type, u.Number, u.Floor));
+            return id;
+        }
+        var same = await Building("B2", ("B2-101", 1, x.Type), ("201", 2, x.Type));
+        var runsOn = await Building("B3", ("7", 1, x.Type), ("8", 2, other));
+        var different = await Building("B4", ("1", 1, x.Type), ("2", 1, x.Type));
+        async Task<Dictionary<Guid, JsonElement>> Matches() => (await w.GetAsync($"/buildings/{x.Building}/floor-drawings/buildings")).EnumerateArray().ToDictionary(m => m.GetProperty("id").GetGuid());
+        static string Counts(JsonElement m) => string.Join(",", new[] { "marked", "matched", "otherType", "replaces" }.Select(n => m.GetProperty(n).GetInt32()).Append(m.GetProperty("byOrder").GetArrayLength()));
+        Task<HttpResponseMessage> Copy(bool visible, params (Guid Id, JsonElement Match)[] to) =>
+            w.SendAsync("POST", $"/buildings/{x.Building}/floor-drawings/buildings", new { visible, buildings = to.Select(t => new { id = t.Id, token = t.Match.GetProperty("token").GetString() }) });
+
+        var found = await Matches();
+        Assert.Equal(("2,2,0,0,0", "2,2,1,0,2", "2,0,0,0,0"), (Counts(found[same]), Counts(found[runsOn]), Counts(found[different])));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Copy(true)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Copy(true, (same, found[same]), (same, found[same]))).StatusCode);
+
+        // All buildings or none.
+        Assert.Equal("changed", await CodeAsync(await Copy(true, (same, found[same]), (different, found[different]))));
+        Assert.Null(await DrawingAsync(w, x with { Building = same }, 1));
+
+        (await Copy(true, (same, found[same]), (runsOn, found[runsOn]))).EnsureSuccessStatusCode();
+        var shown = (await Workspace.Browser(api).GetFromJsonAsync<JsonElement>($"/api/v1/public/projects/{x.Slug}/buildings/B2")).GetProperty("floorDrawings").EnumerateArray().Select(Numbers);
+        Assert.Equal(["B2-101", "201"], shown);
+        Assert.Equal((await DrawingAsync(w, x, 1))!.Value.GetProperty("fileId").GetGuid(), (await DrawingAsync(w, x with { Building = runsOn }, 1))!.Value.GetProperty("fileId").GetGuid());
+
+        // What was confirmed before is out of date now, because these buildings have drawings.
+        Assert.Equal("changed", await CodeAsync(await Copy(false, (same, found[same]))));
+        found = await Matches();
+        Assert.Equal("2,2,0,2,0", Counts(found[same]));
+        (await Copy(false, (same, found[same]))).EnsureSuccessStatusCode();
+        var copy = (await DrawingAsync(w, x with { Building = same }, 1))!.Value;
+        Assert.Equal((false, 1), (copy.GetProperty("isVisible").GetBoolean(), copy.GetProperty("shapes").GetArrayLength()));
+
+        // So is a list from before the copied building itself changed.
+        found = await Matches();
+        (await MarkAsync(w, x, 1, x.Unit)).EnsureSuccessStatusCode();
+        Assert.Equal("changed", await CodeAsync(await Copy(false, (same, found[same]))));
+        Assert.Equal(HttpStatusCode.Forbidden, await (await w.JoinAsync(api, "salesManager")).StatusAsync("GET", $"/buildings/{x.Building}/floor-drawings/buildings"));
+    }
+
+    [Fact]
     public async Task Drawings_go_with_their_floor_and_files_with_their_last_use()
     {
         var (w, x) = await NewAsync();

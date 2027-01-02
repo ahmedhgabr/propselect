@@ -15,6 +15,7 @@ In development, the full description is at `/openapi/v1.json`.
 | Request, under `/projects/{id}` | Result |
 |---|---|
 | `GET /units.xlsx?lang=ar` | Current units, ready to edit and import |
+| `GET /units-template.xlsx?lang=ar` | Example rows with every column of this project, and a sheet that explains them |
 | `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
 | `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
 
