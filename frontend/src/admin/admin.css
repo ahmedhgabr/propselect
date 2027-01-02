@@ -268,3 +268,5 @@ dialog::backdrop { background: #20282680; }
 .match label { display: grid; grid-template-columns: 4rem 1fr; align-items: center; gap: .5rem; }
 .match select { min-height: 2.75rem; padding: 0 .5rem; border: 1px solid var(--edge); border-radius: var(--radius); background: #fff; }
 @media (min-width: 700px) { .copy-floors li { grid-template-columns: 9rem minmax(0, 1fr); } }
+.waiting { display: block; font-size: .875rem; white-space: nowrap; }
+@media (min-width: 900px) { .places li { grid-template-columns: 1fr 1fr 8rem 10rem; } }

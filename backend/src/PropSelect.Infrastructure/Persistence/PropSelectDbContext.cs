@@ -163,13 +163,20 @@ public sealed class PropSelectDbContext(DbContextOptions<PropSelectDbContext> op
     }
 
     private static bool Same(object? before, object? after) =>
-        before is IReadOnlyList<Room> x && after is IReadOnlyList<Room> y ? x.SequenceEqual(y) : Equals(before, after);
+        (before, after) switch
+        {
+            (IReadOnlyList<Room> x, IReadOnlyList<Room> y) => x.SequenceEqual(y),
+            (IReadOnlyList<NearbyPlace> x, IReadOnlyList<NearbyPlace> y) => x.SequenceEqual(y),
+            _ => Equals(before, after),
+        };
 
     private static string? Format(object? value) => value switch
     {
         decimal d => d.ToString("0.##", CultureInfo.InvariantCulture),
         IReadOnlyList<Room> { Count: 0 } => null,
         IReadOnlyList<Room> rooms => string.Join(", ", rooms.Select(r => $"{r.NameEn} {Format(r.Area)}")),
+        IReadOnlyList<NearbyPlace> { Count: 0 } => null,
+        IReadOnlyList<NearbyPlace> places => string.Join(", ", places.Select(p => $"{p.NameEn} {p.Minutes}")),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture),
     };
 }

@@ -1,26 +1,32 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { newId, sendInquiry } from '../api/client.ts'
-import type { Developer, InquiryType } from '../api/types.ts'
+import { dayFromNow } from '../day.ts'
+import type { DayPart, Developer, InquiryType } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 import { WhatsAppLink } from './WhatsAppLink.tsx'
 
-type Props = { slug: string; title: string; subject: string; developer: Developer; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode }
+type Props = { slug: string; title: string; subject: string; developer: Developer; whatsApp: string | null; buildingCode?: string; unitNumber?: string; units?: { buildingCode: string; number: string }[]; whatsAppSubject?: string; url?: string; children?: ReactNode
+  /** The unit is reserved, so first of all offer to tell the buyer when it is free. */
+  reserved?: boolean }
 
-const types: InquiryType[] = ['callback', 'siteVisit', 'information']
+const usual: InquiryType[] = ['callback', 'siteVisit', 'information']
+const dayParts: DayPart[] = ['morning', 'afternoon', 'evening']
 
-export function InquiryForm({ slug, title, subject, developer, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children }: Props) {
+export function InquiryForm({ slug, title, subject, developer, whatsApp, buildingCode, unitNumber, units, whatsAppSubject, url, children, reserved = false }: Props) {
   const { t, lang } = useLanguage()
   const id = useId()
   const submissionId = useRef<string>(null) // Kept across retries so the server saves one request.
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [failure, setFailure] = useState('')
+  const types: InquiryType[] = reserved ? ['availability', 'callback', 'information'] : usual
+  const [type, setType] = useState(types[0])
 
   if (state === 'sent')
     return (
       <section className="inquiry" role="status">
         <h2>{t.sentTitle}</h2>
-        <p>{t.sentText}</p>
+        <p>{type === 'availability' ? t.sentWaiting : t.sentText}</p>
         <p className="muted">{subject}</p>
       </section>
     )
@@ -36,7 +42,8 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
     submissionId.current ??= newId()
     const result = await sendInquiry(slug, {
       submissionId: submissionId.current,
-      type: value('type') as InquiryType,
+      type,
+      ...(type === 'siteVisit' && { visitDay: value('visitDay') || null, visitTime: value('visitTime') || null }),
       fullName: value('fullName'),
       phone: value('phone'),
       message: value('message'),
@@ -51,7 +58,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
     if (result === 'tooMany') return setFailure(t.tooMany)
     if (result === 'failed') return setFailure(t.sendFailed)
     setErrors(result.errors)
-    const first = ['fullName', 'phone', 'message'].find((f) => result.errors[f])
+    const first = ['visitDay', 'fullName', 'phone', 'message'].find((f) => result.errors[f])
     if (first) (form.elements.namedItem(first) as HTMLElement | null)?.focus()
     else setFailure(t.sendFailed)
   }
@@ -61,6 +68,7 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
     if (!code) return ''
     if (code === 'tooLong') return t.tooLong
     if (field === 'fullName') return t.nameRequired
+    if (field === 'visitDay') return t.visitDayInvalid
     if (field === 'phone') return code === 'required' ? t.phoneRequired : t.phoneInvalid
     return t.sendFailed
   }
@@ -81,13 +89,23 @@ export function InquiryForm({ slug, title, subject, developer, whatsApp, buildin
         {children}
         <fieldset className="choices">
           <legend className="hidden">{title}</legend>
-          {types.map((type, i) => (
-            <label key={type}>
-              <input type="radio" name="type" value={type} defaultChecked={i === 0} />
-              <span>{t[type]}</span>
+          {types.map((x) => (
+            <label key={x}>
+              <input type="radio" name="type" value={x} checked={type === x} onChange={() => setType(x)} />
+              <span>{t[x]}</span>
             </label>
           ))}
         </fieldset>
+        {type === 'siteVisit' && (
+          <div className="visit">
+            <label htmlFor={`${id}-visitDay`}>{t.visitDay}</label>
+            <input {...describe('visitDay')} type="date" min={dayFromNow()} max={dayFromNow(90)} />
+            {error('visitDay')}
+            <label htmlFor={`${id}-visitTime`}>{t.visitTime}</label>
+            <select id={`${id}-visitTime`} name="visitTime"><option value="">{t.anyTime}</option>{dayParts.map((x) => <option key={x} value={x}>{t.dayParts[x]}</option>)}</select>
+            <p className="muted small">{t.visitNote}</p>
+          </div>
+        )}
         <label htmlFor={`${id}-fullName`}>{t.fullName}</label>
         <input {...describe('fullName')} autoComplete="name" maxLength={150} />
         {error('fullName')}

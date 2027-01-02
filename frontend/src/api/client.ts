@@ -44,6 +44,9 @@ export type InquiryInput = {
   /** The buyer's own list, if they send it along. */
   units?: { buildingCode: string; number: string }[]
   website: string
+  /** A wish, for a visit only. */
+  visitDay?: string | null
+  visitTime?: string | null
 }
 
 export type InquiryResult = 'sent' | 'tooMany' | 'failed' | { errors: Record<string, string[]> }

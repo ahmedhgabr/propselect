@@ -634,6 +634,13 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UnitId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly?>("VisitDay")
+                        .HasColumnType("date");
+
+                    b.Property<string>("VisitTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId", "SubmissionId")
@@ -1118,6 +1125,14 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<string>("DescriptionEn")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("MapUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Nearby")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

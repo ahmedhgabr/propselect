@@ -10,7 +10,8 @@ namespace PropSelect.Application.Crm;
 public sealed record LeadSource(
     Guid InquiryId, InquiryType Type, string FullName, string Phone, string? Message, string BuyerLanguage, DateTime CreatedAt,
     LocalizedText ProjectName, string? BuildingCode, LocalizedText? BuildingName, LocalizedText? Zone,
-    string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency, IReadOnlyList<UnitRef> Units);
+    string? UnitNumber, LocalizedText? UnitType, decimal? Area, int? Bedrooms, decimal? Price, string Currency, IReadOnlyList<UnitRef> Units,
+    DateOnly? VisitDay = null, DayPart? VisitTime = null);
 
 /// <summary>Writes an inquiry as a CRM lead, in the language the sales team chose.</summary>
 public static class LeadText
@@ -27,6 +28,7 @@ public static class LeadText
         var type = s.Type switch
         {
             InquiryType.Callback => Say("Call requested", "طلب مكالمة"),
+            InquiryType.Availability => Say("Waiting for this unit", "ينتظر توفر الوحدة"),
             InquiryType.SiteVisit => Say("Site visit requested", "طلب زيارة الموقع"),
             _ => Say("Information requested", "طلب معلومات"),
         };
@@ -44,6 +46,8 @@ public static class LeadText
         Line(Say("Bedrooms", "غرف النوم"), s.Bedrooms?.ToString(CultureInfo.InvariantCulture));
         Line(Say("Price when sent", "السعر وقت الإرسال"), s.Price is { } price ? $"{Number(price)} {s.Currency}" : null);
         Line(Say("Units on the buyer's list", "وحدات في قائمة المشتري"), string.Join(Say(", ", "، "), s.Units.Select(u => $"{u.BuildingCode} · {u.Number}")));
+        var part = s.VisitTime switch { DayPart.Morning => Say("morning", "صباحًا"), DayPart.Afternoon => Say("afternoon", "بعد الظهر"), DayPart.Evening => Say("evening", "مساءً"), _ => null };
+        Line(Say("Would like to visit", "يفضّل الزيارة"), string.Join(Say(", ", "، "), new[] { s.VisitDay?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), part }.Where(x => x is not null)));
         Line(Say("Prefers", "يفضّل"), s.BuyerLanguage == "ar" ? Say("Arabic", "العربية") : Say("English", "الإنجليزية"));
         Line(Say("Requested", "وقت الطلب"), TimeZoneInfo.ConvertTimeFromUtc(s.CreatedAt, Cairo).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
             + (Cairo == TimeZoneInfo.Utc ? " UTC" : Say(" (Cairo)", " (القاهرة)")));

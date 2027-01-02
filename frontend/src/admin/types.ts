@@ -1,4 +1,4 @@
-import type { Finishing, Room, Text } from '../api/types.ts'
+import type { DayPart, Finishing, InquiryType, NearbyPlace, Room, Text } from '../api/types.ts'
 
 export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
 export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand'
@@ -27,6 +27,8 @@ export type ProjectDetails = {
   id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean; whatsApp: string | null; description: Text | null; zoneWord: Text | null
   photos: PhotoItem[]
   spots: SpotItem[]
+  mapUrl: string | null
+  nearby: NearbyPlace[]
   plan: PlanPicture | null
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
   /** `pricedUnits` is missing for a plan on the main prices. */
@@ -37,14 +39,17 @@ export type UnitType = { id: string; name: Text; floorPlanFileId: string | null;
 export type UnitItem = {
   id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
   price: number | null; status: Status; updatedAt: string; version: string; planPrices: Record<string, number>; finishing: Finishing | null
+  /** Buyers who asked to be told when it is available. Empty for people who can't open requests. */
+  waiting: number | null
 }
 export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
 export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[] }
 
 export type InquiryItem = {
-  id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
+  id: string; type: InquiryType; status: InquiryStatus; fullName: string; phone: string; message: string | null
   language: string; projectName: Text; buildingCode: string | null; unitNumber: string | null; zone: Text | null; createdAt: string
   crmStatus: DeliveryStatus | null; crmUrl: string | null; units: { buildingCode: string; number: string }[]
+  visitDay: string | null; visitTime: DayPart | null; unitStatus: Status | null
 }
 export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
 

@@ -1,6 +1,6 @@
 export type Text = { en: string; ar: string }
 export type UnitStatus = 'available' | 'reserved' | 'sold'
-export type InquiryType = 'information' | 'callback' | 'siteVisit'
+export type InquiryType = 'information' | 'callback' | 'siteVisit' | 'availability'
 
 export type Building = { code: string; name: Text; totalUnits: number; availableUnits: number; priceFrom: number | null; zone: string | null; delivery: Delivery | null }
 /** The quarter in which buyers are meant to get their homes. */
@@ -16,6 +16,10 @@ export type Photo = { smallUrl: string; largeUrl: string; width: number; height:
 /** A place pictures are taken from. Its point and direction are on the masterplan, if known. Photos are real, the earliest first. */
 export type Spot = { name: Text; x: number | null; y: number | null; direction: number | null; photos: Photo[]; renders: Photo[] }
 export type Progress = { photos: Photo[]; spots: Spot[] }
+
+export type DayPart = 'morning' | 'afternoon' | 'evening'
+/** Minutes by car. */
+export type NearbyPlace = { nameEn: string; nameAr: string; minutes: number }
 
 export type ProjectView = {
   slug: string
@@ -36,6 +40,8 @@ export type ProjectView = {
   /** The day of the latest construction photo. */
   progressAt: string | null
   hasSpots: boolean
+  mapUrl: string | null
+  nearby: NearbyPlace[]
 }
 
 /** Who receives a buyer's details, and how their pages look. */

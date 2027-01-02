@@ -10,7 +10,7 @@ public sealed record ProjectView(
     string Slug, LocalizedText Name, LocalizedText Location, string Currency, bool ShowPrices,
     DateTime? InventoryUpdatedAt, MasterplanView? Masterplan, IReadOnlyList<BuildingSummary> Buildings, DeveloperView Developer, string? WhatsApp,
     DescriptionText? Description, IReadOnlyList<PhotoView> Photos, DescriptionText? ZoneWord,
-    DateOnly? ProgressAt, bool HasSpots);
+    DateOnly? ProgressAt, bool HasSpots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby);
 
 /// <summary>Optional text that is either in both languages or missing.</summary>
 public sealed record DescriptionText(string En, string Ar)

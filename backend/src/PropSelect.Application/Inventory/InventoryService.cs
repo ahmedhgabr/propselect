@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
+using PropSelect.Application.Inquiries;
 using PropSelect.Application.Masterplans;
 using PropSelect.Domain.Buildings;
 using PropSelect.Domain.Common;
@@ -21,9 +22,10 @@ public sealed record UnitInput(
 
 public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null);
 
+/// <param name="Waiting">How many buyers asked to be told when it is available. Empty for roles that can't open inquiries.</param>
 public sealed record UnitItem(
     Guid Id, string Number, int? Floor, Guid UnitTypeId, decimal Area, int Bedrooms, int Bathrooms,
-    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices, Finishing? Finishing);
+    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices, Finishing? Finishing, int? Waiting);
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
@@ -163,10 +165,12 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var floors = await db.Floors.AsNoTracking().Where(f => f.BuildingId == id).ToDictionaryAsync(f => f.Id, f => f.Number, ct);
         var units = await db.Units.AsNoTracking().Where(u => u.BuildingId == id).ToListAsync(ct);
         var planPrices = (await db.PaymentPlanPrices.AsNoTracking().Where(p => db.Units.Any(u => u.Id == p.UnitId && u.BuildingId == id)).ToListAsync(ct)).ToLookup(p => p.UnitId);
+        var waiting = context.Role?.Allows(Permission.HandleInquiries) != true ? null : await db.Inquiries.Where(InquiryInbox.Waiting).Where(i => i.BuildingId == id)
+            .GroupBy(i => i.UnitId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         return new(building.Id, building.ProjectId, building.Code, building.Name, project.Name, project.CurrencyCode,
             [.. floors.Values.Order()],
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
-                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing))
+                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing, waiting?.GetValueOrDefault(u.Id)))
                 .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
             await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))]);
     }

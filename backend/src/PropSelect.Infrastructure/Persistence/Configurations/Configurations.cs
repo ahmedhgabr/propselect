@@ -40,10 +40,11 @@ internal static class Shared
             v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
             v => v.ToArray()));
 
-    public static void AsRooms(this PropertyBuilder<IReadOnlyList<Room>> property) => property.HasConversion(
+    /// <summary>A short list that is only read and replaced as a whole.</summary>
+    public static void AsJsonList<T>(this PropertyBuilder<IReadOnlyList<T>> property) => property.HasConversion(
         v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
-        v => JsonSerializer.Deserialize<Room[]>(v, JsonSerializerOptions.Default)!,
-        new ValueComparer<IReadOnlyList<Room>>(
+        v => JsonSerializer.Deserialize<T[]>(v, JsonSerializerOptions.Default)!,
+        new ValueComparer<IReadOnlyList<T>>(
             (x, y) => x!.SequenceEqual(y!),
             v => v.Aggregate(0, (hash, r) => HashCode.Combine(hash, r)),
             v => v.ToArray()));
@@ -71,6 +72,8 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.DescriptionAr).HasMaxLength(Project.MaxDescription);
         b.Property(x => x.ZoneWordEn).HasMaxLength(Project.MaxZoneWord);
         b.Property(x => x.ZoneWordAr).HasMaxLength(Project.MaxZoneWord);
+        b.Property(x => x.MapUrl).HasMaxLength(Project.MaxMapUrl);
+        b.Property(x => x.Nearby).AsJsonList();
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -210,7 +213,7 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
     public void Configure(EntityTypeBuilder<UnitType> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
-        b.Property(x => x.Rooms).AsRooms();
+        b.Property(x => x.Rooms).AsJsonList();
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.FloorPlanUrl).HasMaxLength(500);
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.FloorPlanFileId })
@@ -305,6 +308,7 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
     {
         b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.VisitTime).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.FullName).HasMaxLength(150);
         b.Property(x => x.Phone).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.Message).HasMaxLength(1000);

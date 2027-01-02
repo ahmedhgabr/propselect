@@ -112,7 +112,7 @@ export function UnitPage() {
           ) : (
             <>
               {u.status === 'reserved' && <p className="note">{t.reservedNote}</p>}
-              <InquiryForm key={`${v.buildingCode}/${u.number}`} slug={slug} title={t.inquire} developer={v.developer} whatsApp={project.data.whatsApp}
+              <InquiryForm reserved={u.status === 'reserved'} key={`${v.buildingCode}/${u.number}`} slug={slug} title={t.inquire} developer={v.developer} whatsApp={project.data.whatsApp}
                 subject={subject}
                 buildingCode={v.buildingCode} unitNumber={u.number} />
             </>

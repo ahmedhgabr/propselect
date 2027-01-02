@@ -87,3 +87,6 @@
 | 81 | A shared list names units only | Approved | Whoever opens it sees today's prices, not old ones |
 | 82 | The offer is a page the browser prints, not a PDF made by the server | Chosen | Arabic prints correctly on every device, and nothing has to be stored |
 | 83 | Only available units have an offer to print | Chosen | The others have no price to offer |
+| 84 | Nobody is told automatically when a unit is released | Approved | The team sees who asked and contacts them. Closing the request takes the buyer off the list |
+| 85 | A visit has a wished day and time of day, not a booking | Approved | The sales team confirms the time |
+| 86 | The map is a link, not a map on the page | Chosen | An embedded map would send buyers' data to its maker and slow the page down |

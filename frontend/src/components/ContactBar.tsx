@@ -16,7 +16,7 @@ export function ContactBar({ form, whatsApp, subject, url }: { form: RefObject<H
 
   const call = () => {
     const choice = form.current?.querySelector<HTMLInputElement>('input[value=callback]')
-    if (choice) choice.checked = true
+    choice?.click() // So that the form shows the fields of a call.
     form.current?.scrollIntoView({ block: 'start' })
     form.current?.querySelector<HTMLInputElement>('input[name=fullName]')?.focus({ preventScroll: true })
   }

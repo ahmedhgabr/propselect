@@ -69,6 +69,7 @@ export function BuildingAdmin() {
     }
     load.reload()
   }
+  const released = last?.to === 'available' ? b.units.find((u) => u.id === last.id && u.waiting) : null
   // Only while the unit is still as this change left it.
   const undo = last && b.units.find((u) => u.id === last.id && u.status === last.to && !waiting(u))
 
@@ -93,7 +94,7 @@ export function BuildingAdmin() {
           <p role="status" className="muted">{a.unitsShown(number(shown.length), number(b.units.length))}</p>
         </div>
       )}
-      <p role="status" className="changed">{last && <>{a.statusChanged(last.number, a.unitStatus[last.to])} {undo && <button className="link" onClick={() => void changeStatus(undo, last.from)}>{a.undo}</button>}</>}</p>
+      <p role="status" className="changed">{last && <>{a.statusChanged(last.number, a.unitStatus[last.to])} {undo && <button className="link" onClick={() => void changeStatus(undo, last.from)}>{a.undo}</button>}{released && <> {a.askedToBeTold(number(released.waiting!))} <Link to={`${w.home}/inquiries?unit=${released.id}`}>{a.showThem}</Link></>}</>}</p>
       {problem && <p className="error" role="alert">{problem}</p>}
       {b.units.length === 0 ? <p>{a.noUnits}</p> : shown.length === 0 ? (
         <p>{t.noMatches} <button className="link" onClick={() => { setFind(''); setOnly('') }}>{t.clearFilters}</button></p>
@@ -107,7 +108,7 @@ export function BuildingAdmin() {
             <tbody role="rowgroup">
               {shown.map((u) => (
                 <tr key={u.id} role="row">
-                  <td role="cell"><strong>{u.number}</strong></td>
+                  <td role="cell"><strong>{u.number}</strong>{!!u.waiting && <Link className="waiting" to={`${w.home}/inquiries?unit=${u.id}`}>{a.waitingCount(number(u.waiting))}</Link>}</td>
                   {b.floors.length > 0 && <td role="cell">{u.floor !== null && floorName(u.floor)}</td>}
                   <td role="cell" className="unit-type-name">{typeName(u.unitTypeId)}</td>
                   <td role="cell" data-label={a.area}>{number(u.area)}</td>

@@ -12,6 +12,10 @@ public sealed record ProjectInput(
     string? Code, string? Slug, string? NameEn, string? NameAr, string? LocationEn, string? LocationAr,
     string? Currency, bool ShowPrices, string? WhatsApp, string? DescriptionEn, string? DescriptionAr, string? ZoneWordEn, string? ZoneWordAr, string? Version);
 
+/// <summary>Minutes are by car.</summary>
+public sealed record LocationInput(string? MapUrl, IReadOnlyList<PlaceInput>? Nearby);
+public sealed record PlaceInput(string? NameEn, string? NameAr, int? Minutes);
+
 public sealed record ProjectListItem(Guid Id, string Code, LocalizedText Name, ProjectStatus Status, int Units, int Available, PlanPicture? Plan);
 
 /// <summary>The masterplan buyers see or, before the first one is published, the draft.</summary>
@@ -20,7 +24,7 @@ public sealed record PlanPicture(Guid FileId, int Width, int Height);
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
     bool ShowPrices, string? WhatsApp, DescriptionText? Description, ProjectStatus Status, string Version,
-    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan, IReadOnlyList<SpotItem> Spots);
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan, IReadOnlyList<SpotItem> Spots, string? MapUrl, IReadOnlyList<NearbyPlace> Nearby);
 
 public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone, int? DeliveryYear, int? DeliveryQuarter);
 public sealed record PhotoItem(
@@ -67,7 +71,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         var plan = await db.Masterplans.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
             .Select(m => new PlanPicture(m.FileId, m.Width, m.Height)).FirstOrDefaultAsync(ct);
         return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, DescriptionText.Of(p), p.Status,
-            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan, spots);
+            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan, spots, p.MapUrl, p.Nearby);
     }
 
     public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)
@@ -95,6 +99,23 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
         project.SetWhatsApp(input.WhatsApp);
         project.Describe(input.DescriptionEn, input.DescriptionAr);
         project.NameZones(input.ZoneWordEn, input.ZoneWordAr);
+        await db.SaveAsync(ct);
+    }
+
+    /// <summary>Replaces the map link and the whole list of places, in the order buyers see it.</summary>
+    public async Task LocateAsync(Guid id, LocationInput input, CancellationToken ct)
+    {
+        context.Demand(Permission.ManageProjects);
+        var (url, places) = (input.MapUrl?.Trim(), input.Nearby ?? []);
+        var check = new Check()
+            .That("mapUrl", string.IsNullOrEmpty(url) || (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https"), "httpsNeeded")
+            .That("mapUrl", url is not { Length: > Project.MaxMapUrl }, "tooLong")
+            .That("nearby", places.Count <= Project.MaxPlaces, "tooManyPlaces");
+        for (var i = 0; i < Math.Min(places.Count, Project.MaxPlaces); i++)
+            check.Text($"nearby.{i}.nameEn", places[i].NameEn, NearbyPlace.MaxName).Text($"nearby.{i}.nameAr", places[i].NameAr, NearbyPlace.MaxName)
+                .That($"nearby.{i}.minutes", places[i].Minutes is not null, "required").That($"nearby.{i}.minutes", NearbyPlace.ValidMinutes(places[i].Minutes));
+        check.Throw();
+        (await FindAsync(id, ct)).Locate(url, [.. places.Select(p => new NearbyPlace(p.NameEn!, p.NameAr!, p.Minutes!.Value))]);
         await db.SaveAsync(ct);
     }
 

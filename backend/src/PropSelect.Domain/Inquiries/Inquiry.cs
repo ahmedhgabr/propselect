@@ -2,7 +2,9 @@ using PropSelect.Domain.Common;
 
 namespace PropSelect.Domain.Inquiries;
 
-public enum InquiryType { Information, Callback, SiteVisit }
+/// <summary>Availability: tell me when this unit can be bought.</summary>
+public enum InquiryType { Information, Callback, SiteVisit, Availability }
+public enum DayPart { Morning, Afternoon, Evening }
 public enum InquiryStatus { New, Contacted, Closed }
 
 /// <summary>A buyer's request. Several inquiries may share a phone number.</summary>
@@ -16,6 +18,7 @@ public sealed class Inquiry : IAudited
         InquiryType type, string fullName, string normalizedPhone, string? message, string language, DateTime createdAtUtc)
     {
         if (unitId is not null && buildingId is null) throw new DomainException("A unit inquiry needs its building.");
+        if (type == InquiryType.Availability && unitId is null) throw new DomainException("Waiting for a unit needs the unit.");
         if (submissionId == Guid.Empty) throw new DomainException("Submission ID is required.");
         TenantId = tenantId;
         ProjectId = projectId;
@@ -43,12 +46,21 @@ public sealed class Inquiry : IAudited
     public string Phone { get; private set; } = null!;
     public string? Message { get; private set; }
     public string Language { get; private set; } = null!;
+    /// <summary>When the buyer would like to visit. A wish, not a booking.</summary>
+    public DateOnly? VisitDay { get; private set; }
+    public DayPart? VisitTime { get; private set; }
     public DateTime CreatedAt { get; private set; }
     /// <summary>The buyer's own list, if they sent it.</summary>
     public IReadOnlyList<InquiryUnit> Units => _units;
 
     /// <summary>Left empty so buyers' details never enter the change history.</summary>
     public string AuditLabel => "";
+
+    public void PreferVisit(DateOnly? day, DayPart? time)
+    {
+        if (Type != InquiryType.SiteVisit) throw new DomainException("Only a visit has a preferred day.");
+        (VisitDay, VisitTime) = (day, time);
+    }
 
     public void AddUnits(IEnumerable<Guid> unitIds)
     {

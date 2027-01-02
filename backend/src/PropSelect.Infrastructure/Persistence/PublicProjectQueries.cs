@@ -63,7 +63,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone, Delivery(b.DeliveryYear, b.DeliveryQuarter));
             })], await DeveloperAsync(project, ct), project.WhatsApp,
             DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project),
-            await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct));
+            await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct), project.MapUrl, project.Nearby);
     }
 
     public async Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct)

@@ -66,6 +66,8 @@ Photo places: `POST /projects/{id}/spots`, `PUT` and `DELETE /spots/{id}`, with 
 
 Buildings take `deliveryYear` with `deliveryQuarter` (1 to 4), units take `finishing` (`coreAndShell`, `semiFinished` or `fullyFinished`). Both can be empty.
 
+`PUT /projects/{id}/location` takes `mapUrl` (https only) and `nearby`: up to 15 of `{ "nameEn", "nameAr", "minutes" }`, in the order buyers see them. It replaces what was there.
+
 A project's `descriptionEn` and `descriptionAr` hold up to 1,000 characters each, and need each other.
 
 ## Branding
@@ -106,6 +108,7 @@ Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`
 | `POST /account/password/reset` | `token` and the new `password`. Ends all other sessions within a minute |
 | `POST …/team/invitations` | `token` is `null` when the link was emailed |
 | `GET`, `PUT …/privacy` | `policyUrl` and `keepInquiriesMonths` (empty, 3, 6, 12, 24 or 36). Owners and administrators |
+| `GET …/inquiries` | Newest first. `status` filters; `released=true` gives buyers still waiting for a unit that is available now, and `unit={id}` those waiting for one unit. `GET …/inquiries/new-count` has the numbers |
 | `DELETE …/inquiries/{id}` | Owners and administrators. Not sent to Odoo if still waiting. A lead already there stays |
 | `GET /health` | `200` or `503`, with a state for the database, the Odoo sender and the backup |
 
@@ -138,18 +141,21 @@ Base: `/api/v1/public/projects/{slug}`.
 ```json
 {
   "submissionId": "a new GUID, reused when retrying",
-  "type": "callback | siteVisit | information",
+  "type": "callback | siteVisit | information | availability",
   "fullName": "…",
   "phone": "01012345678",
   "message": "optional",
   "language": "ar | en",
   "buildingCode": "optional",
   "unitNumber": "optional, needs buildingCode",
-  "units": [{ "buildingCode": "A1", "number": "101" }]
+  "units": [{ "buildingCode": "A1", "number": "101" }],
+  "visitDay": "2027-01-06, optional",
+  "visitTime": "morning | afternoon | evening, optional"
 }
 ```
 
 - Invalid fields return `400` with codes: `required`, `invalid` or `tooLong`.
+- `availability` means "tell me when this unit is available" and needs a unit. The visit fields count only for `siteVisit`; the day can be up to 90 days ahead.
 - `units` is the buyer's own list, up to 20. Units that are no longer offered are left out.
 - More than 10 requests a minute from one address return `429`. Change it with `RateLimits:InquiriesPerMinute`.
 - A filled `website` field marks a bot: it gets `202`, and nothing is saved.

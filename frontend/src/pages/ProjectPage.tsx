@@ -8,6 +8,7 @@ import { Layout } from '../components/Layout.tsx'
 import { Photos } from '../components/Photos.tsx'
 import { Results, type FoundUnit } from '../components/Results.tsx'
 import { Spots, SpotViewer } from '../components/SpotViewer.tsx'
+import { LocationSection } from '../components/LocationSection.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { sortZones } from '../masterplan/borders.ts'
@@ -143,6 +144,7 @@ export function ProjectPage() {
       {progress.state === 'error' && <p className="photos" role="alert">{t.errorTitle} <button className="link" onClick={progress.retry}>{t.retry}</button></p>}
       {spots.length > 0 && <Spots spots={spots} open={setSpot} />}
       {spot && <SpotViewer spot={spot} close={() => setSpot(null)} />}
+      {(p.mapUrl || p.nearby.length > 0) && <LocationSection location={text(p.location)} mapUrl={p.mapUrl} nearby={p.nearby} />}
       <div className="narrow">
         <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} whatsApp={p.whatsApp} />
       </div>

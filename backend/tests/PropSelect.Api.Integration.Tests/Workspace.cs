@@ -102,6 +102,7 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/projects/{Project}/payment-plans", new { downPaymentPercent = 5, years = 1 }),
         ("DELETE", $"/payment-plans/{Plan}", null),
         ("POST", $"/projects/{Project}/buildings", Workspace.BuildingBody("X9")),
+        ("PUT", $"/projects/{Project}/location", new { mapUrl = "https://maps.example/x", nearby = Array.Empty<object>() }),
         ("PUT", $"/projects/{Project}/zones", new { buildingIds = new[] { Building }, zone = "X9" }),
         ("POST", $"/projects/{Project}/zones/rename", new { from = "X9", to = "X8" }),
         ("POST", $"/projects/{Project}/spots", new { nameEn = "X", nameAr = "س" }),

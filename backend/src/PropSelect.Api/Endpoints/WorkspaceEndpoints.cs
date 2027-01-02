@@ -53,6 +53,7 @@ public static class WorkspaceEndpoints
         w.MapDelete("/payment-plans/{id:guid}", (Guid id, ProjectService s, CancellationToken ct) => s.DeletePaymentPlanAsync(id, ct));
 
         w.MapPost("/projects/{id:guid}/buildings", async (Guid id, BuildingInput input, InventoryService s, CancellationToken ct) => new CreatedId(await s.CreateBuildingAsync(id, input, ct)));
+        w.MapPut("/projects/{id:guid}/location", (Guid id, LocationInput input, ProjectService s, CancellationToken ct) => s.LocateAsync(id, input, ct));
         w.MapPut("/projects/{id:guid}/zones", (Guid id, ZoneBuildings input, ZoneService s, CancellationToken ct) => s.AssignAsync(id, input, ct));
         w.MapPost("/projects/{id:guid}/zones/rename", (Guid id, ZoneRename input, ZoneService s, CancellationToken ct) => s.RenameAsync(id, input, ct));
         w.MapGet("/buildings/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.GetBuildingAsync(id, ct));
@@ -126,7 +127,7 @@ public static class WorkspaceEndpoints
         w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
         w.MapDelete("/units/{id:guid}", (Guid id, InventoryService s, CancellationToken ct) => s.DeleteUnitAsync(id, ct));
 
-        w.MapGet("/inquiries", (string? status, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(Status<InquiryStatus>(status), page ?? 1, ct));
+        w.MapGet("/inquiries", (string? status, bool? released, Guid? unit, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(new(Status<InquiryStatus>(status), released ?? false, unit), page ?? 1, ct));
         w.MapGet("/inquiries/new-count", (InquiryInbox s, CancellationToken ct) => s.CountNewAsync(ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
 

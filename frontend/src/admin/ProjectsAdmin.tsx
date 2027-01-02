@@ -4,6 +4,7 @@ import { send, useLoad } from './api.ts'
 import type { Field, Values } from './Form.tsx'
 import { useAdmin } from './messages.ts'
 import { SpotsAdmin } from './SpotsAdmin.tsx'
+import { LocationAdmin } from './LocationAdmin.tsx'
 import { PhotosAdmin } from './PhotosAdmin.tsx'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
@@ -124,6 +125,8 @@ export function ProjectAdmin() {
 
       <PhotosAdmin project={p} types={types.data ?? []} url={url} manage={manage} reload={load.reload} form={form} />
       <SpotsAdmin project={p} url={url} picture={p.plan && planPicture(w.api, p.id, p.plan)} reload={load.reload} form={form} />
+
+      <LocationAdmin project={p} url={url} manage={manage} reload={load.reload} />
 
       <section>
         <div className="section-head">

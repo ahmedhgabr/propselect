@@ -7,7 +7,7 @@ public enum ProjectStatus { Draft, Published, Archived }
 
 public sealed class Project : IAudited
 {
-    public const int MaxDescription = 1000, MaxZoneWord = 30;
+    public const int MaxDescription = 1000, MaxZoneWord = 30, MaxMapUrl = 500, MaxPlaces = 15;
 
     private Project() { }
 
@@ -34,6 +34,9 @@ public sealed class Project : IAudited
     /// <summary>What this project calls its zones: Zone, Group, Phase... Either in both languages or empty, which hides zones.</summary>
     public string? ZoneWordEn { get; private set; }
     public string? ZoneWordAr { get; private set; }
+    /// <summary>Where the project is on an online map, over https.</summary>
+    public string? MapUrl { get; private set; }
+    public IReadOnlyList<NearbyPlace> Nearby { get; private set; } = [];
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
@@ -66,6 +69,13 @@ public sealed class Project : IAudited
     {
         if (string.IsNullOrWhiteSpace(en) && string.IsNullOrWhiteSpace(ar)) (ZoneWordEn, ZoneWordAr) = (null, null);
         else (ZoneWordEn, ZoneWordAr) = (Guard.Text(en, "English zone word", MaxZoneWord), Guard.Text(ar, "Arabic zone word", MaxZoneWord));
+    }
+
+    public void Locate(string? mapUrl, IReadOnlyList<NearbyPlace> nearby)
+    {
+        if (nearby.Count > MaxPlaces) throw new DomainException("Too many places.");
+        MapUrl = string.IsNullOrWhiteSpace(mapUrl) ? null : Guard.Text(mapUrl, "Map address", MaxMapUrl);
+        Nearby = [.. nearby];
     }
 
     /// <summary>"Zone 91", as part of an address. Nothing if the project or the building has no zones.</summary>

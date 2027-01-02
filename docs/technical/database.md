@@ -65,7 +65,7 @@ erDiagram
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
-`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, and the units a buyer listed go with the inquiry. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type are JSON in `UnitTypes.Rooms`, because they are only read and replaced as a whole.
+`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, and the units a buyer listed go with the inquiry. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type (`UnitTypes.Rooms`) and the places near a project (`Projects.Nearby`) are JSON, because they are only read and replaced as a whole.
 
 `ProjectPhotos.Kind` is empty for photos from before labels existed. Buyers see them without one until the developer chooses it. Deleting a building or a unit type deletes its photos too, in the service.
 

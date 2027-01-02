@@ -8,19 +8,24 @@ import { useFormDialog } from './useFormDialog.tsx'
 import { inquiryStatuses, type InquiryPage } from './types.ts'
 
 export function InquiriesAdmin() {
-  const { a, t, text, dateTime } = useAdmin()
+  const { a, t, text, number, date, dateTime } = useAdmin()
   const w = useWorkspace()
   const [params, setParams] = useSearchParams()
   const [problem, setProblem] = useState('')
   const status = inquiryStatuses.find((s) => s === params.get('status'))
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
-  const load = useLoad<InquiryPage>(`${w.api}/inquiries?page=${page}${status ? `&status=${status}` : ''}`)
+  // Buyers waiting for a unit: one unit, or all those that are available now.
+  const unit = params.get('unit')
+  const released = params.has('released')
+  const load = useLoad<InquiryPage>(`${w.api}/inquiries?${new URLSearchParams({ page: String(page), ...(status && { status }), ...(unit && { unit }), ...(released && { released: 'true' }) })}`)
+  const counts = useLoad<{ released: number }>(`${w.api}/inquiries/new-count`)
   const refresh = () => {
     load.reload()
+    counts.reload()
     window.dispatchEvent(new Event(inquiriesChangedEvent))
   }
   const form = useFormDialog(refresh)
-  const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
+  const go = (nextStatus: string | undefined, nextPage = 1) => setParams({ ...(unit && { unit }), ...(released && { released: '' }), ...(nextStatus ? { status: nextStatus } : {}), ...(nextPage > 1 ? { page: String(nextPage) } : {}) })
 
   async function change(id: string, next: string) {
     const r = await send('PUT', `${w.api}/inquiries/${id}/status`, { status: next })
@@ -33,6 +38,8 @@ export function InquiriesAdmin() {
   return (
     <>
       <PageHead title={a.inquiries} />
+      {unit || released ? <p className="note">{unit ? a.waitingForUnit : a.waitingReleased} <button className="link" onClick={() => setParams({})}>{a.showAllInquiries}</button></p>
+        : counts.data && counts.data.released > 0 && <p className="note">{a.releasedCount(number(counts.data.released))} <button className="link" onClick={() => setParams({ released: '' })}>{a.showThem}</button></p>}
       <div className="segments" role="group" aria-label={a.status}>
         {[undefined, ...inquiryStatuses].map((s) => <button key={s ?? 'all'} aria-pressed={s === status} onClick={() => go(s)}>{s ? a.inquiryStatus[s] : a.allStatuses}</button>)}
       </div>
@@ -47,6 +54,8 @@ export function InquiriesAdmin() {
               </div>
               <div>
                 <span>{a.inquiryType[i.type]} · {[text(i.projectName), i.zone && text(i.zone), i.buildingCode, i.unitNumber && `${t.unit} ${i.unitNumber}`].filter(Boolean).join(' · ')}</span>
+                {i.type === 'availability' && i.unitStatus && <span>{a.unitNow}: <b>{a.unitStatus[i.unitStatus]}</b></span>}
+                {(i.visitDay || i.visitTime) && <span>{a.visitWish}: <b>{[i.visitDay && date(i.visitDay), i.visitTime && t.dayParts[i.visitTime]].filter(Boolean).join(t.comma)}</b></span>}
                 {i.units.length > 0 && <span>{a.inquiryUnits}: {i.units.map((u) => `${u.buildingCode} · ${u.number}`).join(t.comma)}</span>}
                 <span className="muted small">{dateTime(i.createdAt)} · {a.prefers} {i.language === 'ar' ? a.arabic : a.english}</span>
                 {i.crmStatus && <span className="small">{i.crmUrl ? <a href={i.crmUrl} target="_blank" rel="noopener noreferrer">{a.openInOdoo}<span className="hidden">: {i.fullName}</span></a> : <span className="muted">{a.odooStatus[i.crmStatus]}</span>}</span>}
