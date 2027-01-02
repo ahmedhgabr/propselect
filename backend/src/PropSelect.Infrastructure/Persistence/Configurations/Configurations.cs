@@ -312,6 +312,9 @@ internal sealed class UnitFeedConfiguration : IEntityTypeConfiguration<UnitFeed>
     public void Configure(EntityTypeBuilder<UnitFeed> b)
     {
         b.Property(x => x.Model).HasMaxLength(UnitFeed.MaxName);
+        b.Property(x => x.Url).HasMaxLength(UnitFeed.MaxUrl);
+        b.Property(x => x.KeyHash).HasMaxLength(64).IsUnicode(false);
+        b.HasIndex(x => x.KeyHash).IsUnique();
         b.Property(x => x.FilterField).HasMaxLength(UnitFeed.MaxName);
         b.Property(x => x.FilterValue).HasMaxLength(200);
         b.Property(x => x.FilterLabel).HasMaxLength(200);
@@ -324,6 +327,16 @@ internal sealed class UnitFeedConfiguration : IEntityTypeConfiguration<UnitFeed>
         b.HasIndex(x => x.NextReadAt).HasFilter("[NextReadAt] IS NOT NULL");
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class UnitDeliveryConfiguration : IEntityTypeConfiguration<UnitDelivery>
+{
+    public void Configure(EntityTypeBuilder<UnitDelivery> b)
+    {
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<UnitFeed>().WithOne().HasForeignKey<UnitDelivery>(x => new { x.TenantId, x.Id })
+            .HasPrincipalKey<UnitFeed>(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

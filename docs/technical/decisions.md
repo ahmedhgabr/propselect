@@ -110,3 +110,7 @@
 | 104 | A developer's own address shows only that project, without sign-in | Chosen | People shouldn't type passwords at addresses we don't control |
 | 105 | An own address works after its DNS leads here | Chosen | Naming an address proves nothing, and two developers can't both have it |
 | 106 | A preview link is a random key in the address, and can be replaced | Chosen | The developer's partners have no account. It shows nothing that publishing would not |
+| 107 | Online sheets are read by a link that anyone can open | Chosen | It needs no account or approval from Google or Microsoft. Customers are told to keep buyers' details out of that sheet |
+| 108 | Another system sends its whole list every time | Chosen | Missing units can be reported, and a lost message repairs itself with the next one |
+| 109 | A key opens one project and is saved only as a hash | Chosen | A leak reaches as little as possible |
+| 110 | A source stops when its price or status columns change | Chosen | An empty column would otherwise turn every price into "on request" |

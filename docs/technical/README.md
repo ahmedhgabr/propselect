@@ -19,7 +19,7 @@ Inside `backend`:
 |---|---|
 | `src/PropSelect.Domain` | Business rules, no dependencies |
 | `src/PropSelect.Application` | Use cases, public view models, interfaces |
-| `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data, Odoo, email |
+| `src/PropSelect.Infrastructure` | SQL Server, migrations, sample data, Odoo, online sheets, email |
 | `src/PropSelect.Api` | HTTP endpoints |
 | `tests` | Tests of the rules, and of the API with a real database |
 
@@ -99,6 +99,7 @@ See [operations](operations.md). Read the [threat model](security.md) and [priva
 - **A private preview shows the project as it is now.** Anyone who has the link can open it until it is replaced or stopped.
 - **Leads go to Odoo one way.** Changes made to a lead in Odoo do not come back, and inquiries from before the connection are not sent.
 - **Units can be read from Odoo, but are never written to it.** A unit reserved here is not reserved in Odoo.
+- **Online sheets were tried with a server of our own**, not with real links of Google Sheets, Excel Online or Dropbox. They are read by link, so a sheet must be open to anyone who has it.
 - **The Odoo connection was tried with real Odoo 17 and 19 servers of our own**, not with Odoo Online or Odoo.sh. Versions 14 to 16 and 18 use the same calls as 17 but were not tried.
 - **It runs on one server.** An update takes it offline for a few seconds, and a broken server means restoring a backup.
 - **Unit types belong to one project.** Another project adds its own.

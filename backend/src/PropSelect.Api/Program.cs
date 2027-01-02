@@ -130,6 +130,7 @@ app.UseAuthorization();
 app.MapPublicProjects();
 app.MapAccounts();
 app.MapWorkspaces();
+app.MapUnitSource();
 app.MapHealth();
 app.MapAddressCheck();
 app.MapWebApp();

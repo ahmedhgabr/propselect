@@ -18,7 +18,7 @@ import { InquiriesAdmin } from './InquiriesAdmin.tsx'
 import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { OdooAdmin } from './OdooAdmin.tsx'
-import { OdooUnitsAdmin } from './OdooUnitsAdmin.tsx'
+import { SourceAdmin } from './SourceAdmin.tsx'
 import { OverviewAdmin } from './OverviewAdmin.tsx'
 import { PricesAdmin } from './PricesAdmin.tsx'
 import { PrivacyAdmin } from './PrivacyAdmin.tsx'
@@ -130,7 +130,7 @@ function WorkspaceRoutes() {
           <Route path="projects" element={<ProjectsAdmin />} />
           <Route path="projects/:id" element={<ProjectAdmin />} />
           <Route path="projects/:id/import" element={<ImportAdmin />} />
-          <Route path="projects/:id/odoo" element={<OdooUnitsAdmin />} />
+          <Route path="projects/:id/source" element={<SourceAdmin />} />
           <Route path="projects/:id/prices" element={<PricesAdmin />} />
           <Route path="projects/:id/masterplan" element={<MasterplanAdmin />} />
           <Route path="buildings/:id" element={<BuildingAdmin />} />

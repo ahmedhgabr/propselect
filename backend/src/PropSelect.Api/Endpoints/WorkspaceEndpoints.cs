@@ -192,9 +192,12 @@ public static class WorkspaceEndpoints
         odoo.MapGet("/models", (UnitFeedService s, CancellationToken ct) => s.ListModelsAsync(ct)).RequireRateLimiting(ImportLimit);
         odoo.MapGet("/models/{model}/fields", (string model, UnitFeedService s, CancellationToken ct) => s.ListFieldsAsync(model, ct)).RequireRateLimiting(ImportLimit);
         odoo.MapGet("/models/{model}/fields/{field}/values", (string model, string field, UnitFeedService s, CancellationToken ct) => s.ListValuesAsync(model, field, ct)).RequireRateLimiting(ImportLimit);
-        var feed = w.MapGroup("/projects/{id:guid}/odoo-units");
+        var feed = w.MapGroup("/projects/{id:guid}/unit-source");
         feed.MapGet("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.GetAsync(id, ct));
-        feed.MapPut("/", (Guid id, FeedInput input, UnitFeedService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        feed.MapPut("/odoo", (Guid id, FeedInput input, UnitFeedService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        feed.MapPut("/sheet", (Guid id, SheetInput input, UnitFeedService s, CancellationToken ct) => s.SaveSheetAsync(id, input, ct));
+        feed.MapPost("/sheet/headings", (Guid id, UnitFeedService s, CancellationToken ct) => s.ReadHeadingsAsync(id, ct)).RequireRateLimiting(ImportLimit);
+        feed.MapPut("/system", (Guid id, SystemInput input, UnitFeedService s, CancellationToken ct) => s.SaveSystemAsync(id, input, ct));
         feed.MapDelete("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.DeleteAsync(id, ct));
         feed.MapPut("/run", (Guid id, FeedRunInput input, UnitFeedService s, CancellationToken ct) => s.RunAsync(id, input, ct));
         feed.MapPost("/preview", (Guid id, UnitFeedService s, CancellationToken ct) => s.PreviewAsync(id, ct)).RequireRateLimiting(ImportLimit);

@@ -103,19 +103,68 @@ Requests about the connection share the account limit of 20 a minute per address
 
 Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`, `privateAddress`, `redirected`, `notOdoo`, `oldVersion`, `unexpected`, `database`, `keyRefused`, `keyUnreadable`, `noAccess`, `noCrm` or `rejected`.
 
-### Units from Odoo
+## Units from another source
 
-Base: `/api/v1/workspaces/{workspace}/projects/{id}/odoo-units`. Owners and administrators only.
+A project can follow one source: Odoo, an online sheet or another system. Base: `/api/v1/workspaces/{workspace}/projects/{id}/unit-source`. Owners and administrators only.
 
 | Request | Does |
 |---|---|
-| `GET /` | Whether Odoo is connected, the matching, who is in charge, and how the last reading went |
-| `PUT /` | Saves the matching: `model`, `filterField`, `filterValue`, `matches` and `statuses`. Odoo stops being in charge |
-| `POST /preview`, `POST /import` with `token` | Like Excel, except that records with a problem are left out of the import |
-| `PUT /run` | `inCharge` and `everyHours` (1, 6, 24 or empty for on request). `409` with `importFirst` before the first import |
-| `DELETE /` | Forgets the matching. Units stay |
+| `GET /` | Whether Odoo is connected, the source (`kind` is `odoo`, `sheet` or `system`), who is in charge, and how the last reading went |
+| `PUT /odoo` | Saves the matching: `model`, `filterField`, `filterValue`, `matches` and `statuses`. Odoo stops being in charge |
+| `PUT /sheet` with `url` | Reads from this sheet. It stops being in charge until someone checks it again |
+| `POST /sheet/headings` | The sheet's columns, as for Excel. Their meaning is saved with `PUT /import/headings` |
+| `PUT /system` with `name` | Returns a `key`, once. An earlier key stops working |
+| `POST /preview`, `POST /import` with `token` | Like Excel, except that units with a problem are left out of the import |
+| `PUT /run` | `inCharge` and `everyHours` (1, 6, 24 or empty). For a system, `everyHours` is the longest it may stay silent. `409` with `importFirst` before the first import |
+| `DELETE /` | Forgets the source and its key. Units stay |
 
-While Odoo is in charge, other ways of changing a price or status it holds get `409` with `managedByOdoo`. Reading adds the codes `noModel`, `noModelAccess`, `noField`, `tooManyRecords` and `emptyList`.
+A project that already has another kind of source answers `409` with `otherSource`. While a source is in charge, other ways of changing a price or status it holds get `409` with `managedByOdoo` or `managedBySource`.
+
+Reading adds these codes:
+- All: `emptyList`, and `sourceChanged` when a sheet or system has other price or status columns than the ones that were checked.
+- Odoo: `noModel`, `noModelAccess`, `noField`, `tooManyRecords`.
+- Sheets: `sheetPrivate`, `sheetGone`, `sheetSilent`, `sheetFormat`, `sheetTooLarge`, `privateAddress`, `addressNotFound`, `certificate`.
+- Systems: `nothingReceived`, `systemSilent`.
+
+### Sending units from your own system
+
+An owner or administrator chooses **Unit source** in the project, then **Another system**, and gets a key for that project. The page also has these instructions to copy (`frontend/src/admin/systemGuide.ts`; keep both the same).
+
+Send the full list of the project's units whenever something changes:
+
+```
+PUT /api/v1/units
+Authorization: Bearer us_…
+Content-Type: application/json
+
+{
+  "units": [
+    {
+      "building": "B1", "number": "101", "floor": 1, "type": "Apartment A",
+      "area": 120.5, "bedrooms": 3, "bathrooms": 2,
+      "price": 4500000, "status": "available", "finishing": "fullyFinished", "zone": "Phase 1",
+      "planPrices": [{ "downPaymentPercent": 10, "years": 7, "price": 5200000 }]
+    }
+  ]
+}
+```
+
+- Only `building` and `number` are required. Building is the code or name used in the project.
+- Fields that no unit has stay as they are. If one unit has a price, a unit without one becomes "price on request".
+- `status`: `available`, `reserved`, `sold`, `notForSale`. `finishing`: `coreAndShell`, `semiFinished`, `fullyFinished`.
+- `planPrices` is only for payment plans with their own price list, found by down payment and years.
+- Up to 5,000 units and 5 MB, and 20 requests a minute from one address.
+
+| Answer | Means |
+|---|---|
+| `200` | Prices and statuses were updated |
+| `202` | Received. Someone still has to check and import the units in the project |
+| `400` | The list cannot be read, or names an unknown payment plan (`unknownPlan`). Nothing was changed |
+| `401` | The key is wrong or was replaced |
+| `409` | The price or status fields differ from the ones that were checked (`sourceChanged`). Nothing was changed |
+| `429` | Too many requests. Wait a minute |
+
+`200` and `202` carry `state`, `changed`, `newUnits` (waiting for a person to add them), `missing` (units of the project that the list does not have; never deleted) and `problems` with `building`, `number`, `field`, `code` and `value`.
 
 ## Changing many prices
 

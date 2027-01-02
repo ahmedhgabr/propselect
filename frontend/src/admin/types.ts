@@ -57,8 +57,8 @@ export type Person = { id: string; name: string; isYou: boolean }
 export type SourceLink = { id: string; code: string; name: string; whatsApp: string | null; isActive: boolean; requests: number; presses: number }
 export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
 export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[]; managed: ManagedFields }
-/** What Odoo is in charge of here. */
-export type ManagedFields = { price: boolean; status: boolean; plans: string[] }
+/** What another source is in charge of here, and what people call it. */
+export type ManagedFields = { price: boolean; status: boolean; plans: string[]; name: string | null }
 
 export type InquiryItem = {
   id: string; type: InquiryType; status: InquiryStatus; fullName: string; phone: string; message: string | null
@@ -117,8 +117,10 @@ export type Heading = { text: string; key: string; field: ImportField | null; pl
 export type SourceModel = { name: string; label: string }
 export type SourceField = { name: string; label: string }
 export type SourceValue = { value: string; label: string }
+export type SourceKind = 'odoo' | 'sheet' | 'system'
 export type FeedDetails = {
-  model: string; filterField: string | null; filterValue: string | null; filterLabel: string | null
+  /** For sheets and other systems, model is what people call them. */
+  kind: SourceKind; url: string | null; model: string; filterField: string | null; filterValue: string | null; filterLabel: string | null
   matches: { field: ImportField; source: string; planId: string | null }[]; statuses: { value: string; status: Status }[]
   isConfirmed: boolean; inCharge: boolean; everyHours: number | null; nextReadAt: string | null; lastReadAt: string | null; problem: string | null
   report: { changed: number; problems: number; newUnits: number; missingCount: number; missing: string[] } | null

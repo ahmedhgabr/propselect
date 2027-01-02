@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddSingleton<OdooCrm>();
         services.AddSingleton<ICrm>(s => s.GetRequiredService<OdooCrm>());
         services.AddSingleton<IUnitRecords>(s => s.GetRequiredService<OdooCrm>());
+        services.AddSingleton<IOnlineSheets, OnlineSheets>();
         services.AddHostedService<CrmSender>();
 
         services.AddMemoryCache();
@@ -63,6 +64,7 @@ public static class DependencyInjection
         services.AddHostedService(s => s.GetRequiredService<Cleaner>());
         services.AddSingleton<Reminders>();
         services.AddHostedService(s => s.GetRequiredService<Reminders>());
+        services.AddScoped<SourceKeys>();
         services.AddSingleton<UnitSchedule>();
         services.AddHostedService(s => s.GetRequiredService<UnitSchedule>());
         services.AddHealthChecks().AddCheck<DatabaseCheck>("database").AddCheck<SenderCheck>("odooSender").AddCheck<BackupCheck>("backup");

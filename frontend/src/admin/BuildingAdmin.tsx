@@ -95,7 +95,7 @@ export function BuildingAdmin() {
         {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(withPlans(v))) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && b.unitTypes.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/projects/${b.projectId}#unit-types`}>{a.goTypes}</Link></p>}
-      {managedNames.length > 0 && <p className="note">{a.managedNote} {managedNames.join(lang === 'ar' ? '، ' : ', ')}.</p>}
+      {managedNames.length > 0 && <p className="note">{a.managedNote(b.managed.name ?? '')} {managedNames.join(lang === 'ar' ? '، ' : ', ')}.</p>}
       {b.units.length > 0 && (
         <div className="unit-filters">
           <div className="field"><label htmlFor="find-unit">{a.findUnit}</label><input id="find-unit" type="search" dir="ltr" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} /></div>

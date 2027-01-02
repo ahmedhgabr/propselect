@@ -331,3 +331,7 @@ td .change { display: block; }
 }
 .row-actions.start { justify-content: flex-start; }
 p.head-actions { margin-top: .75rem; }
+.copy-text textarea.copy { flex-basis: 100%; font: .8125rem/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+.sources { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.5rem 2rem; max-width: 60rem; margin-block: 1.5rem; }
+.sources li { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: .5rem; border-top: 1px solid var(--edge); padding-top: 1rem; }
+.sources h2 { margin: 0; }

@@ -35,6 +35,7 @@ Buyers can also search the whole project by bedrooms, price, area and type, see 
 - **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
 - **Price changes in one step.** Raise or lower many prices by a percentage or an amount, today or on a date you choose.
 - **Odoo connection.** New requests can go straight into your CRM as leads, and units, prices and availability can come from it.
+- **Other sources of units.** Prices and availability can also follow an online sheet, or be sent by your own ERP or CRM.
 
 ## Arabic and English
 
