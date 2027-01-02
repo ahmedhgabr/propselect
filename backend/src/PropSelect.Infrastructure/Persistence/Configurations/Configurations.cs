@@ -42,6 +42,11 @@ internal static class Shared
             v => v.Aggregate(0, (hash, p) => HashCode.Combine(hash, p)),
             v => v.ToArray()));
 
+    /// <summary>Replaced as a whole, never changed in place.</summary>
+    public static void AsJson<T>(this PropertyBuilder<T> property) => property.HasConversion(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<T>(v, JsonSerializerOptions.Default)!);
+
     /// <summary>A short list that is only read and replaced as a whole.</summary>
     public static void AsJsonList<T>(this PropertyBuilder<IReadOnlyList<T>> property) => property.HasConversion(
         v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
@@ -76,6 +81,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x => x.ZoneWordAr).HasMaxLength(Project.MaxZoneWord);
         b.Property(x => x.MapUrl).HasMaxLength(Project.MaxMapUrl);
         b.Property(x => x.Nearby).AsJsonList();
+        b.Property(x => x.SheetHeadings).AsJsonList();
         b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
@@ -294,6 +300,42 @@ internal sealed class ReservationAskConfiguration : IEntityTypeConfiguration<Res
             .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Membership>().WithMany().HasForeignKey(x => new { x.TenantId, x.BrokerId })
             .HasPrincipalKey(x => new { x.TenantId, x.UserId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UnitFeedConfiguration : IEntityTypeConfiguration<UnitFeed>
+{
+    public void Configure(EntityTypeBuilder<UnitFeed> b)
+    {
+        b.Property(x => x.Model).HasMaxLength(UnitFeed.MaxName);
+        b.Property(x => x.FilterField).HasMaxLength(UnitFeed.MaxName);
+        b.Property(x => x.FilterValue).HasMaxLength(200);
+        b.Property(x => x.FilterLabel).HasMaxLength(200);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.Property(x => x.Matches).AsJsonList();
+        b.Property(x => x.Statuses).AsJsonList();
+        b.Property(x => x.Report).AsJson();
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasIndex(x => x.ProjectId).IsUnique();
+        b.HasIndex(x => x.NextReadAt).HasFilter("[NextReadAt] IS NOT NULL");
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PriceChangeConfiguration : IEntityTypeConfiguration<PriceChange>
+{
+    public void Configure(EntityTypeBuilder<PriceChange> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Scope).AsJson();
+        b.Property(x => x.Percent).HasPrecision(6, 2);
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.Problem).HasMaxLength(40);
+        b.HasIndex(x => x.StartsOn).HasFilter("[DoneAt] IS NULL");
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

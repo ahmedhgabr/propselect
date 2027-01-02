@@ -104,6 +104,7 @@ public sealed class ReservationService(IAppDb db, ITenantContext context, IUserD
         var current = await db.Reservations.SingleOrDefaultAsync(r => r.UnitId == unitId, ct);
         var ask = input.AskId is null ? null : await db.ReservationAsks.SingleOrDefaultAsync(a => a.Id == input.AskId && a.UnitId == unitId && a.Answer == AskAnswer.Waiting, ct) ?? throw new ConflictException("changed");
         if (ask is not null && current is not null) throw new ConflictException("changed"); // Someone holds it already.
+        if (unit.Status == UnitStatus.Available) (await db.ManagedFieldsAsync(unit.ProjectId, ct)).Refuse(status: true); // Odoo would make it available again.
         if (unit.Status == UnitStatus.Available) unit.ChangeOffer(unit.Price, UnitStatus.Reserved, now);
         if (current is null)
         {
@@ -126,6 +127,7 @@ public sealed class ReservationService(IAppDb db, ITenantContext context, IUserD
         context.Demand(Permission.ChangeOffers);
         var unit = await FindAsync(unitId, version, ct);
         if (unit.Status != UnitStatus.Reserved) throw new ConflictException("changed");
+        (await db.ManagedFieldsAsync(unit.ProjectId, ct)).Refuse(status: true);
         unit.ChangeOffer(unit.Price, UnitStatus.Available, clock.GetUtcNow().UtcDateTime);
         await db.EndReservationAsync(unit, ct);
         await db.SaveAsync(ct);

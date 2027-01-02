@@ -54,7 +54,9 @@ export type Person = { id: string; name: string; isYou: boolean }
 /** `code` is what follows "via" in its address. */
 export type SourceLink = { id: string; code: string; name: string; whatsApp: string | null; isActive: boolean; requests: number; presses: number }
 export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
-export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[] }
+export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[]; managed: ManagedFields }
+/** What Odoo is in charge of here. */
+export type ManagedFields = { price: boolean; status: boolean; plans: string[] }
 
 export type InquiryItem = {
   id: string; type: InquiryType; status: InquiryStatus; fullName: string; phone: string; message: string | null
@@ -72,7 +74,7 @@ export type Team = {
   invitations: { id: string; email: string; role: Role; expiresAt: string }[]
   emailEnabled: boolean
 }
-export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
+export type ActivityItem = { id: string; at: string; userName: string | null; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
 export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }
 
 export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone' | 'planPrice' | 'finishing'
@@ -83,6 +85,34 @@ export type ImportRow = {
 }
 export type ImportPreview = {
   token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; released: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]
+  /** Held back because Odoo is in charge of them. */
+  managedColumns: ImportField[]
+  missing: MissingItems
+  /** The first units of the project that the list doesn't have. */
+  notListed: string[]
+}
+export type MissingItems = {
+  buildings: { name: string; lowestFloor: number | null; highestFloor: number | null }[]
+  floors: { buildingId: string; code: string; floors: number[] }[]
+  types: string[]
+}
+export type Heading = { text: string; key: string; field: ImportField | null; planId: string | null; sample: string | null }
+
+export type SourceModel = { name: string; label: string }
+export type SourceField = { name: string; label: string }
+export type SourceValue = { value: string; label: string }
+export type FeedDetails = {
+  model: string; filterField: string | null; filterValue: string | null; filterLabel: string | null
+  matches: { field: ImportField; source: string; planId: string | null }[]; statuses: { value: string; status: Status }[]
+  isConfirmed: boolean; inCharge: boolean; everyHours: number | null; nextReadAt: string | null; lastReadAt: string | null; problem: string | null
+  report: { changed: number; problems: number; newUnits: number; missingCount: number; missing: string[] } | null
+}
+export type FeedView = { connected: boolean; feed: FeedDetails | null }
+
+export type PricePreview = { token: string; prices: { unitId: string; buildingCode: string; number: string; planId: string | null; from: number; to: number }[]; tooLow: number }
+export type PriceChangeItem = {
+  id: string; buildings: Text[]; types: Text[]; floors: number[]; mainPrice: boolean; plans: string[]; percent: number | null; amount: number | null
+  startsOn: string; by: string; doneAt: string | null; changed: number | null; problem: string | null
 }
 
 export type PlanDetails = {

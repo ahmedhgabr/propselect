@@ -123,7 +123,7 @@ export function ActivityAdmin() {
             {load.data.items.map((x) => (
               <li key={x.id}>
                 <span>
-                  <strong>{x.userName}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
+                  <strong>{x.userName ?? a.byItself}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
                   {x.changes && x.entityType === 'Import' && <span className="change">{importCounts(x.changes)}</span>}
                   {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).filter(([field]) => !['Width', 'Height', 'X', 'Y'].includes(field)).map(([field, [from, to]]) => (
                     // Floor and type are stored as internal IDs, which mean nothing to people. Descriptions are too long.

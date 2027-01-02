@@ -1,25 +1,25 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import type { Finishing } from '../api/types.ts'
 import { send, useLoad, type Failure } from './api.ts'
+import { HeadingsDialog } from './Headings.tsx'
+import { PreviewRows } from './ImportPreview.tsx'
 import { failureText, useAdmin } from './messages.ts'
+import { MissingItems } from './MissingItems.tsx'
 import { useWorkspace } from './session.ts'
 import { Notice, PageHead, Pending } from './Shell.tsx'
-import type { ImportField, ImportPreview, ImportRow, ProjectDetails, Status, UnitType } from './types.ts'
+import type { Heading, ImportPreview, ProjectDetails, UnitType } from './types.ts'
 
-type Kind = ImportRow['kind']
 const maxBytes = 5_000_000
-const shownRows = 200
 
 export function ImportAdmin() {
   const { id } = useParams()
-  const { a, t, lang, text, number, money, floorName } = useAdmin()
+  const { a, lang, text, number } = useAdmin()
   const w = useWorkspace()
   const project = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
   const types = useLoad<UnitType[]>(`${w.api}/projects/${id}/unit-types`)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
-  const [kind, setKind] = useState<Kind>('changed')
+  const [headings, setHeadings] = useState<Heading[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState<{ added: number; changed: number } | null>(null)
@@ -41,6 +41,14 @@ export function ImportAdmin() {
     return data
   }
 
+  async function match(chosen: File) {
+    setBusy(true)
+    const r = await send<Heading[]>('POST', `${url}/import/headings`, form(chosen))
+    setBusy(false)
+    if (r.ok) setHeadings(r.data)
+    else setProblem(reason(r))
+  }
+
   async function check(chosen: File, notice = '') {
     setPreview(null)
     setDone(null)
@@ -49,9 +57,10 @@ export function ImportAdmin() {
     setBusy(true)
     const r = await send<ImportPreview>('POST', `${url}/import/preview`, form(chosen))
     setBusy(false)
-    if (!r.ok) return setProblem(reason(r))
-    setPreview(r.data)
-    setKind(r.data.problems > 0 ? 'problem' : r.data.changed > 0 ? 'changed' : 'added')
+    if (r.ok) return setPreview(r.data)
+    setProblem(reason(r))
+    // A list in the developer's own layout: ask what its columns are instead of giving up.
+    if (['noColumns', 'duplicateColumn'].includes(r.errors?.file?.[0] ?? '')) await match(chosen)
   }
 
   async function choose(input: HTMLInputElement) {
@@ -84,28 +93,8 @@ export function ImportAdmin() {
     setProblem(reason(r))
   }
 
-  const planName = (id?: string) => {
-    const plan = p.paymentPlans.find((x) => x.id === id)
-    return plan ? a.planPrice(t.planTitle(plan.downPaymentPercent, plan.years)) : a.importFields.planPrice
-  }
-  const name = (field: ImportField, planId?: string) => (field === 'planPrice' ? planName(planId) : field === 'zone' && p.zoneWord ? text(p.zoneWord) : a.importFields[field])
-  const show = (field: ImportField, value: string | null) => {
-    if (value === null) return field === 'price' ? a.onRequest : field === 'planPrice' ? a.notOnPlan : a.emptyValue
-    if (field === 'price' || field === 'planPrice') return money(Number(value), p.currency)
-    if (field === 'finishing') return t.finishes[value as Finishing]
-    if (field === 'status') return a.unitStatus[value as Status]
-    if (field === 'floor') return floorName(Number(value))
-    if (field === 'type') {
-      const type = types.data!.find((x) => x.id === value)
-      return type ? text(type.name) : value
-    }
-    if (field === 'zone') return value
-    return number(Number(value))
-  }
-
-  const tabs: [Kind, number][] = preview ? [['problem', preview.problems], ['changed', preview.changed], ['added', preview.added]] : []
-  const rows = preview?.rows.filter((r) => r.kind === kind) ?? []
   const total = preview ? preview.added + preview.changed : 0
+  const missing = preview?.missing
   return (
     <>
       <PageHead title={a.importTitle} back={{ to: `${w.home}/projects/${p.id}`, label: text(p.name) }} />
@@ -128,54 +117,31 @@ export function ImportAdmin() {
             </label>
             <a className="button plain" href={`${url}/units.xlsx?lang=${lang}`} download>{a.downloadUnits}</a>
           </div>
-          {file && <p className="muted"><bdi>{file.name}</bdi></p>}
+          {file && <p className="muted"><bdi>{file.name}</bdi> <button className="link" disabled={busy} onClick={() => void match(file)}>{a.matchColumns}</button></p>}
         </div>
       )}
       {problem && <p className="error" role="alert">{problem}</p>}
       {busy && <p role="status" className="muted">{preview ? a.importing : a.checking}</p>}
 
-      {preview && (
+      {preview && file && (
         <section aria-label={a.previewTitle}>
           <h2>{a.previewTitle}</h2>
-          <p>{a.unchangedText(number(preview.unchanged))}{preview.notInFile > 0 && ` ${a.notInFileText(number(preview.notInFile))}`}</p>
-          {preview.released > 0 && <p className="warn"><strong>{a.releasedText(number(preview.released))}</strong></p>}
-          {preview.ignoredColumns.length > 0 && <p className="muted">{a.ignoredColumns} <bdi>{preview.ignoredColumns.join(lang === 'ar' ? '، ' : ', ')}</bdi></p>}
-          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map((f) => name(f)).join(lang === 'ar' ? '، ' : ', ')}</p>}
+          {missing && missing.buildings.length + missing.floors.length + missing.types.length > 0 && <MissingItems key={`missing ${preview.token}`} items={missing} url={url} done={() => {
+            types.reload()
+            void check(file)
+          }} />}
           <div className="import-run">
             {preview.problems > 0 ? <p className="note">{a.fixProblems}</p>
               : total === 0 ? <p className="note">{a.nothingToImport}</p>
               : <button className="button" disabled={busy} onClick={() => void run()}>{a.importNow(number(total))}</button>}
           </div>
-          <div className="segments" role="group" aria-label={a.previewTitle}>
-            {tabs.map(([k, n]) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{a.rowKinds[k]} ({number(n)})</button>)}
-          </div>
-          {rows.length > 0 && (
-            <div className="table">
-              <table>
-                <thead><tr><th>{a.unit}</th><th>{a.excelRow}</th><th>{kind === 'problem' ? a.whatToFix : a.details}</th></tr></thead>
-                <tbody>
-                  {rows.slice(0, shownRows).map((r) => (
-                    <tr key={r.row}>
-                      <td><bdi><strong>{[r.building, r.number].filter(Boolean).join(' / ') || '–'}</strong></bdi></td>
-                      <td>{number(r.row)}</td>
-                      <td className="wrap">
-                        {r.errors.map((e) => (
-                          <div key={e.field + e.planId + e.code}><strong>{name(e.field, e.planId)}:</strong> {a.rowErrors[e.code] ?? a.errors.invalid}{e.value && <> (<bdi>{e.value}</bdi>)</>}</div>
-                        ))}
-                        {r.kind === 'changed' && r.changes.map((c) => (
-                          <div key={c.field + c.planId}>{name(c.field, c.planId)}: <bdi>{show(c.field, c.from)}</bdi> <span className="arrow" aria-hidden="true">{'→'}</span> <strong><bdi>{show(c.field, c.to)}</bdi></strong></div>
-                        ))}
-                        {r.kind === 'added' && r.changes.map((c) => <span className="fact" key={c.field + c.planId}><span className="muted">{name(c.field, c.planId)}</span> <bdi>{show(c.field, c.to)}</bdi></span>)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {rows.length > shownRows && <p className="muted">{a.showingRows(number(shownRows), number(rows.length))}</p>}
+          <PreviewRows key={preview.token} preview={preview} project={p} types={types.data} />
         </section>
       )}
+      {headings && file && <HeadingsDialog headings={headings} project={p} url={url} close={() => setHeadings(null)} done={() => {
+        setHeadings(null)
+        void check(file)
+      }} />}
     </>
   )
 }

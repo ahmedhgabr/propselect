@@ -14,7 +14,7 @@ namespace PropSelect.Infrastructure.Crm;
 /// The address comes from a customer, so answers are limited in size, redirects are refused, and
 /// <see cref="PublicNetworkOnly"/> keeps requests away from our own network.
 /// </summary>
-internal sealed partial class OdooCrm : ICrm, IDisposable
+internal sealed partial class OdooCrm : ICrm, IUnitRecords, IDisposable
 {
     private const int OldestVersion = 14, FirstJson2Version = 19;
 
@@ -95,6 +95,77 @@ internal sealed partial class OdooCrm : ICrm, IDisposable
         if (Get(result, "ids") is { ValueKind: JsonValueKind.Array } ids && ids.GetArrayLength() == 1 && ids[0].TryGetInt32(out var id)) return id;
         var reason = Get(result, "messages") is { ValueKind: JsonValueKind.Array } messages && messages.GetArrayLength() > 0 ? Text(messages[0], "message") : null;
         throw new CrmException(CrmFailure.Rejected, "rejected", reason);
+    }
+
+    public async Task<IReadOnlyList<SourceModel>> ListModelsAsync(CrmAccess access, CancellationToken ct)
+    {
+        var models = await RecordsAsync(access, "ir.model", new() { ["domain"] = new object[] { new object[] { "transient", "=", false } }, ["fields"] = new[] { "model", "name" }, ["order"] = "model" }, ct);
+        return [.. models.EnumerateArray().Select(m => new SourceModel(Text(m, "model") ?? "", Text(m, "name") ?? "")).Where(m => m.Name.Length > 0)];
+    }
+
+    public async Task<IReadOnlyList<SourceField>> ListFieldsAsync(CrmAccess access, string model, CancellationToken ct)
+    {
+        var fields = await ModelAsync(() => CallAsync(access, model, "fields_get", [], new() { ["attributes"] = new[] { "string", "type", "selection" } }, ct));
+        if (fields.ValueKind != JsonValueKind.Object) throw new CrmException(CrmFailure.Unavailable, "unexpected");
+        return [.. fields.EnumerateObject().Select(f => new SourceField(f.Name, Text(f.Value, "string") ?? f.Name, Text(f.Value, "type") ?? "",
+                Get(f.Value, "selection") is { ValueKind: JsonValueKind.Array } choices ? [.. choices.EnumerateArray().Select(c => new SourceValue(Plain(c[0]), Plain(c[1])))] : []))
+            .Where(f => ReadableTypes.Contains(f.Type)).OrderBy(f => f.Label, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, RecordValue>>> ReadAsync(CrmAccess access, string model, IReadOnlyCollection<SourceField> fields, (SourceField Field, string Value)? filter, int max, CancellationToken ct)
+    {
+        object[] domain = filter is not { } f ? [] : [new object[] { f.Field.Name, "=", f.Field.Type switch
+        {
+            "many2one" or "integer" when long.TryParse(f.Value, out var id) => id,
+            "boolean" => f.Value == "true",
+            _ => f.Value,
+        } }];
+        var types = fields.ToDictionary(x => x.Name);
+        var rows = new List<IReadOnlyDictionary<string, RecordValue>>();
+        while (true)
+        {
+            var page = await RecordsAsync(access, model, new() { ["domain"] = domain, ["fields"] = types.Keys.ToArray(), ["limit"] = PageSize, ["offset"] = rows.Count, ["order"] = "id" }, ct);
+            foreach (var record in page.EnumerateArray())
+                rows.Add(types.Values.Select(t => (t.Name, Value: Read(t, Get(record, t.Name)))).Where(x => x.Value is not null).ToDictionary(x => x.Name, x => x.Value!));
+            if (rows.Count > max) throw new CrmException(CrmFailure.Rejected, "tooManyRecords");
+            if (page.GetArrayLength() < PageSize || rows.Count >= MostRecords) return rows;
+        }
+    }
+
+    private const int PageSize = 500, MostRecords = 20_000;
+
+    /// <summary>Pictures, and lists of other records, say nothing about one unit.</summary>
+    private static readonly HashSet<string> ReadableTypes = ["char", "text", "selection", "many2one", "integer", "float", "monetary", "boolean"];
+
+    /// <summary>Odoo writes false for anything empty, and [7, "Block A"] for a linked record.</summary>
+    private static RecordValue? Read(SourceField field, JsonElement? value) => value switch
+    {
+        { ValueKind: JsonValueKind.Number } n => new(Plain(n), Plain(n), n.TryGetDecimal(out var number) ? number : null),
+        { ValueKind: JsonValueKind.String } s when s.GetString()!.Trim() is { Length: > 0 } text => new(text, field.Options.FirstOrDefault(o => o.Value == text)?.Label ?? text, null),
+        { ValueKind: JsonValueKind.Array } link when link.GetArrayLength() == 2 => new(Plain(link[0]), Plain(link[1]), null),
+        { ValueKind: JsonValueKind.True } => new("true", "true", null),
+        { ValueKind: JsonValueKind.False } when field.Type == "boolean" => new("false", "false", null),
+        _ => null,
+    };
+
+    private static string Plain(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+
+    private async Task<JsonElement> RecordsAsync(CrmAccess access, string model, Dictionary<string, object> named, CancellationToken ct)
+    {
+        var records = await ModelAsync(() => CallAsync(access, model, "search_read", [], named, ct));
+        return records.ValueKind == JsonValueKind.Array ? records : throw new CrmException(CrmFailure.Unavailable, "unexpected");
+    }
+
+    private static async Task<JsonElement> ModelAsync(Func<Task<JsonElement>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (CrmException e) when (e.Code is "noCrm" or "noAccess")
+        {
+            throw new CrmException(CrmFailure.Access, e.Code == "noCrm" ? "noModel" : "noModelAccess");
+        }
     }
 
     private Task<JsonElement> CallAsync(CrmAccess access, string model, string method, object[] args, Dictionary<string, object> named, CancellationToken ct) =>

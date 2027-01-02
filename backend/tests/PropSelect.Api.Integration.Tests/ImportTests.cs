@@ -29,6 +29,53 @@ public class ImportTests(ApiFixture api)
         return Save(book);
     }
 
+    [Fact]
+    public async Task A_developers_own_headings_are_matched_once()
+    {
+        var (w, x) = await NewAsync();
+        byte[] Own(decimal price) => Sheet(["Sales list"], ["Blk", "Apt ref", "Cash value", "Price", "Agent"], ["B1", "101", price, 5, "Sam"]);
+        Assert.Equal("noColumns", await FileErrorAsync(await PostAsync(w, x.Project, Own(2_000_000))));
+        var headings = (await (await w.Http.PostAsync($"{w.Root}/projects/{x.Project}/import/headings", new MultipartFormDataContent { { new ByteArrayContent(Own(2_000_000)), "file", "u.xlsx" } })).Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        Assert.Equal(["Blk|B1|", "Apt ref|101|", "Cash value|2000000|", "Price|5|price", "Agent|Sam|"], headings.Select(h => $"{h.GetProperty("text")}|{h.GetProperty("sample").GetString()!.Replace(",", "")}|{h.GetProperty("field")}"));
+
+        Task<HttpStatusCode> MatchAsync(params (string Key, string? Field)[] m) => w.StatusAsync("PUT", $"/projects/{x.Project}/import/headings", new { headings = m.Select(h => new { key = h.Key, field = h.Field }) });
+        Assert.Equal(HttpStatusCode.BadRequest, await MatchAsync(("blk", "building")));
+        Assert.Equal(HttpStatusCode.BadRequest, await MatchAsync(("blk", "building"), ("apt ref", "number"), ("agent", "number")));
+        Assert.Equal(HttpStatusCode.OK, await MatchAsync(("blk", "building"), ("apt ref", "number"), ("cash value", "price")));
+        // The chosen column counts more than one we would recognise by its name.
+        var p = await PreviewAsync(w, x.Project, Own(2_000_000));
+        AssertCounts(p, 0, 1, 0, 0);
+        Assert.Equal("2000000", p.GetProperty("rows")[0].GetProperty("changes")[0].GetProperty("to").GetString());
+        Assert.Equal(["Price", "Agent"], p.GetProperty("ignoredColumns").EnumerateArray().Select(c => c.GetString()));
+        AssertCounts(await PreviewAsync(w, x.Project, Sheet(["Building", "Unit", "Price"], ["B1", "101", 3])), 0, 1, 0, 0); // Files we know still work.
+    }
+
+    [Fact]
+    public async Task Missing_buildings_floors_and_types_are_created_after_confirming()
+    {
+        var (w, x) = await NewAsync();
+        var file = Sheet(Header,
+            ["Block 7", "1", 0, "Duplex", 90, 2, 1, 5, "Available"], ["block 7", "2", 2, "Flat", 90, 2, 1, 5, "Available"],
+            ["B1", "401", 4, "دوبلكس", 90, 2, 1, 5, "Available"], ["Villa 3", "V3", null, "Flat", 90, 2, 1, 5, "Available"]);
+        var missing = (await PreviewAsync(w, x.Project, file)).GetProperty("missing");
+        Assert.Equal("""{"buildings":[{"name":"Block 7","lowestFloor":0,"highestFloor":2},{"name":"Villa 3","lowestFloor":null,"highestFloor":null}],"floors":[{"buildingId":"B1","code":"B1","floors":[4]}],"types":["Duplex","دوبلكس"]}""",
+            missing.GetRawText().Replace(x.Building.ToString(), "B1"));
+        (await w.SendAsync("POST", $"/projects/{x.Project}/import/missing", new { buildings = missing.GetProperty("buildings"), floors = missing.GetProperty("floors"), types = new object[] { new { name = "Duplex", other = "دوبلكس كبير" }, new { name = "دوبلكس" } } })).EnsureSuccessStatusCode();
+        var p = await PreviewAsync(w, x.Project, file);
+        AssertCounts(p, 4, 0, 0, 0, 1);
+        Assert.Equal("B1 · 101", p.GetProperty("notListed")[0].GetString());
+        (await PostAsync(w, x.Project, file, Token(p))).EnsureSuccessStatusCode();
+        var buildings = (await w.GetAsync($"/projects/{x.Project}")).GetProperty("buildings").EnumerateArray().Select(b => $"{b.GetProperty("code")} {b.GetProperty("lowestFloor")} {b.GetProperty("highestFloor")}");
+        Assert.Equal(["B1 0 4", "Block-7 0 2", "Villa-3  "], buildings);
+
+        // Someone who may only change prices is not offered it, and can't do it.
+        var seller = await w.JoinAsync(api, "salesManager");
+        var member = (await w.GetAsync("/team")).GetProperty("members").EnumerateArray().Single(m => m.GetProperty("role").GetString() == "salesManager").GetProperty("id").GetGuid();
+        (await w.SendAsync("PUT", $"/team/members/{member}/access", new { role = "salesManager", importAccess = "offers" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, await seller.StatusAsync("POST", $"/projects/{x.Project}/import/missing", new { types = new[] { new { name = "X" } } }));
+        Assert.Empty((await PreviewAsync(seller, x.Project, Sheet(Header, ["New", "1", 0, "New", 90, 2, 1, 5, "Available"]))).GetProperty("missing").GetProperty("buildings").EnumerateArray());
+    }
+
     private static async Task<HttpResponseMessage> PostAsync(Workspace w, Guid project, byte[] file, string? token = null)
     {
         var form = new MultipartFormDataContent { { new ByteArrayContent(file), "file", "units.xlsx" } };

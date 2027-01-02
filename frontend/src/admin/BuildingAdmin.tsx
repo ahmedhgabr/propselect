@@ -12,7 +12,7 @@ import { useFormDialog } from './useFormDialog.tsx'
 
 export function BuildingAdmin() {
   const { id } = useParams()
-  const { a, t, text, money, number, date, floorName } = useAdmin()
+  const { a, t, lang, text, money, number, date, floorName } = useAdmin()
   const w = useWorkspace()
   const load = useLoad<BuildingInventory>(`${w.api}/buildings/${id}`)
   const form = useFormDialog(load.reload)
@@ -32,7 +32,12 @@ export function BuildingAdmin() {
     return type ? text(type.name) : ''
   }
 
-  const offerFields = (u?: UnitItem): Field[] => [
+  // Odoo's own fields can't be edited here. A new unit starts with values from here all the same.
+  const managed = (name: string) => (name === 'price' ? b.managed.price : name === 'status' ? b.managed.status : b.managed.plans.includes(name.slice('plan.'.length)))
+  const managedNames = [...(b.managed.price ? [a.price] : []), ...(b.managed.status ? [a.status] : []), ...b.pricedPlans.filter((p) => b.managed.plans.includes(p.id)).map((p) => a.planPrice(t.planTitle(p.downPaymentPercent, p.years)))]
+  const allManaged = b.managed.price && b.managed.status && b.pricedPlans.every((p) => b.managed.plans.includes(p.id))
+  const offerFields = (u?: UnitItem) => everyOffer(u).filter((f) => !u || !managed(f.name))
+  const everyOffer = (u?: UnitItem): Field[] => [
     { name: 'price', label: `${a.price} (${b.currency})`, type: 'number', value: u?.price, min: 0, hint: a.priceHint },
     ...b.pricedPlans.map((p, i): Field => ({ name: `plan.${p.id}`, label: a.planPrice(t.planTitle(p.downPaymentPercent, p.years)), type: 'number', value: u?.planPrices[p.id], min: 0, hint: i === b.pricedPlans.length - 1 ? a.planPriceHint : undefined })),
     { name: 'status', label: a.status, type: 'select', value: u?.status ?? 'available', options: statuses.map((s) => ({ value: s, label: a.unitStatus[s] })) },
@@ -51,12 +56,15 @@ export function BuildingAdmin() {
   ]
   // A select gives text, while the server expects the floor as a number.
   const withFloor = (v: Record<string, unknown>) => ({ ...v, floor: v.floor == null ? null : Number(v.floor) })
-  const withPlans = (v: Values) => ({ ...v, planPrices: b.pricedPlans.map((p) => ({ planId: p.id, price: v[`plan.${p.id}`] })) })
+  const withPlans = (v: Values, u?: UnitItem) => ({
+    ...v, ...(u && b.managed.price && { price: u.price }), ...(u && b.managed.status && { status: u.status }),
+    planPrices: b.pricedPlans.map((p) => ({ planId: p.id, price: u && managed(`plan.${p.id}`) ? (u.planPrices[p.id] ?? null) : v[`plan.${p.id}`] })),
+  })
 
   const edit = (u: UnitItem) =>
     form.open(manage
-      ? { title: a.editUnit(u.number), fields: unitFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}`, { ...withFloor(withPlans(v)), version: u.version }) }
-      : { title: a.editUnit(u.number), fields: offerFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}/offer`, { ...withPlans(v), version: u.version }) })
+      ? { title: a.editUnit(u.number), fields: unitFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}`, { ...withFloor(withPlans(v, u)), version: u.version }) }
+      : { title: a.editUnit(u.number), fields: offerFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}/offer`, { ...withPlans(v, u), version: u.version }) })
 
   const waiting = (u: UnitItem) => (pending[u.id]?.version === u.version ? pending[u.id].status : null)
   async function changeStatus(u: UnitItem, status: Status) {
@@ -87,6 +95,7 @@ export function BuildingAdmin() {
         {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(withPlans(v))) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && b.unitTypes.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/projects/${b.projectId}#unit-types`}>{a.goTypes}</Link></p>}
+      {managedNames.length > 0 && <p className="note">{a.managedNote} {managedNames.join(lang === 'ar' ? '، ' : ', ')}.</p>}
       {b.units.length > 0 && (
         <div className="unit-filters">
           <div className="field"><label htmlFor="find-unit">{a.findUnit}</label><input id="find-unit" type="search" dir="ltr" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} /></div>
@@ -117,14 +126,14 @@ export function BuildingAdmin() {
                   <td role="cell" data-label={a.area}>{number(u.area)}</td>
                   <td role="cell" data-label={a.bedrooms}>{number(u.bedrooms)}</td>
                   <td role="cell" className="unit-price">{u.price === null ? <span className="muted">{a.onRequest}</span> : money(u.price, b.currency)}</td>
-                  <td role="cell" className="unit-status">{offer ? (
+                  <td role="cell" className="unit-status">{offer && !b.managed.status ? (
                     <select className={`status ${waiting(u) ?? u.status}`} aria-label={a.statusOf(u.number)} value={waiting(u) ?? u.status} disabled={!!waiting(u)} onChange={(e) => void changeStatus(u, e.target.value as Status)}>
                       {statuses.map((s) => <option key={s} value={s}>{a.unitStatus[s]}</option>)}
                     </select>
                   ) : <span className={`tag ${u.status}`}>{a.unitStatus[u.status]}</span>}
                     {offer && u.status === 'reserved' && !waiting(u) && <button className="link held" onClick={() => form.open(reserve({ ...u, unitId: u.id }))}>{u.reservation ? a.heldBy(u.reservation.holderName, date(u.reservation.endsOn)) : a.setHolder}<span className="hidden"> {u.number}</span></button>}</td>
                   {offer && <td role="cell" className="row-actions">
-                    <button className="link" onClick={() => edit(u)}>{a.edit}<span className="hidden"> {u.number}</span></button>
+                    {(manage || !allManaged) && <button className="link" onClick={() => edit(u)}>{a.edit}<span className="hidden"> {u.number}</span></button>}
                     {manage && <button className="link danger" onClick={() => form.open({ title: a.deleteUnit(u.number), fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/units/${u.id}`) })}>{a.delete}<span className="hidden"> {u.number}</span></button>}
                   </td>}
                 </tr>

@@ -38,7 +38,7 @@ export function ReservationsAdmin() {
                 <span><strong>{x.buildingCode} · {x.number}</strong> <span className="muted">{text(x.projectName)}</span>{x.note && <span className="change" dir="auto">{x.note}</span>}{x.status !== 'available' && <span className="change warn">{a.unitIs(a.unitStatus[x.status])}</span>}</span>
                 <span className="muted">{a.askBy(x.brokerName, dateTime(x.createdAt))}</span>
                 <span className="row-actions">
-                  {x.status === 'available' && <button className="link" onClick={() => form.open(reserve({ ...x, reservation: null }, x.id))}>{a.approve}<span className="hidden"> {x.number}, {x.brokerName}</span></button>}
+                  {(x.status === 'available' || (x.status === 'reserved' && !d.units.some((u) => u.unitId === x.unitId && u.reservation))) && <button className="link" onClick={() => form.open(reserve({ ...x, reservation: null }, x.id))}>{a.approve}<span className="hidden"> {x.number}, {x.brokerName}</span></button>}
                   <button className="link" onClick={() => form.open({ title: a.declineAsk(x.number, x.brokerName), text: a.declineText, fields: [], submitLabel: a.decline, submit: () => send('POST', `${w.api}/reservations/asks/${x.id}/decline`) })}>{a.decline}<span className="hidden"> {x.number}, {x.brokerName}</span></button>
                 </span>
               </li>

@@ -21,6 +21,11 @@ public sealed class TenantContext : ITenantContext
     /// <summary>Call only after the membership has been read from the database.</summary>
     public void Enter(Membership membership) =>
         (TenantId, UserId, Role, ImportAccess) = (membership.TenantId, membership.UserId, membership.Role, membership.EffectiveImportAccess);
+
+    /// <summary>For background work on one workspace. It may change prices and statuses, like a sales manager, and nothing else.</summary>
+    /// <param name="userId">Who set it up, if the change history should name them.</param>
+    public void EnterInBackground(Guid tenantId, Guid? userId) =>
+        (TenantId, UserId, Role, ImportAccess) = (tenantId, userId, MemberRole.SalesManager, ImportAccess.Offers);
 }
 
 public static class TenantContextExtensions

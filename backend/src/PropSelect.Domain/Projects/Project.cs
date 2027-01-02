@@ -37,10 +37,14 @@ public sealed class Project : IAudited
     /// <summary>Where the project is on an online map, over https.</summary>
     public string? MapUrl { get; private set; }
     public IReadOnlyList<NearbyPlace> Nearby { get; private set; } = [];
+    /// <summary>How the developer's own unit lists name their columns.</summary>
+    public IReadOnlyList<SheetHeading> SheetHeadings { get; private set; } = [];
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public byte[] RowVersion { get; private set; } = [];
 
     public string AuditLabel => Code;
+    public IReadOnlySet<string> HiddenFromHistory => Hidden;
+    private static readonly HashSet<string> Hidden = [nameof(SheetHeadings)];
 
     public void Update(string code, string slug, LocalizedText name, LocalizedText location, string currencyCode, bool showPrices)
     {
@@ -77,6 +81,8 @@ public sealed class Project : IAudited
         MapUrl = string.IsNullOrWhiteSpace(mapUrl) ? null : Guard.Text(mapUrl, "Map address", MaxMapUrl);
         Nearby = [.. nearby];
     }
+
+    public void MatchHeadings(IReadOnlyList<SheetHeading> headings) => SheetHeadings = [.. headings];
 
     /// <summary>"Zone 91", as part of an address. Nothing if the project or the building has no zones.</summary>
     public LocalizedText? ZoneName(string? zone) => ZoneName(ZoneWordEn, ZoneWordAr, zone);

@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
 using PropSelect.Application.Inventory;
 using PropSelect.Domain.Buildings;
+using PropSelect.Domain.Common;
+using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Imports;
 
@@ -21,12 +24,25 @@ public sealed record PreviewRow(int Row, RowKind Kind, string Building, string N
 
 /// <param name="Token">Identifies exactly this outcome. Importing needs it back.</param>
 /// <param name="RestrictedColumns">Left out because the person may only change prices and availability.</param>
+/// <param name="ManagedColumns">Left out for existing units because Odoo is in charge of them.</param>
 /// <param name="Rows">Unchanged rows are only counted.</param>
 /// <param name="NotInFile">Units of the project the file does not mention. They are left as they are.</param>
+/// <param name="Missing">What would have to exist first. Empty for people who can't add units.</param>
 /// <param name="Released">Units that someone holds now and that this file frees or sells.</param>
 public sealed record ImportPreview(
     string Token, int Added, int Changed, int Unchanged, int Problems, int NotInFile, int Released,
-    IReadOnlyList<UnitField> Columns, IReadOnlyList<string> IgnoredColumns, IReadOnlyList<UnitField> RestrictedColumns, IReadOnlyList<PreviewRow> Rows);
+    IReadOnlyList<UnitField> Columns, IReadOnlyList<string> IgnoredColumns, IReadOnlyList<UnitField> RestrictedColumns, IReadOnlyList<UnitField> ManagedColumns, IReadOnlyList<PreviewRow> Rows, MissingItems Missing, IReadOnlyList<string> NotListed);
+
+/// <param name="LowestFloor">Empty for a villa.</param>
+public sealed record MissingBuilding(string? Name, int? LowestFloor, int? HighestFloor);
+public sealed record MissingFloors(Guid BuildingId, string Code, IReadOnlyList<int> Floors);
+public sealed record MissingItems(IReadOnlyList<MissingBuilding> Buildings, IReadOnlyList<MissingFloors> Floors, IReadOnlyList<string> Types);
+
+/// <param name="Other">The name in the other language. Empty uses the same one.</param>
+public sealed record MissingType(string? Name, string? Other);
+public sealed record CreateMissingInput(IReadOnlyList<MissingBuilding>? Buildings, IReadOnlyList<MissingFloors>? Floors, IReadOnlyList<MissingType>? Types);
+public sealed record HeadingInput(string? Key, UnitField? Field, Guid? PlanId);
+public sealed record HeadingsInput(IReadOnlyList<HeadingInput>? Headings);
 
 public sealed record ImportResult(int Added, int Changed);
 public sealed record UnitFile(string FileName, byte[] Content);
@@ -39,25 +55,36 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 {
     public const int MaxRows = 5000;
 
-    private sealed record Plan(ImportPreview Preview, IReadOnlyList<Action<DateTime>> Apply);
+    /// <param name="Headings">Empty for a file, which uses what the project's people said about their own headings.</param>
+    internal sealed record UnitList(IReadOnlyList<IReadOnlyList<SheetRow>> Sheets, IReadOnlyList<SheetHeading>? Headings = null);
+
+    internal sealed record Plan(ImportPreview Preview, IReadOnlyList<Action<DateTime>> Apply);
+
+    private UnitList Open(Stream file) => new(spreadsheets.Read(file, MaxRows + 20));
 
     public async Task<ImportPreview> PreviewAsync(Guid projectId, Stream file, CancellationToken ct)
     {
         var (tenantId, access) = context.DemandImport();
-        return (await PlanAsync(tenantId, access, projectId, file, ct)).Preview;
+        return (await PlanAsync(tenantId, access, projectId, Open(file), ct)).Preview;
     }
 
     public async Task<ImportResult> ImportAsync(Guid projectId, Stream file, string fileName, string? token, CancellationToken ct)
     {
         var (tenantId, access) = context.DemandImport();
-        var (preview, apply) = await PlanAsync(tenantId, access, projectId, file, ct);
-        if (token != preview.Token) throw new ConflictException("previewOutdated");
-        if (preview.Problems > 0) throw new ConflictException("importProblems");
-        if (apply.Count == 0) return new(0, 0);
+        var plan = await PlanAsync(tenantId, access, projectId, Open(file), ct);
+        if (token != plan.Preview.Token) throw new ConflictException("previewOutdated");
+        if (plan.Preview.Problems > 0) throw new ConflictException("importProblems");
+        return await ApplyAsync(plan, projectId, fileName, ct);
+    }
+
+    /// <summary>Saves every row of the plan that has no problem, with anything else waiting to be saved.</summary>
+    internal async Task<ImportResult> ApplyAsync(Plan plan, Guid projectId, string from, CancellationToken ct)
+    {
+        var (preview, apply) = plan;
 
         var now = clock.GetUtcNow().UtcDateTime;
         foreach (var change in apply) change(now);
-        db.AddHistoryNote("Import", projectId, UnitSheet.Shorten(fileName),
+        if (apply.Count > 0) db.AddHistoryNote("Import", projectId, UnitSheet.Shorten(from),
             new() { ["Added"] = [null, preview.Added.ToString(CultureInfo.InvariantCulture)], ["Changed"] = [null, preview.Changed.ToString(CultureInfo.InvariantCulture)] });
         try
         {
@@ -70,6 +97,92 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         }
         return new(preview.Added, preview.Changed);
     }
+
+    /// <summary>What we make of a file's columns, so that the person can correct it.</summary>
+    public async Task<IReadOnlyList<HeadingView>> ReadHeadingsAsync(Guid projectId, Stream file, CancellationToken ct)
+    {
+        context.DemandImport();
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
+        return UnitSheet.ListHeadings(Open(file).Sheets, ZoneWords(project), await db.PricedPlansAsync(projectId, ct), project.SheetHeadings);
+    }
+
+    /// <summary>Remembers what the columns of the developer's own file mean, for this file and the next ones.</summary>
+    public async Task MatchHeadingsAsync(Guid projectId, HeadingsInput input, CancellationToken ct)
+    {
+        context.DemandImport();
+        var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
+        var plans = await db.PricedPlansAsync(projectId, ct);
+        var headings = input.Headings ?? [];
+        var used = headings.Where(h => h.Field is not null).ToList();
+        new Check()
+            .That("headings", headings.Count is > 0 and <= UnitSheet.MaxHeadings && headings.All(h => h.Key is { Length: > 0 and <= 200 } && UnitSheet.Normalize(h.Key) == h.Key) && headings.DistinctBy(h => h.Key).Count() == headings.Count)
+            .That("headings", used.All(h => Enum.IsDefined(h.Field!.Value) && h.Field == UnitField.PlanPrice == plans.Any(p => p.Id == h.PlanId)))
+            .That("headings", used.DistinctBy(h => (h.Field, h.PlanId)).Count() == used.Count, "headingTwice")
+            .That("headings", used.Any(h => h.Field == UnitField.Building) && used.Any(h => h.Field == UnitField.Number), "headingNeeded")
+            .Throw();
+        project.MatchHeadings([.. headings.Select(h => new SheetHeading(h.Key!, h.Field?.ToString(), h.Field is null ? null : h.PlanId))]);
+        await db.SaveAsync(ct);
+    }
+
+    private const int MaxMissing = 200;
+
+    /// <summary>Adds the buildings, floors and types a file names, once a person has confirmed them. The units follow when the file is imported.</summary>
+    public async Task CreateMissingAsync(Guid projectId, CreateMissingInput input, CancellationToken ct)
+    {
+        var (tenantId, access) = context.DemandImport();
+        if (access != ImportAccess.Everything) throw new ForbiddenException();
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct)) throw new NotFoundException();
+        var (newBuildings, newFloors, newTypes) = (input.Buildings ?? [], input.Floors ?? [], input.Types ?? []);
+        static bool IsFloor(int? n) => n is >= InventoryService.LowestAllowedFloor and <= InventoryService.HighestAllowedFloor;
+        static bool IsName(string? n) => n?.Trim() is { Length: > 0 and <= LocalizedText.MaxLength } && UnitSheet.Normalize(n).Length > 0;
+        new Check()
+            .That("buildings", newBuildings.Count <= MaxMissing && newBuildings.All(b => IsName(b.Name) && (b.LowestFloor is null && b.HighestFloor is null || IsFloor(b.LowestFloor) && IsFloor(b.HighestFloor) && b.LowestFloor <= b.HighestFloor)))
+            .That("floors", newFloors.All(f => f.Floors is { Count: > 0 and <= 250 } && f.Floors.All(n => IsFloor(n))) && newFloors.DistinctBy(f => f.BuildingId).Count() == newFloors.Count)
+            .That("types", newTypes.Count <= MaxMissing && newTypes.All(t => IsName(t.Name) && (t.Other is null || IsName(t.Other))))
+            .Throw();
+
+        var buildings = await db.Buildings.Where(b => b.ProjectId == projectId).ToListAsync(ct);
+        var ids = newFloors.Select(f => f.BuildingId).ToList();
+        if (ids.Except(buildings.Select(b => b.Id)).Any()) throw new NotFoundException();
+        var codes = buildings.Select(b => b.Code.ToUpperInvariant()).ToHashSet();
+        var known = UnitSheet.ByName(buildings, b => b.Name, b => b.Code);
+        var order = buildings.Select(b => b.SortOrder).DefaultIfEmpty().Max();
+        foreach (var b in newBuildings.DistinctBy(b => UnitSheet.Normalize(b.Name!)))
+        {
+            var name = b.Name!.Trim();
+            if (known.Contains(UnitSheet.Normalize(name))) continue; // Someone added it meanwhile.
+            var building = new Building(tenantId, projectId, FreeCode(name, codes), new(name, name), ++order);
+            db.Buildings.Add(building);
+            if (b is { LowestFloor: { } low, HighestFloor: { } high })
+                foreach (var n in Enumerable.Range(low, high - low + 1)) db.Floors.Add(new(tenantId, building.Id, n));
+        }
+        var floors = await db.Floors.Where(f => ids.Contains(f.BuildingId)).Select(f => new { f.BuildingId, f.Number }).ToListAsync(ct);
+        foreach (var x in newFloors)
+        {
+            // Without gaps, because a building's floors are a range everywhere else.
+            var own = floors.Where(f => f.BuildingId == x.BuildingId).Select(f => f.Number).ToList();
+            var (low, high) = (own.Concat(x.Floors).Min(), own.Concat(x.Floors).Max());
+            foreach (var n in Enumerable.Range(low, high - low + 1).Except(own)) db.Floors.Add(new(tenantId, x.BuildingId, n));
+        }
+        var types = UnitSheet.ByName(await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).ToListAsync(ct), t => t.Name, _ => null);
+        foreach (var t in newTypes.DistinctBy(t => UnitSheet.Normalize(t.Name!)).Where(t => !types.Contains(UnitSheet.Normalize(t.Name!))))
+        {
+            var (name, other) = (t.Name!.Trim(), t.Other?.Trim() ?? t.Name!.Trim());
+            db.UnitTypes.Add(new(tenantId, projectId, UnitSheet.IsArabic(name) ? new(other, name) : new(name, other), null));
+        }
+        await db.SaveAsync(ct);
+    }
+
+    /// <summary>"Block 7" becomes Block-7. A name without Latin letters or digits gets a number.</summary>
+    private static string FreeCode(string name, HashSet<string> taken)
+    {
+        var start = string.Join('-', System.Text.RegularExpressions.Regex.Split(UnitSheet.WesternDigits(name), "[^A-Za-z0-9]+").Where(x => x.Length > 0));
+        start = start.Length == 0 ? "B" : start[..Math.Min(start.Length, 34)].TrimEnd('-');
+        for (var i = start == "B" ? 1 : 0; ; i++)
+            if ((i == 0 ? start : $"{start}-{i}") is var code && taken.Add(code.ToUpperInvariant())) return code;
+    }
+
+    private static IReadOnlyList<string> ZoneWords(Project project) => [.. new[] { project.ZoneWordEn, project.ZoneWordAr }.OfType<string>()];
 
     /// <summary>The current units, in the layout that can be edited and imported again.</summary>
     public async Task<UnitFile> ExportAsync(Guid projectId, bool arabic, CancellationToken ct)
@@ -109,12 +222,15 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         return new($"{project.Code}-units.xlsx", spreadsheets.Write([new(arabic ? "الوحدات" : "Units", rows), new(arabic ? "القيم المقبولة" : "Accepted values", lists)], arabic));
     }
 
-    private async Task<Plan> PlanAsync(Guid tenantId, ImportAccess access, Guid projectId, Stream file, CancellationToken ct)
+    internal async Task<Plan> PlanAsync(Guid tenantId, ImportAccess access, Guid projectId, UnitList list, CancellationToken ct)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
         var offersOnly = access != ImportAccess.Everything;
         var plans = (await db.PricedPlansAsync(projectId, ct)).ToDictionary(p => p.Id);
-        var (found, planColumns, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20), [.. new[] { project.ZoneWordEn, project.ZoneWordAr }.OfType<string>()], [.. plans.Values]);
+        var (found, planColumns, ignored, rows) = UnitSheet.FindTable(list.Sheets, ZoneWords(project), [.. plans.Values], list.Headings ?? project.SheetHeadings);
+        // A list from Odoo itself may of course change what Odoo is in charge of.
+        var managed = list.Headings is null ? await db.ManagedFieldsAsync(projectId, ct) : ManagedFields.None;
+        bool IsManaged(UnitField f) => f == UnitField.Price && managed.Price || f == UnitField.Status && managed.Status;
         if (project.ZoneWordEn is null && found.ContainsKey(UnitField.Zone))
         {
             found = found.Where(c => c.Key != UnitField.Zone).ToDictionary();
@@ -179,7 +295,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             }
 
             // An existing unit keeps the value of any column the file leaves out. A new unit needs them all.
-            bool Given(UnitField f) => columns.ContainsKey(f) || (unit is null && !offersOnly);
+            bool Given(UnitField f) => unit is null ? columns.ContainsKey(f) || !offersOnly : columns.ContainsKey(f) && !IsManaged(f);
 
             var floorId = unit?.FloorId;
             if (building is not null && Given(UnitField.Floor))
@@ -214,6 +330,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             var ownPrices = new Dictionary<Guid, decimal?>();
             foreach (var (plan, column) in planColumns)
             {
+                if (unit is not null && managed.Plans.Contains(plan)) continue;
                 var cell = column < row.Cells.Count ? row.Cells[column] : new("", null, false);
                 if (cell.IsBlank) ownPrices[plan] = null;
                 else
@@ -303,7 +420,25 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         int Count(RowKind kind) => results.Count(r => r.Kind == kind);
         var token = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { projectId, results, versions, unchanged })));
         return new(new(token, Count(RowKind.Added), Count(RowKind.Changed), unchanged, Count(RowKind.Problem),
-            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), released, [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
+            NotInFile().Count(), released, [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()],
+            [.. columns.Keys.Where(IsManaged).Order(), .. planColumns.Keys.Where(managed.Plans.Contains).Select(_ => UnitField.PlanPrice).Take(1)], results,
+            offersOnly ? new([], [], []) : FindMissing(), [.. NotInFile().Take(FeedReport.Shown).Select(u => $"{buildings.Find(b => b.Id == u.BuildingId)!.Code} · {u.Number}")]), apply);
+
+        IEnumerable<Unit> NotInFile() => units.Where(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant())));
+
+        MissingItems FindMissing()
+        {
+            var asked = rows.Select(r => (Building: Text(r, UnitField.Building), Floor: columns.TryGetValue(UnitField.Floor, out var c) && c < r.Cells.Count ? UnitSheet.ParseFloor(r.Cells[c]).Value : null, Type: Text(r, UnitField.Type))).ToList();
+            string Text(SheetRow r, UnitField f) => columns.TryGetValue(f, out var c) && c < r.Cells.Count && !r.Cells[c].IsBroken ? r.Cells[c].Text : "";
+            bool IsFloor(int? n) => n is >= InventoryService.LowestAllowedFloor and <= InventoryService.HighestAllowedFloor;
+            var byBuilding = asked.Where(x => x.Building.Length is > 0 and <= LocalizedText.MaxLength).GroupBy(x => UnitSheet.Normalize(x.Building)).Where(g => g.Key.Length > 0).ToList();
+            return new(
+                [.. byBuilding.Where(g => !buildingsByName.Contains(g.Key)).Take(MaxMissing).Select(g => new MissingBuilding(g.First().Building, g.Where(x => IsFloor(x.Floor)).Min(x => x.Floor), g.Where(x => IsFloor(x.Floor)).Max(x => x.Floor)))],
+                [.. byBuilding.Where(g => buildingsByName[g.Key].Take(2).Count() == 1).Select(g => (Building: buildingsByName[g.Key].First(), Floors: g.Select(x => x.Floor).Where(IsFloor).OfType<int>().Distinct().Order().ToList()))
+                    .Select(x => (x.Building, Floors: x.Floors.Except(floors[x.Building.Id].Select(f => f.Number)).ToList()))
+                    .Where(x => x.Floors.Count > 0 && (floors[x.Building.Id].Any() || units.All(u => u.BuildingId != x.Building.Id))).Select(x => new MissingFloors(x.Building.Id, x.Building.Code, x.Floors))],
+                [.. asked.Select(x => x.Type).Where(t => t.Length is > 0 and <= LocalizedText.MaxLength && UnitSheet.Normalize(t).Length > 0).DistinctBy(UnitSheet.Normalize).Where(t => !typesByName.Contains(UnitSheet.Normalize(t))).Take(MaxMissing)]);
+        }
     }
 
     private static (T? Value, string? Error) Match<T>(SheetCell cell, ILookup<string, T> byName, string unknown) where T : class

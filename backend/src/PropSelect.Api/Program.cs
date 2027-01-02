@@ -60,6 +60,8 @@ builder.Services.AddScoped<FloorLayoutService>();
 builder.Services.AddScoped<InquiryInbox>();
 builder.Services.AddScoped<TeamService>();
 builder.Services.AddScoped<CrmService>();
+builder.Services.AddScoped<UnitFeedService>();
+builder.Services.AddScoped<PriceChangeService>();
 builder.Services.AddScoped<PrivacyService>();
 builder.Services.AddScoped<BrandService>();
 

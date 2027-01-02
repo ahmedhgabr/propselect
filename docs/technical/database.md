@@ -47,6 +47,8 @@ erDiagram
   Units ||--o{ ReservationAsks : "is asked for in"
   Memberships ||--o{ ReservationAsks : asks
   Units ||--o{ InquiryUnits : "is on the list of"
+  Projects ||--o| UnitFeeds : "reads units through"
+  Projects ||--o{ PriceChanges : "has planned or past"
   Tenants ||--o| CrmConnections : "sends through"
   Inquiries ||--o| CrmDeliveries : "is sent as"
   Tenants ||--o| PrivacySettings : promises
@@ -72,11 +74,12 @@ erDiagram
 | Concurrent unit, project, masterplan and floor drawing edits are detected | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
+| One source of units in Odoo per project | Unique `ProjectId` in `UnitFeeds` |
 | CRM keys cannot be read from the database alone | Encrypted with keys kept outside it |
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
-`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, the units a buyer listed go with the inquiry, and a reservation goes with its unit. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type (`UnitTypes.Rooms`) and the places near a project (`Projects.Nearby`) are JSON, because they are only read and replaced as a whole.
+`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit, the units a buyer listed go with the inquiry, and a reservation goes with its unit. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type (`UnitTypes.Rooms`) and the places near a project (`Projects.Nearby`) are JSON, because they are only read and replaced as a whole. So are the matching and last report of a `UnitFeed`, the scope of a `PriceChange`, and a project's own Excel headings.
 
 `ProjectPhotos.Kind` is empty for photos from before labels existed. Buyers see them without one until the developer chooses it. Deleting a building or a unit type deletes its photos too, in the service.
 

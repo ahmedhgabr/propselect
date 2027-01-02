@@ -22,7 +22,7 @@ public class PilotTests(ApiFixture api)
 {
     private const string Account = "/api/v1/account";
 
-    private sealed class Outbox : IMailer
+    internal sealed class Outbox : IMailer
     {
         public ConcurrentQueue<Message> Sent { get; } = [];
         public bool Enabled => true;

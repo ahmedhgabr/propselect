@@ -27,6 +27,8 @@ public sealed class FakeOdoo : IAsyncDisposable
     public string? Refusal { get; set; }
     public int Loads;
     public ConcurrentDictionary<string, string[]> Leads { get; } = [];
+    /// <summary>Homes in a model of their own, as an Odoo made for a developer would have.</summary>
+    public List<Dictionary<string, object>> Homes { get; } = [];
     public string Url { get; }
 
     private FakeOdoo(bool json2)
@@ -106,6 +108,22 @@ public sealed class FakeOdoo : IAsyncDisposable
     {
         if (method is "has_access" or "check_access_rights") return MayCreateLeads;
         if (model == "crm.team") return new[] { new { id = 1, name = "Sales" }, new { id = 4, name = "New projects" } };
+        if (model == "ir.model") return new[] { new { id = 1, model = "x_home", name = "Home" } };
+        if ((model, method) == ("x_home", "fields_get"))
+            return new Dictionary<string, object>
+            {
+                ["x_block"] = new { type = "many2one", @string = "Block" }, ["x_name"] = new { type = "char", @string = "Name" }, ["x_kind"] = new { type = "char", @string = "Kind" },
+                ["x_floor"] = new { type = "integer", @string = "Floor" }, ["x_price"] = new { type = "monetary", @string = "List price" }, ["x_picture"] = new { type = "binary", @string = "Picture" },
+                ["x_state"] = new { type = "selection", @string = "State", selection = new[] { new[] { "free", "Free" }, new[] { "gone", "Gone" }, new[] { "held", "Reserved" } } },
+                ["x_site"] = new { type = "many2one", @string = "Site" }, ["x_area"] = new { type = "float", @string = "Area" }, ["x_rooms"] = new { type = "integer", @string = "Rooms" },
+            };
+        if ((model, method) == ("x_home", "search_read"))
+        {
+            var site = named.GetProperty("domain").EnumerateArray().Select(d => (int?)d[2].GetInt32()).SingleOrDefault();
+            var fields = named.GetProperty("fields").EnumerateArray().Select(f => f.GetString()!).ToList();
+            return Homes.Where(h => site is null || h["x_site"] is object[] s && s[0].Equals(site)).Skip(named.GetProperty("offset").GetInt32()).Take(named.GetProperty("limit").GetInt32())
+                .Select(h => fields.ToDictionary(f => f, f => h.GetValueOrDefault(f, false))).ToList();
+        }
         Assert.Equal(("crm.lead", "load"), (model, method));
         Assert.Equal(("update", true), (named.GetProperty("context").GetProperty("mode").GetString(), named.GetProperty("context").GetProperty("noupdate").GetBoolean()));
         Interlocked.Increment(ref Loads);

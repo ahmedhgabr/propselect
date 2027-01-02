@@ -18,10 +18,10 @@ public class WorkspaceIsolationTests(ApiFixture api)
         from e in api.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         where e.RoutePattern.RawText!.StartsWith("/api/v1/workspaces/")
         from m in e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
-        select (m, e.RoutePattern.RawText!.Replace("{workspace}", slug).Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{fileId:guid}", Guid.NewGuid().ToString()).Replace("{photoId:guid}", Guid.NewGuid().ToString()).Replace("{projectId:guid}", Guid.NewGuid().ToString()).Replace("{floor:int}", "1"));
+        select (m, e.RoutePattern.RawText!.Replace("{workspace}", slug).Replace("{id:guid}", Guid.NewGuid().ToString()).Replace("{fileId:guid}", Guid.NewGuid().ToString()).Replace("{photoId:guid}", Guid.NewGuid().ToString()).Replace("{projectId:guid}", Guid.NewGuid().ToString()).Replace("{floor:int}", "1").Replace("{model}", "x").Replace("{field}", "x"));
 
     private static Task<HttpResponseMessage> Send(HttpClient http, string method, string path) =>
-        http.SendAsync(new(new(method), path) { Content = path.Contains("/import") || path.EndsWith("/upload") || (path.EndsWith("/floor-plan") || path.EndsWith("/photos") || path.EndsWith("/photos/") || path.EndsWith("/logo")) && method == "POST" ? new MultipartFormDataContent { { new ByteArrayContent([1]), "file", "units.xlsx" } }
+        http.SendAsync(new(new(method), path) { Content = path.EndsWith("/import/") || path.EndsWith("/import/preview") || path.EndsWith("/import/headings") && method == "POST" || path.EndsWith("/upload") || (path.EndsWith("/floor-plan") || path.EndsWith("/photos") || path.EndsWith("/photos/") || path.EndsWith("/logo")) && method == "POST" ? new MultipartFormDataContent { { new ByteArrayContent([1]), "file", "units.xlsx" } }
             : method is "POST" or "PUT" ? JsonContent.Create(new { }) : null });
 
     [Fact]

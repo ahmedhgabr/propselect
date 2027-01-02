@@ -1,3 +1,4 @@
+using PropSelect.Domain.Crm;
 using PropSelect.Application.Masterplans;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Projects;
@@ -57,7 +58,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
 
         return new ProjectView(
             project.Slug, project.Name, project.Location, project.CurrencyCode, project.ShowPrices,
-            stats.Count == 0 ? null : stats.Values.Max(s => s.UpdatedAt),
+            stats.Count == 0 ? null : Later(stats.Values.Max(s => s.UpdatedAt), await LastReadAsync(project.Id, ct)),
             masterplan,
             [.. buildings.Select(b =>
             {
@@ -68,6 +69,12 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct), project.MapUrl, project.Nearby,
             link is not null && await db.BrokerSeesBuyersAsync(link, ct) ? link.Name : null);
     }
+
+    /// <summary>When Odoo is in charge, prices that didn't change are still as fresh as the last reading.</summary>
+    private Task<DateTime?> LastReadAsync(Guid projectId, CancellationToken ct) =>
+        db.AcrossTenants<UnitFeed>().Where(f => f.ProjectId == projectId && f.InCharge).Select(f => f.LastReadAt).SingleOrDefaultAsync(ct);
+
+    private static DateTime Later(DateTime changed, DateTime? read) => read > changed ? read.Value : changed;
 
     public Task CountPressAsync(string slug, string via, CancellationToken ct) =>
         db.AcrossTenants<SourceLink>().Where(l => l.Code == via && l.IsActive && db.PublishedProjects().Any(p => p.Id == l.ProjectId && p.Slug == slug))
@@ -234,7 +241,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Type.Rooms, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct),
+            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Type.Rooms, Later(row.Unit.UpdatedAt, await LastReadAsync(project.Id, ct)), options, await DeveloperAsync(project, ct),
             Delivery(building.DeliveryYear, building.DeliveryQuarter), (await PhotosOf(project, null, row.Type.Id).ToListAsync(ct)).ConvertAll(p => View(project, p)));
     }
 

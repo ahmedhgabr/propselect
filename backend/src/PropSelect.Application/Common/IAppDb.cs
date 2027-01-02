@@ -31,6 +31,8 @@ public interface IAppDb
     DbSet<SourceLink> SourceLinks { get; }
     DbSet<BrokerAccess> BrokerAccesses { get; }
     DbSet<ReservationAsk> ReservationAsks { get; }
+    DbSet<UnitFeed> UnitFeeds { get; }
+    DbSet<PriceChange> PriceChanges { get; }
     DbSet<PlanFile> PlanFiles { get; }
     DbSet<Masterplan> Masterplans { get; }
     DbSet<MasterplanShape> MasterplanShapes { get; }

@@ -27,7 +27,7 @@ Four independent layers keep workspaces apart:
 3. A query filter limits every tenant-owned table to the current workspace, and returns nothing if there is none. Saving another workspace's record throws.
 4. Foreign keys that include `TenantId` reject cross-workspace links.
 
-Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in, setup and the background CRM sender use it, so review any new use closely.
+Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pages, sign-in, setup and the background jobs use it, so review any new use closely.
 
 | | Owner | Administrator | Project manager | Sales manager | Viewer |
 |---|---|---|---|---|---|
@@ -57,11 +57,26 @@ A broker is a membership with the role `Broker` and the single permission `WorkA
 
 `UnitSheet` holds the accepted column names, status names and number formats. Add new ones from real files there.
 
+A project remembers what its own headings mean (`Project.SheetHeadings`), and those win over the built-in names. Buildings, floors and types that the project lacks are listed in the preview. A person chooses which to create, and the file is compared again.
+
 Files are untrusted. The unpacked size is measured before parsing, saved formula results are read but never calculated, and at most two files are processed at once.
+
+## Units from Odoo
+
+`UnitFeed` holds what one project's units look like in Odoo: the model, the field that tells projects apart, the matched fields and the meaning of each status. `UnitFeedService` lays the records out as a sheet and hands them to `UnitImportService`, so both sources follow the same rules.
+
+- A person checks and imports the first time. Only then can Odoo be put in charge, and changing the matching ends that.
+- In charge means: `UnitSchedule` reads on time and changes the prices and statuses of units that exist. New units wait for a person. Units missing from Odoo are reported, never deleted or changed.
+- `ManagedFields` names what Odoo holds. Every service that changes a price or status asks it first, including Excel, price changes and reservations.
+- If a reading fails, units keep their last values, and buyers see the date of the last good reading. The team is emailed once, after the second failure in a row. An empty answer counts as a failure, because it usually means the matching broke.
+
+## Price changes
+
+`PriceChangeService` shows every old and new price before saving, with a token like the import's. Only units that are available or not for sale change, and results are rounded to a whole unit of currency. A planned change is worked out again on its day from the prices of that day. `UnitSchedule` carries it out after midnight in Cairo.
 
 ## Change history
 
-Entries are saved in the same transaction as the change. They never contain buyers' details. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
+Entries are saved in the same transaction as the change. They never contain buyers' details. An entry without a user was made by Odoo's scheduled reading. Actions before a workspace is entered, such as registering or accepting an invitation, are not recorded.
 
 ## Masterplan
 

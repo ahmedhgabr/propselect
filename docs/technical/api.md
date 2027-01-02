@@ -18,6 +18,10 @@ In development, the full description is at `/openapi/v1.json`.
 | `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
 | `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
 
+| `POST /import/headings` with `file` | The file's columns with a first value, and what each is taken for |
+| `PUT /import/headings` | Remembers what the project's own headings mean: `headings` with `key`, `field` and, for a plan's price, `planId` |
+| `POST /import/missing` | Creates `buildings`, `floors` and `types` that the preview listed under `missing`, as chosen by a person |
+
 Each payment plan with its own price list has a column, known by the two numbers in its heading: down payment and years. The `planPrices` of `PUT /units/{id}` and `PUT /units/{id}/offer` change only the plans they name.
 
 Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, `importAccess` as `none`, `offers` or `everything`, and `inquiryAlerts`). Without `importAccess`, the role's starting level is used.
@@ -93,9 +97,33 @@ Base: `/api/v1/workspaces/{workspace}/integrations/odoo`. Owners and administrat
 | `GET /deliveries?status=&page=` | Each inquiry's delivery: `waiting`, `sent` or `failed` |
 | `POST /deliveries/{id}/retry`, `POST /deliveries/retry` | Sends one refused inquiry again, or all of them |
 
-Requests that call Odoo share the account limit of 20 a minute per address.
+| `GET /models`, `/models/{model}/fields`, `/models/{model}/fields/{field}/values` | What Odoo holds, to choose where units are |
+
+Requests about the connection share the account limit of 20 a minute per address. Reading units shares the limit of imports.
 
 Problems have a code: `unreachable`, `timeout`, `addressNotFound`, `certificate`, `privateAddress`, `redirected`, `notOdoo`, `oldVersion`, `unexpected`, `database`, `keyRefused`, `keyUnreadable`, `noAccess`, `noCrm` or `rejected`.
+
+### Units from Odoo
+
+Base: `/api/v1/workspaces/{workspace}/projects/{id}/odoo-units`. Owners and administrators only.
+
+| Request | Does |
+|---|---|
+| `GET /` | Whether Odoo is connected, the matching, who is in charge, and how the last reading went |
+| `PUT /` | Saves the matching: `model`, `filterField`, `filterValue`, `matches` and `statuses`. Odoo stops being in charge |
+| `POST /preview`, `POST /import` with `token` | Like Excel, except that records with a problem are left out of the import |
+| `PUT /run` | `inCharge` and `everyHours` (1, 6, 24 or empty for on request). `409` with `importFirst` before the first import |
+| `DELETE /` | Forgets the matching. Units stay |
+
+While Odoo is in charge, other ways of changing a price or status it holds get `409` with `managedByOdoo`. Reading adds the codes `noModel`, `noModelAccess`, `noField`, `tooManyRecords` and `emptyList`.
+
+## Changing many prices
+
+| Request | Does |
+|---|---|
+| `POST /projects/{id}/price-changes/preview` | Old and new prices, and a `token`. Takes `buildings`, `types`, `floors` (empty means all), `mainPrice`, `plans`, either `percent` or `amount`, and `startsOn` |
+| `POST /projects/{id}/price-changes` | The same with the `token`. Changes the prices now, or keeps the change for `startsOn` |
+| `GET /projects/{id}/price-changes`, `DELETE /price-changes/{id}` | Planned and past changes. Cancels a planned one |
 
 ## Accounts, privacy and health
 

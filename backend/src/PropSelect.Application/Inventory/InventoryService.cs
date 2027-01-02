@@ -30,11 +30,11 @@ public sealed record UnitItem(
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes, IReadOnlyList<PricedPlan> PricedPlans);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes, IReadOnlyList<PricedPlan> PricedPlans, ManagedFields Managed);
 
 public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDirectory users, TimeProvider clock)
 {
-    private const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
+    internal const int LowestAllowedFloor = -10, HighestAllowedFloor = 200;
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<Guid> CreateBuildingAsync(Guid projectId, BuildingInput input, CancellationToken ct)
@@ -175,7 +175,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDir
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
                     u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price), u.Finishing, waiting?.GetValueOrDefault(u.Id), reservations?.GetValueOrDefault(u.Id)))
                 .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
-            await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))]);
+            await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))], await db.ManagedFieldsAsync(building.ProjectId, ct));
     }
 
     public async Task<Guid> CreateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
@@ -198,6 +198,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDir
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         var floorId = await ValidateUnitAsync(unit.ProjectId, unit.BuildingId, input, ct);
         db.ExpectVersion(unit, input.Version);
+        await RefuseManagedAsync(unit, input.Price, input.Status!.Value, input.PlanPrices, ct);
         unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
         unit.SetFinishing(input.Finishing);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
@@ -212,10 +213,20 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, IUserDir
         new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").PlanPriceFields(input.PlanPrices).Throw();
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         db.ExpectVersion(unit, input.Version);
+        await RefuseManagedAsync(unit, input.Price, input.Status!.Value, input.PlanPrices, ct);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
         await db.EndReservationAsync(unit, ct);
         await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
+    }
+
+    /// <summary>The form sends every value back, so only a different one is a change.</summary>
+    private async Task RefuseManagedAsync(Unit unit, decimal? price, UnitStatus status, IReadOnlyList<PlanPriceInput>? planPrices, CancellationToken ct)
+    {
+        var managed = await db.ManagedFieldsAsync(unit.ProjectId, ct);
+        if (!managed.Any) return;
+        var current = await db.PaymentPlanPrices.AsNoTracking().Where(p => p.UnitId == unit.Id).ToDictionaryAsync(p => p.PaymentPlanId, p => (decimal?)p.Price, ct);
+        managed.Refuse(price != unit.Price, status != unit.Status, planPrices?.Where(p => current.GetValueOrDefault(p.PlanId) != p.Price).Select(p => p.PlanId));
     }
 
     public async Task DeleteUnitAsync(Guid id, CancellationToken ct)

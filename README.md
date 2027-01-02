@@ -23,13 +23,14 @@ Buyers can also search the whole project by bedrooms, price, area and type, see 
 
 - **One link to share** in ads, on social media and on WhatsApp, instead of long PDFs.
 - **One place for availability.** Mark a unit as reserved or sold, and buyers see it.
-- **Quick updates from Excel.** Upload your price list and check every change before it goes live.
+- **Quick updates from Excel.** Upload your price list and check every change before it goes live. Your own column names work.
 - **Requests that say what the buyer wants.** Each one names the project, building or unit the buyer was looking at.
 - **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
 - **Brokers, on your terms.** Each broker sees only the projects you open to them, and you choose what they may do there. Their link starts a chat with them.
 - **Your own look**, with your logo and main colour.
 - **Control over who does what.** You decide who can change prices, who can import files and who can see buyers' details.
-- **Odoo connection.** New requests can go straight into your CRM as leads.
+- **Price changes in one step.** Raise or lower many prices by a percentage or an amount, today or on a date you choose.
+- **Odoo connection.** New requests can go straight into your CRM as leads, and units, prices and availability can come from it.
 
 ## Arabic and English
 

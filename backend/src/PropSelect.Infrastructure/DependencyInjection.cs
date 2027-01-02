@@ -43,7 +43,9 @@ public static class DependencyInjection
         // These keys protect sign-in cookies, email links and Odoo keys. They must outlive the container and be backed up.
         if (configuration["DataProtection:Path"] is { Length: > 0 } path) protection.PersistKeysToFileSystem(new DirectoryInfo(path));
         services.AddSingleton<ISecretStore, SecretStore>();
-        services.AddSingleton<ICrm, OdooCrm>();
+        services.AddSingleton<OdooCrm>();
+        services.AddSingleton<ICrm>(s => s.GetRequiredService<OdooCrm>());
+        services.AddSingleton<IUnitRecords>(s => s.GetRequiredService<OdooCrm>());
         services.AddHostedService<CrmSender>();
 
         services.AddMemoryCache();
@@ -59,6 +61,8 @@ public static class DependencyInjection
         services.AddHostedService(s => s.GetRequiredService<Cleaner>());
         services.AddSingleton<Reminders>();
         services.AddHostedService(s => s.GetRequiredService<Reminders>());
+        services.AddSingleton<UnitSchedule>();
+        services.AddHostedService(s => s.GetRequiredService<UnitSchedule>());
         services.AddHealthChecks().AddCheck<DatabaseCheck>("database").AddCheck<SenderCheck>("odooSender").AddCheck<BackupCheck>("backup");
 
         services.AddIdentityCore<AppUser>(o =>

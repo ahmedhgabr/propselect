@@ -98,3 +98,8 @@
 | 92 | Five separate switches per broker and project | Approved | Any combination must be possible. Three start on, and two start off: asking for reservations and seeing buyers |
 | 93 | A broker sees a buyer only if the form named the broker | Chosen | Buyers must know who receives their number. Turning the switch on later doesn't reveal older requests |
 | 94 | A broker's request for a unit holds nothing | Approved | Otherwise a broker could block units. The sales team reserves it |
+| 95 | One source is in charge of prices and availability in each project | Approved | Two places to edit the same price would disagree |
+| 96 | A person checks the first reading from Odoo, and every new unit after it | Chosen | A wrong matching would otherwise reach buyers at once |
+| 97 | Odoo records with a problem are skipped, while Excel refuses the whole file | Chosen | A file can be corrected and chosen again. One odd record in Odoo would stop every reading |
+| 98 | Price changes leave reserved and sold units alone | Chosen | Their price was already agreed with a buyer |
+| 99 | A planned price change uses the prices of its day | Chosen | Prices may be edited in between, and those edits must count |

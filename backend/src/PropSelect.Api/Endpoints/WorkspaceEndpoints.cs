@@ -23,6 +23,7 @@ using JsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 namespace PropSelect.Api.Endpoints;
 
 public sealed record StatusInput(InquiryStatus Status);
+public sealed record TokenInput(string? Token);
 public sealed record AccessInput(MemberRole Role, ImportAccess? ImportAccess, bool? InquiryAlerts);
 public sealed record DraftInput(int Version);
 public sealed record FloorShapesInput(string? RowVersion, IReadOnlyList<FloorShape>? Shapes);
@@ -82,6 +83,13 @@ public static class WorkspaceEndpoints
             await using var stream = Open(file, MaxImportBytes);
             return await s.ImportAsync(id, stream, file.FileName, token, ct);
         });
+        import.MapPost("/headings", async (Guid id, IFormFile file, UnitImportService s, CancellationToken ct) =>
+        {
+            await using var stream = Open(file, MaxImportBytes);
+            return await s.ReadHeadingsAsync(id, stream, ct);
+        });
+        import.MapPut("/headings", (Guid id, HeadingsInput input, UnitImportService s, CancellationToken ct) => s.MatchHeadingsAsync(id, input, ct));
+        import.MapPost("/missing", (Guid id, CreateMissingInput input, UnitImportService s, CancellationToken ct) => s.CreateMissingAsync(id, input, ct));
 
         var plan = w.MapGroup("/projects/{id:guid}/masterplan");
         plan.MapGet("/", (Guid id, MasterplanService s, CancellationToken ct) => s.GetAsync(id, ct));
@@ -171,6 +179,23 @@ public static class WorkspaceEndpoints
         calls.MapPost("/check", (CrmService s, CancellationToken ct) => s.CheckAsync(ct));
         calls.MapGet("/teams", (CrmService s, CancellationToken ct) => s.ListTeamsAsync(ct));
         calls.MapPut("/settings", (CrmSettingsInput input, CrmService s, CancellationToken ct) => s.ChangeSettingsAsync(input, ct));
+
+        odoo.MapGet("/models", (UnitFeedService s, CancellationToken ct) => s.ListModelsAsync(ct)).RequireRateLimiting(ImportLimit);
+        odoo.MapGet("/models/{model}/fields", (string model, UnitFeedService s, CancellationToken ct) => s.ListFieldsAsync(model, ct)).RequireRateLimiting(ImportLimit);
+        odoo.MapGet("/models/{model}/fields/{field}/values", (string model, string field, UnitFeedService s, CancellationToken ct) => s.ListValuesAsync(model, field, ct)).RequireRateLimiting(ImportLimit);
+        var feed = w.MapGroup("/projects/{id:guid}/odoo-units");
+        feed.MapGet("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.GetAsync(id, ct));
+        feed.MapPut("/", (Guid id, FeedInput input, UnitFeedService s, CancellationToken ct) => s.SaveAsync(id, input, ct));
+        feed.MapDelete("/", (Guid id, UnitFeedService s, CancellationToken ct) => s.DeleteAsync(id, ct));
+        feed.MapPut("/run", (Guid id, FeedRunInput input, UnitFeedService s, CancellationToken ct) => s.RunAsync(id, input, ct));
+        feed.MapPost("/preview", (Guid id, UnitFeedService s, CancellationToken ct) => s.PreviewAsync(id, ct)).RequireRateLimiting(ImportLimit);
+        feed.MapPost("/import", (Guid id, TokenInput input, UnitFeedService s, CancellationToken ct) => s.ImportAsync(id, input.Token, ct)).RequireRateLimiting(ImportLimit);
+
+        var prices = w.MapGroup("/projects/{id:guid}/price-changes");
+        prices.MapGet("/", (Guid id, PriceChangeService s, CancellationToken ct) => s.ListAsync(id, ct));
+        prices.MapPost("/preview", (Guid id, PriceChangeInput input, PriceChangeService s, CancellationToken ct) => s.PreviewAsync(id, input, ct));
+        prices.MapPost("/", (Guid id, PriceChangeInput input, PriceChangeService s, CancellationToken ct) => s.ApplyAsync(id, input, ct));
+        w.MapDelete("/price-changes/{id:guid}", (Guid id, PriceChangeService s, CancellationToken ct) => s.CancelAsync(id, ct));
 
         w.MapGet("/team", (TeamService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapPost("/team/invitations", async (InvitationInput input, TeamService s, CancellationToken ct) => new InvitationToken(await s.InviteAsync(input, ct)))
