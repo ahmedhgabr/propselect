@@ -4,11 +4,12 @@ import { useProjectData } from '../api/client.ts'
 import type { BuildingView, ProjectView, Unit } from '../api/types.ts'
 import { Filters } from '../components/Filters.tsx'
 import { Layout } from '../components/Layout.tsx'
+import { OfferLine } from '../components/OfferLine.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { FloorMap } from '../masterplan/FloorMap.tsx'
-import { fits, readSearch, searchForProject } from '../search.ts'
+import { readSearch, search as find, searchForProject } from '../search.ts'
 
 export function BuildingPage() {
   const { slug = '', building = '' } = useParams()
@@ -47,8 +48,8 @@ export function BuildingPage() {
   const drawing = b.floorDrawings.find((d) => d.floor === (b.floors.length === 1 ? b.floors[0] : floor))
   const search = readSearch(params)
   const onlyAvailable = params.get('available') === '1'
-  const matches = (u: Unit) => (floor === null || u.floor === floor) && (!onlyAvailable || u.status === 'available') && fits(u, search)
-  const units = b.units.filter(matches)
+  const matches = (u: Unit) => (floor === null || u.floor === floor) && (!onlyAvailable || u.status === 'available')
+  const units = find(b.units.filter(matches), search, b.plans)
 
   return (
     <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(b.zone && zone ? [{ label: text(b.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]}>
@@ -91,7 +92,7 @@ export function BuildingPage() {
             </div>
           )}
           <h2 id="units">{t.units} <span className="muted">({units.length})</span></h2>
-          <Filters units={b.units} currency={b.currency} search={search} set={set}>
+          <Filters units={b.units} plans={b.plans} currency={b.currency} search={search} set={set}>
             <label className="check">
               <input type="checkbox" checked={onlyAvailable} onChange={(e) => set('available', e.target.checked ? '1' : null)} />
               {t.onlyAvailable}
@@ -109,6 +110,7 @@ export function BuildingPage() {
                     <span>{text(u.type)}{u.floor !== null && ` · ${floorName(u.floor)}`}</span>
                     <span>{number(u.area)} {t.sqm}</span>
                     {u.status === 'available' && <b>{u.price === null ? t.priceOnRequest : money(u.price, b.currency)}</b>}
+                    {u.offer && <OfferLine offer={u.offer} currency={b.currency} />}
                   </Link>
                 </li>
               ))}

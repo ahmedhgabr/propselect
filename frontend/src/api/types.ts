@@ -40,11 +40,17 @@ export type Unit = {
   bathrooms: number
   status: UnitStatus
   price: number | null
+  /** One for each plan with its own prices, in their order. Missing if there are none. */
+  planPrices?: (number | null)[]
 }
+
+/** Without its own prices, a plan is for the unit's main price. */
+export type PlanTerms = { downPaymentPercent: number; years: number; installmentCount: number; ownPrices: boolean }
 
 /** Every unit of a project, in the order of its buildings. */
 export type UnitList = {
   types: Text[]
+  plans: PlanTerms[]
   /** `type` is a position in `types`. */
   units: (Omit<Unit, 'type'> & { building: string; type: number })[]
 }
@@ -59,6 +65,7 @@ export type BuildingView = {
   units: Unit[]
   /** Floors where buyers can pick a unit on a drawing. */
   floorDrawings: FloorDrawing[]
+  plans: PlanTerms[]
 }
 
 export type FloorDrawing = { floor: number; imageUrl: string; width: number; height: number; shapes: { unitNumber: string; points: { x: number; y: number }[] }[] }
@@ -66,6 +73,7 @@ export type FloorDrawing = { floor: number; imageUrl: string; width: number; hei
 export type PaymentOption = {
   downPaymentPercent: number
   years: number
+  price: number
   downPayment: number
   installmentCount: number
   installment: number

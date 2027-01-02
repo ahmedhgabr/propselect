@@ -11,7 +11,7 @@ import { PageStatus } from '../components/Status.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { sortZones } from '../masterplan/borders.ts'
 import { MasterplanMap } from '../masterplan/MasterplanMap.tsx'
-import { cheapestFirst, fits, isSearching, readSearch, searchForBuilding } from '../search.ts'
+import { cheapestFirst, hasBudget, isSearching, readSearch, search as find, searchForBuilding } from '../search.ts'
 
 export function ProjectPage() {
   const { slug = '' } = useParams()
@@ -24,6 +24,7 @@ export function ProjectPage() {
   const list = useProjectData<UnitList>(slug, 'units')
   const units = useMemo<FoundUnit[]>(() => (list.state === 'ready' ? list.data.units.map((u) => ({ ...u, type: list.data.types[u.type] })) : []), [list])
   if (project.state !== 'ready') return <PageStatus result={project} />
+  const plans = list.state === 'ready' ? list.data.plans : []
   const p = project.data
   const zones = p.zoneWord ? sortZones(p.buildings.map((b) => b.zone)) : []
   const zone = zones.find((z) => z === params.get('zone')) ?? null
@@ -40,7 +41,7 @@ export function ProjectPage() {
   const search = readSearch(params)
   const searching = isSearching(search)
   const allStatuses = params.get('available') === '0'
-  const everywhere = searching ? units.filter((u) => (allStatuses || u.status === 'available') && fits(u, search)) : []
+  const everywhere = searching ? find(allStatuses ? units : units.filter((u) => u.status === 'available'), search, plans) : []
   const matches = new Map<string, number>()
   for (const u of everywhere) matches.set(u.building, (matches.get(u.building) ?? 0) + 1)
   const inZone = new Set(p.buildings.filter((b) => !zone || b.zone === zone).map((b) => b.code))
@@ -76,14 +77,14 @@ export function ProjectPage() {
       {units.length > 1 && (
         <section className="finder" aria-labelledby="finder">
           <h2 id="finder">{t.findUnit}</h2>
-          <Filters units={units} currency={p.currency} search={search} set={(key, value) => change(key, value, true)}>
+          <Filters units={units} plans={plans} currency={p.currency} search={search} set={(key, value) => change(key, value, true)}>
             {searching && (
               <>
                 <label className="check">
                   <input type="checkbox" checked={allStatuses} onChange={(e) => change('available', e.target.checked ? '0' : null, true)} />
                   {t.showAllStatuses}
                 </label>
-                {allStatuses && search.max !== null && <p className="muted small">{t.pricesHidden}</p>}
+                {allStatuses && (search.max !== null || hasBudget(search)) && <p className="muted small">{t.pricesHidden}</p>}
                 <p className="found">
                   <button className="link" onClick={() => results.current?.scrollIntoView({ block: 'start' })}><span role="status">{t.matching}: <b>{found.length}</b></span></button>
                   <button className="link" onClick={clear}>{t.clearFilters}</button>

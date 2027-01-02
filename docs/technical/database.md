@@ -12,6 +12,8 @@ erDiagram
   Projects ||--o{ Buildings : has
   Projects ||--o{ UnitTypes : offers
   Projects ||--o{ PaymentPlans : offers
+  PaymentPlans ||--o{ PaymentPlanPrices : "is priced by"
+  Units ||--o{ PaymentPlanPrices : "costs on a plan"
   Projects ||--o{ Masterplans : versions
   Buildings ||--o{ Floors : has
   Buildings ||--o{ Units : contains
@@ -42,6 +44,7 @@ erDiagram
 | A unit's floor is in its building | Key on `TenantId, BuildingId, FloorId` |
 | A unit's type is of its project | Keys on `TenantId, ProjectId, …`; a unit stores its building's project |
 | A shape on a floor's drawing is of a unit in that building | Keys on `TenantId, BuildingId, …` |
+| A plan's price is for a unit of the same project, once | Keys on `TenantId, ProjectId, …`, unique `UnitId, PaymentPlanId` |
 | One drawing per floor, one shape per unit on it | Unique `BuildingId, Floor` and `FloorLayoutId, UnitId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
@@ -55,7 +58,7 @@ erDiagram
 | One set of privacy settings and one brand per workspace | Unique `TenantId` |
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
-`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade. The rooms of a unit type are JSON in `UnitTypes.Rooms`, because they are only read and replaced as a whole.
+`FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type are JSON in `UnitTypes.Rooms`, because they are only read and replaced as a whole.
 
 `UnitTypesPerProject` moves older data: a type used by several projects is copied for each of them, and a type that no unit uses goes to the workspace's oldest project. A workspace without projects loses its types. Back up first.
 

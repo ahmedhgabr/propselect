@@ -17,17 +17,17 @@ public sealed record RoomInput(string? NameEn, string? NameAr, decimal? Area, de
 
 public sealed record UnitInput(
     string? Number, int? Floor, Guid? UnitTypeId, decimal? Area, int? Bedrooms, int? Bathrooms,
-    decimal? Price, UnitStatus? Status, string? Version);
+    decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null);
 
-public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version);
+public sealed record OfferInput(decimal? Price, UnitStatus? Status, string? Version, IReadOnlyList<PlanPriceInput>? PlanPrices = null);
 
 public sealed record UnitItem(
     Guid Id, string Number, int? Floor, Guid UnitTypeId, decimal Area, int Bedrooms, int Bathrooms,
-    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version);
+    decimal? Price, UnitStatus Status, DateTime UpdatedAt, string Version, IReadOnlyDictionary<Guid, decimal> PlanPrices);
 
 public sealed record BuildingInventory(
     Guid Id, Guid ProjectId, string Code, LocalizedText Name, LocalizedText ProjectName, string Currency,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitItem> Units, IReadOnlyList<UnitTypeItem> UnitTypes, IReadOnlyList<PricedPlan> PricedPlans);
 
 public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProvider clock)
 {
@@ -158,12 +158,13 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == building.ProjectId, ct);
         var floors = await db.Floors.AsNoTracking().Where(f => f.BuildingId == id).ToDictionaryAsync(f => f.Id, f => f.Number, ct);
         var units = await db.Units.AsNoTracking().Where(u => u.BuildingId == id).ToListAsync(ct);
+        var planPrices = (await db.PaymentPlanPrices.AsNoTracking().Where(p => db.Units.Any(u => u.Id == p.UnitId && u.BuildingId == id)).ToListAsync(ct)).ToLookup(p => p.UnitId);
         return new(building.Id, building.ProjectId, building.Code, building.Name, project.Name, project.CurrencyCode,
             [.. floors.Values.Order()],
             [.. units.Select(u => new UnitItem(u.Id, u.Number, u.FloorId is { } f ? floors[f] : null, u.UnitTypeId, u.Area,
-                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion)))
+                    u.Bedrooms, u.Bathrooms, u.Price, u.Status, u.UpdatedAt, Convert.ToBase64String(u.RowVersion), planPrices[u.Id].ToDictionary(p => p.PaymentPlanId, p => p.Price)))
                 .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal)],
-            await TypesOfAsync(building.ProjectId, ct));
+            await TypesOfAsync(building.ProjectId, ct), [.. (await db.PricedPlansAsync(building.ProjectId, ct)).Select(p => new PricedPlan(p.Id, p.DownPaymentPercent, p.Years))]);
     }
 
     public async Task<Guid> CreateUnitAsync(Guid buildingId, UnitInput input, CancellationToken ct)
@@ -174,6 +175,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         var unit = new Unit(tenantId, projectId, buildingId, floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value,
             input.Bedrooms!.Value, input.Bathrooms!.Value, input.Price, input.Status!.Value, Now);
         db.Units.Add(unit);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
         return unit.Id;
     }
@@ -186,16 +188,18 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
         db.ExpectVersion(unit, input.Version);
         unit.Update(floorId, input.UnitTypeId!.Value, input.Number!, input.Area!.Value, input.Bedrooms!.Value, input.Bathrooms!.Value, Now);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
     }
 
     public async Task ChangeOfferAsync(Guid id, OfferInput input, CancellationToken ct)
     {
         context.Demand(Permission.ChangeOffers);
-        new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").Throw();
+        new Check().That("price", UnitRules.ValidPrice(input.Price)).That("status", input.Status is not null, "required").PlanPriceFields(input.PlanPrices).Throw();
         var unit = await db.Units.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException();
         db.ExpectVersion(unit, input.Version);
         unit.ChangeOffer(input.Price, input.Status!.Value, Now);
+        await db.ChangePlanPricesAsync(unit, input.PlanPrices, ct);
         await db.SaveAsync(ct);
     }
 
@@ -222,6 +226,7 @@ public sealed class InventoryService(IAppDb db, ITenantContext context, TimeProv
             .That("bathrooms", UnitRules.ValidRooms(input.Bathrooms))
             .That("price", UnitRules.ValidPrice(input.Price))
             .That("status", input.Status is not null, "required")
+            .PlanPriceFields(input.PlanPrices)
             .Throw();
         return floorId;
     }

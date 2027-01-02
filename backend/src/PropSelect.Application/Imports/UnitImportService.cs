@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using PropSelect.Application.Common;
 using PropSelect.Application.Inventory;
@@ -12,9 +13,10 @@ namespace PropSelect.Application.Imports;
 
 public enum RowKind { Added, Changed, Unchanged, Problem }
 
+/// <param name="PlanId">The payment plan whose price it is, for <see cref="UnitField.PlanPrice"/>.</param>
 /// <summary>Values are plain text: numbers without separators, status names, and unit type IDs.</summary>
-public sealed record FieldChange(UnitField Field, string? From, string? To);
-public sealed record RowError(UnitField Field, string Code, string? Value);
+public sealed record FieldChange(UnitField Field, string? From, string? To, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? PlanId = null);
+public sealed record RowError(UnitField Field, string Code, string? Value, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? PlanId = null);
 public sealed record PreviewRow(int Row, RowKind Kind, string Building, string Number, IReadOnlyList<FieldChange> Changes, IReadOnlyList<RowError> Errors);
 
 /// <param name="Token">Identifies exactly this outcome. Importing needs it back.</param>
@@ -79,17 +81,21 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var types = await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).ToListAsync(ct);
         var typeNames = types.ToDictionary(t => t.Id, t => arabic ? t.Name.Ar : t.Name.En);
         var units = (await db.Units.AsNoTracking().Where(u => ids.Contains(u.BuildingId)).ToListAsync(ct)).ToLookup(u => u.BuildingId);
+        var plans = await db.PricedPlansAsync(projectId, ct);
+        var planPrices = await db.PaymentPlanPrices.AsNoTracking().Where(p => p.ProjectId == projectId).ToDictionaryAsync(p => (p.UnitId, p.PaymentPlanId), p => (object?)p.Price, ct);
 
         // Beside the building, under the project's own word if that is read back as a zone.
         var word = arabic ? project.ZoneWordAr : project.ZoneWordEn;
         var zoneHeader = word is null ? null : UnitSheet.FindHeader(word, [word]) == UnitField.Zone ? word : UnitSheet.Header(UnitField.Zone, arabic);
         IReadOnlyList<object?> WithZone(object? building, object? zone, params object?[] rest) => zoneHeader is null ? [building, .. rest] : [building, zone, .. rest];
         List<IReadOnlyList<object?>> rows = [WithZone(UnitSheet.Header(UnitField.Building, arabic), zoneHeader,
-            [.. Enum.GetValues<UnitField>().Where(f => f is not (UnitField.Building or UnitField.Zone)).Select(f => (object?)UnitSheet.Header(f, arabic))])];
+            [.. Enum.GetValues<UnitField>().Where(f => f is not (UnitField.Building or UnitField.Zone or UnitField.PlanPrice)).Select(f => (object?)UnitSheet.Header(f, arabic)),
+            .. plans.Select(p => UnitSheet.PlanHeader(p, arabic))])];
         foreach (var b in buildings)
             rows.AddRange(units[b.Id].Select(u => (Floor: u.FloorId is { } f ? floors[f] : (int?)null, Unit: u))
                 .OrderBy(x => x.Floor).ThenBy(x => x.Unit.Number, StringComparer.Ordinal)
-                .Select(x => WithZone(b.Code, b.Zone, x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic))));
+                .Select(x => WithZone(b.Code, b.Zone, [x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic),
+                    .. plans.Select(p => planPrices.GetValueOrDefault((x.Unit.Id, p.Id)))])));
 
         // A second sheet lists the accepted values, which is most of what someone filling an empty file needs.
         var statuses = Enum.GetValues<UnitStatus>().Select(s => UnitSheet.Status(s, arabic)).ToList();
@@ -105,7 +111,8 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == projectId, ct) ?? throw new NotFoundException();
         var offersOnly = access != ImportAccess.Everything;
-        var (found, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20), [.. new[] { project.ZoneWordEn, project.ZoneWordAr }.OfType<string>()]);
+        var plans = (await db.PricedPlansAsync(projectId, ct)).ToDictionary(p => p.Id);
+        var (found, planColumns, ignored, rows) = UnitSheet.FindTable(spreadsheets.Read(file, MaxRows + 20), [.. new[] { project.ZoneWordEn, project.ZoneWordAr }.OfType<string>()], [.. plans.Values]);
         if (project.ZoneWordEn is null && found.ContainsKey(UnitField.Zone))
         {
             found = found.Where(c => c.Key != UnitField.Zone).ToDictionary();
@@ -113,7 +120,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         }
         // Columns the person may not change are never read, so a full exported file still works for them.
         var columns = found.Where(c => !offersOnly || c.Key is UnitField.Building or UnitField.Number or UnitField.Price or UnitField.Status).ToDictionary();
-        if (offersOnly && !columns.ContainsKey(UnitField.Price) && !columns.ContainsKey(UnitField.Status)) throw new InvalidInputException("file", "noOfferColumns");
+        if (offersOnly && !columns.ContainsKey(UnitField.Price) && !columns.ContainsKey(UnitField.Status) && planColumns.Count == 0) throw new InvalidInputException("file", "noOfferColumns");
         if (rows.Count == 0) throw new InvalidInputException("file", "noRows");
         if (rows.Count > MaxRows) throw new InvalidInputException("file", "tooManyRows");
 
@@ -122,6 +129,8 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         var floors = (await db.Floors.AsNoTracking().Where(f => buildingIds.Contains(f.BuildingId)).ToListAsync(ct)).ToLookup(f => f.BuildingId);
         var types = await db.UnitTypes.AsNoTracking().Where(t => t.ProjectId == projectId).ToListAsync(ct);
         var units = await db.Units.Where(u => buildingIds.Contains(u.BuildingId)).ToListAsync(ct);
+
+        var planPrices = planColumns.Count == 0 ? [] : await db.PaymentPlanPrices.Where(p => p.ProjectId == projectId).ToDictionaryAsync(p => (p.UnitId, p.PaymentPlanId), ct);
 
         var buildingsByName = UnitSheet.ByName(buildings, b => b.Name, b => b.Code);
         var typesByName = UnitSheet.ByName(types, t => t.Name, _ => null);
@@ -195,6 +204,19 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             var status = unit?.Status;
             if (Given(UnitField.Status)) status = Take(UnitField.Status, UnitSheet.ParseStatus(Cell(UnitField.Status)));
 
+            var ownPrices = new Dictionary<Guid, decimal?>();
+            foreach (var (plan, column) in planColumns)
+            {
+                var cell = column < row.Cells.Count ? row.Cells[column] : new("", null, false);
+                if (cell.IsBlank) ownPrices[plan] = null;
+                else
+                {
+                    var (value, error) = UnitSheet.ParseAmount(cell);
+                    if (error is not null || !UnitRules.ValidPrice(value)) errors.Add(new(UnitField.PlanPrice, error ?? "invalid", UnitSheet.Shorten(cell.Text), plan));
+                    ownPrices[plan] = value;
+                }
+            }
+
             FieldChange? moved = null;
             var zoneName = UnitSheet.WesternDigits(Cell(UnitField.Zone).Text).Trim();
             if (Cell(UnitField.Zone).IsBroken) Fail(UnitField.Zone, "formula");
@@ -229,6 +251,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 new(UnitField.Bathrooms, Text(unit?.Bathrooms), Text(bathrooms)),
                 new(UnitField.Price, Text(unit?.Price), Text(price)),
                 new(UnitField.Status, Text(unit?.Status), Text(status)),
+                .. ownPrices.Select(p => new FieldChange(UnitField.PlanPrice, unit is null ? null : Text(planPrices.GetValueOrDefault((unit.Id, p.Key))?.Price), Text(p.Value), p.Key)),
             ];
             var changes = all.Where(c => c.From != c.To).ToList();
             var unitChanged = changes.Count > 0;
@@ -246,20 +269,27 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             results.Add(new(row.Number, unit is null ? RowKind.Added : RowKind.Changed, shownBuilding, unit?.Number ?? number, changes, []));
             versions.Add(unit is null ? "" : Convert.ToBase64String(unit.RowVersion));
             var buildingId = building!.Id;
+            var changedPlans = changes.Where(c => c.PlanId is not null).Select(c => plans[c.PlanId!.Value]).ToList();
             if (unit is null)
-                apply.Add(now => db.Units.Add(new Unit(tenantId, projectId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now)));
+                apply.Add(now =>
+                {
+                    var added = new Unit(tenantId, projectId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now);
+                    db.Units.Add(added);
+                    foreach (var plan in changedPlans) db.SetPlanPrice(added, plan, null, ownPrices[plan.Id]);
+                });
             else if (unitChanged)
                 apply.Add(now =>
                 {
                     unit.Update(floorId, typeId!.Value, unit.Number, area!.Value, bedrooms!.Value, bathrooms!.Value, now);
                     unit.ChangeOffer(price, status!.Value, now);
+                    foreach (var plan in changedPlans) db.SetPlanPrice(unit, plan, planPrices.GetValueOrDefault((unit.Id, plan.Id)), ownPrices[plan.Id]);
                 });
         }
 
         int Count(RowKind kind) => results.Count(r => r.Kind == kind);
         var token = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { projectId, results, versions, unchanged })));
         return new(new(token, Count(RowKind.Added), Count(RowKind.Changed), unchanged, Count(RowKind.Problem),
-            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), [.. columns.Keys.Order()], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
+            units.Count(u => !seen.Contains((u.BuildingId, u.Number.ToUpperInvariant()))), [.. columns.Keys.Order(), .. planColumns.Select(_ => UnitField.PlanPrice).Take(1)], ignored, [.. found.Keys.Except(columns.Keys).Order()], results), apply);
     }
 
     private static (T? Value, string? Error) Match<T>(SheetCell cell, ILookup<string, T> byName, string unknown) where T : class

@@ -99,6 +99,7 @@ internal sealed class PaymentPlanConfiguration : IEntityTypeConfiguration<Paymen
 {
     public void Configure(EntityTypeBuilder<PaymentPlan> b)
     {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.Property(x => x.DownPaymentPercent).HasPrecision(5, 2);
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -107,6 +108,22 @@ internal sealed class PaymentPlanConfiguration : IEntityTypeConfiguration<Paymen
             t.HasCheckConstraint("CK_PaymentPlans_DownPayment", "[DownPaymentPercent] >= 0 AND [DownPaymentPercent] < 100");
             t.HasCheckConstraint("CK_PaymentPlans_Years", "[Years] BETWEEN 1 AND 30");
         });
+    }
+}
+
+internal sealed class PaymentPlanPriceConfiguration : IEntityTypeConfiguration<PaymentPlanPrice>
+{
+    public void Configure(EntityTypeBuilder<PaymentPlanPrice> b)
+    {
+        b.Ignore(x => x.AuditLabel);
+        b.Property(x => x.Price).HasPrecision(18, 2);
+        b.HasIndex(x => new { x.UnitId, x.PaymentPlanId }).IsUnique();
+        // The exception to restricted deletes: a price means nothing without its plan and unit, and a plan can have thousands.
+        b.HasOne<PaymentPlan>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.PaymentPlanId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Unit>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.ToTable(t => t.HasCheckConstraint("CK_PaymentPlanPrices_Price", "[Price] > 0"));
     }
 }
 
@@ -185,6 +202,7 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
     public void Configure(EntityTypeBuilder<Unit> b)
     {
         b.HasAlternateKey(x => new { x.TenantId, x.BuildingId, x.Id });
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
         b.Property(x => x.Number).HasMaxLength(40);
         b.Property(x => x.Area).HasPrecision(10, 2);
         b.Property(x => x.Price).HasPrecision(18, 2);

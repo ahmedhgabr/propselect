@@ -18,6 +18,8 @@ In development, the full description is at `/openapi/v1.json`.
 | `POST /import/preview` with form field `file` | Every change and problem, and a `token`. Saves nothing |
 | `POST /import` with `file` and `token` | Imports. `409` with `previewOutdated` or `importProblems` if it cannot |
 
+Each payment plan with its own price list has a column, known by the two numbers in its heading: down payment and years. The `planPrices` of `PUT /units/{id}` and `PUT /units/{id}/offer` change only the plans they name.
+
 Both imports follow the member's import access, set with `PUT /team/members/{id}/access` (`role`, `importAccess` as `none`, `offers` or `everything`, and `inquiryAlerts`). Without `importAccess`, the role's starting level is used.
 
 ## Masterplan
@@ -112,7 +114,7 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /photos/{fileId}`, `GET /logo/{fileId}` | Photos of the project and the developer's current logo |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
-| `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types` |
+| `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types`. `planPrices` has one entry for each plan in `plans` with `ownPrices`, empty where the unit isn't offered on it |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |
 | `POST /inquiries` | `202` when accepted |

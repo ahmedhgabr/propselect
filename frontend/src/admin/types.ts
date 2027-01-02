@@ -23,15 +23,17 @@ export type ProjectDetails = {
   photos: { id: string; smallFileId: string; width: number; height: number }[]
   plan: PlanPicture | null
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
-  paymentPlans: { id: string; downPaymentPercent: number; years: number }[]
+  /** `pricedUnits` is missing for a plan on the main prices. */
+  paymentPlans: { id: string; downPaymentPercent: number; years: number; pricedUnits: number | null }[]
 }
 
 export type UnitType = { id: string; name: Text; floorPlanFileId: string | null; floorPlanUrl: string | null; rooms: Room[] }
 export type UnitItem = {
   id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
-  price: number | null; status: Status; updatedAt: string; version: string
+  price: number | null; status: Status; updatedAt: string; version: string; planPrices: Record<string, number>
 }
-export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[] }
+export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
+export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[] }
 
 export type InquiryItem = {
   id: string; type: 'information' | 'callback' | 'siteVisit'; status: InquiryStatus; fullName: string; phone: string; message: string | null
@@ -48,11 +50,11 @@ export type Team = {
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
 export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }
 
-export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone'
+export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone' | 'planPrice'
 export type ImportRow = {
   row: number; kind: 'added' | 'changed' | 'problem'; building: string; number: string
-  changes: { field: ImportField; from: string | null; to: string | null }[]
-  errors: { field: ImportField; code: string; value: string | null }[]
+  changes: { field: ImportField; from: string | null; to: string | null; planId?: string }[]
+  errors: { field: ImportField; code: string; value: string | null; planId?: string }[]
 }
 export type ImportPreview = {
   token: string; added: number; changed: number; unchanged: number; problems: number; notInFile: number; ignoredColumns: string[]; restrictedColumns: ImportField[]; rows: ImportRow[]

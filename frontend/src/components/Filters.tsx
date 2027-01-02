@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
-import type { Unit } from '../api/types.ts'
+import type { PlanTerms, Unit } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 import { areaChoices, priceRange, type Search } from '../search.ts'
+import { AmountInput } from './AmountInput.tsx'
 
 type Props = {
   /** The units to choose from, before any filter. */
   units: Unit[]
+  plans: PlanTerms[]
   currency: string
   search: Search
   set: (key: string, value: string | null) => void
@@ -17,7 +19,7 @@ type Props = {
 const withChosen = <T,>(choices: T[], chosen: T | null) => (chosen === null || choices.includes(chosen) ? choices : [...choices, chosen])
 const ascending = (a: number, b: number) => a - b
 
-export function Filters({ units, currency, search, set, children }: Props) {
+export function Filters({ units, plans, currency, search, set, children }: Props) {
   const { t, text, money, number } = useLanguage()
   const beds = withChosen([...new Set(units.map((u) => u.bedrooms))], search.beds).sort(ascending)
   const areas = withChosen(areaChoices(units.map((u) => u.area)), search.area).sort(ascending)
@@ -63,6 +65,8 @@ export function Filters({ units, currency, search, set, children }: Props) {
       ) : search.max !== null && (
         <p>{t.maxPrice}: <b>{money(search.max, currency)}</b> <button className="link" onClick={() => set('max', null)}>{t.clearPrice}</button></p>
       )}
+      {(plans.length > 0 || search.down !== null) && <label>{t.maxDown}<AmountInput value={search.down} set={(v) => set('down', v)} currency={currency} /></label>}
+      {(plans.length > 0 || search.monthly !== null) && <label>{t.maxMonthly}<AmountInput value={search.monthly} set={(v) => set('monthly', v)} currency={currency} /></label>}
       {children}
     </div>
   )

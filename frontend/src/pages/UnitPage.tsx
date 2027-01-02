@@ -78,8 +78,11 @@ export function UnitPage() {
                 {v.paymentOptions.map((o) => (
                   <li key={`${o.downPaymentPercent}-${o.years}`}>
                     <strong>{t.planTitle(o.downPaymentPercent, o.years)}</strong>
-                    <b>{money(o.downPayment, v.currency)}</b>
-                    <span>{t.instalments(o.installmentCount)} <b>{money(o.installment, v.currency)}</b></span>
+                    <dl>
+                      <div><dt>{t.totalPrice}</dt><dd>{money(o.price, v.currency)}</dd></div>
+                      <div><dt>{t.downPayment}</dt><dd>{money(o.downPayment, v.currency)}</dd></div>
+                      <div><dt>{t.instalments(o.installmentCount)}</dt><dd>{money(o.installment, v.currency)}<span className="muted small">{t.perMonth(money(o.installment / 3, v.currency))}</span></dd></div>
+                    </dl>
                   </li>
                 ))}
               </ul>

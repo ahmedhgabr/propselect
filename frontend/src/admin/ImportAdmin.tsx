@@ -12,7 +12,7 @@ const shownRows = 200
 
 export function ImportAdmin() {
   const { id } = useParams()
-  const { a, lang, text, number, money, floorName } = useAdmin()
+  const { a, t, lang, text, number, money, floorName } = useAdmin()
   const w = useWorkspace()
   const project = useLoad<ProjectDetails>(`${w.api}/projects/${id}`)
   const types = useLoad<UnitType[]>(`${w.api}/projects/${id}/unit-types`)
@@ -83,10 +83,14 @@ export function ImportAdmin() {
     setProblem(reason(r))
   }
 
-  const name = (field: ImportField) => (field === 'zone' && p.zoneWord ? text(p.zoneWord) : a.importFields[field])
+  const planName = (id?: string) => {
+    const plan = p.paymentPlans.find((x) => x.id === id)
+    return plan ? a.planPrice(t.planTitle(plan.downPaymentPercent, plan.years)) : a.importFields.planPrice
+  }
+  const name = (field: ImportField, planId?: string) => (field === 'planPrice' ? planName(planId) : field === 'zone' && p.zoneWord ? text(p.zoneWord) : a.importFields[field])
   const show = (field: ImportField, value: string | null) => {
-    if (value === null) return field === 'price' ? a.onRequest : a.emptyValue
-    if (field === 'price') return money(Number(value), p.currency)
+    if (value === null) return field === 'price' ? a.onRequest : field === 'planPrice' ? a.notOnPlan : a.emptyValue
+    if (field === 'price' || field === 'planPrice') return money(Number(value), p.currency)
     if (field === 'status') return a.unitStatus[value as Status]
     if (field === 'floor') return floorName(Number(value))
     if (field === 'type') {
@@ -113,7 +117,8 @@ export function ImportAdmin() {
         <div className="import-start">
           <p>{a.importIntro}</p>
           <ul className="bullets">{(w.importAccess === 'offers' ? a.importRulesOffers : a.importRules).map((r) => <li key={r}>{r}</li>)}
-            {p.zoneWord && w.importAccess === 'everything' && <li>{a.importZones(text(p.zoneWord))}</li>}</ul>
+            {p.zoneWord && w.importAccess === 'everything' && <li>{a.importZones(text(p.zoneWord))}</li>}
+            {p.paymentPlans.some((x) => x.pricedUnits !== null) && <li>{a.importPlans}</li>}</ul>
           <div className="form-actions">
             <label className={busy ? 'button file busy' : 'button file'}>
               {file ? a.chooseAnother : a.chooseFile}
@@ -132,7 +137,7 @@ export function ImportAdmin() {
           <h2>{a.previewTitle}</h2>
           <p>{a.unchangedText(number(preview.unchanged))}{preview.notInFile > 0 && ` ${a.notInFileText(number(preview.notInFile))}`}</p>
           {preview.ignoredColumns.length > 0 && <p className="muted">{a.ignoredColumns} <bdi>{preview.ignoredColumns.join(lang === 'ar' ? '، ' : ', ')}</bdi></p>}
-          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map(name).join(lang === 'ar' ? '، ' : ', ')}</p>}
+          {preview.restrictedColumns.length > 0 && <p className="muted">{a.restrictedColumns} {preview.restrictedColumns.map((f) => name(f)).join(lang === 'ar' ? '، ' : ', ')}</p>}
           <div className="import-run">
             {preview.problems > 0 ? <p className="note">{a.fixProblems}</p>
               : total === 0 ? <p className="note">{a.nothingToImport}</p>
@@ -152,12 +157,12 @@ export function ImportAdmin() {
                       <td>{number(r.row)}</td>
                       <td className="wrap">
                         {r.errors.map((e) => (
-                          <div key={e.field + e.code}><strong>{name(e.field)}:</strong> {a.rowErrors[e.code] ?? a.errors.invalid}{e.value && <> (<bdi>{e.value}</bdi>)</>}</div>
+                          <div key={e.field + e.planId + e.code}><strong>{name(e.field, e.planId)}:</strong> {a.rowErrors[e.code] ?? a.errors.invalid}{e.value && <> (<bdi>{e.value}</bdi>)</>}</div>
                         ))}
                         {r.kind === 'changed' && r.changes.map((c) => (
-                          <div key={c.field}>{name(c.field)}: <bdi>{show(c.field, c.from)}</bdi> <span className="arrow" aria-hidden="true">{'→'}</span> <strong><bdi>{show(c.field, c.to)}</bdi></strong></div>
+                          <div key={c.field + c.planId}>{name(c.field, c.planId)}: <bdi>{show(c.field, c.from)}</bdi> <span className="arrow" aria-hidden="true">{'→'}</span> <strong><bdi>{show(c.field, c.to)}</bdi></strong></div>
                         ))}
-                        {r.kind === 'added' && r.changes.map((c) => <span className="fact" key={c.field}><span className="muted">{name(c.field)}</span> <bdi>{show(c.field, c.to)}</bdi></span>)}
+                        {r.kind === 'added' && r.changes.map((c) => <span className="fact" key={c.field + c.planId}><span className="muted">{name(c.field, c.planId)}</span> <bdi>{show(c.field, c.to)}</bdi></span>)}
                       </td>
                     </tr>
                   ))}

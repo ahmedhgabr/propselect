@@ -54,6 +54,9 @@ public static class SampleProject
         db.Add(project);
         db.Add(new PaymentPlan(tenant.Id, project.Id, 10, 8, 1));
         db.Add(new PaymentPlan(tenant.Id, project.Id, 25, 5, 2));
+        // Cheaper in total, but only for some of the units.
+        var quick = new PaymentPlan(tenant.Id, project.Id, 40, 2, 3, hasOwnPrices: true);
+        db.Add(quick);
 
         var plan = AddPlan(db, project, nowUtc);
 
@@ -93,8 +96,10 @@ public static class SampleProject
                     var large = door % 2 == 0;
                     var area = (large ? 158m : 112m) + door * 2 + (n % 3) * 3;
                     var price = Math.Round(area * (46_000m + level * 900m + n % 6 * 400m) / 1000m) * 1000m;
-                    db.Add(new Unit(tenant.Id, project.Id, building.Id, floor.Id, (large ? three : two).Id, $"{level}0{door}",
-                        area, large ? 3 : 2, large ? 3 : 2, price, Status(n), nowUtc));
+                    var unit = new Unit(tenant.Id, project.Id, building.Id, floor.Id, (large ? three : two).Id, $"{level}0{door}",
+                        area, large ? 3 : 2, large ? 3 : 2, price, Status(n), nowUtc);
+                    db.Add(unit);
+                    if (level < 3) db.Add(new PaymentPlanPrice(tenant.Id, project.Id, quick.Id, unit.Id, Math.Round(price * 0.94m / 1000m) * 1000m));
                     n++;
                 }
             }

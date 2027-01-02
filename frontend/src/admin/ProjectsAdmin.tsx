@@ -158,15 +158,16 @@ export function ProjectAdmin() {
           <h2>{a.paymentPlans}</h2>
           {manage && <button className="button plain" onClick={() => form.open({
             title: a.newPlan, submit: (v) => send('POST', `${url}/payment-plans`, v),
-            fields: [{ name: 'downPaymentPercent', label: a.downPayment, type: 'number', min: 0 }, { name: 'years', label: a.years, type: 'number', min: 1 }],
+            fields: [{ name: 'downPaymentPercent', label: a.downPayment, type: 'number', min: 0 }, { name: 'years', label: a.years, type: 'number', min: 1 },
+              { name: 'ownPrices', label: a.ownPrices, type: 'checkbox', hint: a.ownPricesHint }],
           })}>{a.newPlan}</button>}
         </div>
         {p.paymentPlans.length === 0 ? <p>{a.noPlans}</p> : (
           <ul className="rows">
             {p.paymentPlans.map((x) => (
               <li key={x.id}>
-                <span>{t.planTitle(x.downPaymentPercent, x.years)}</span>
-                {manage && <button className="link danger" onClick={() => form.open({ title: a.deletePlan, fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/payment-plans/${x.id}`) })}>{a.delete}</button>}
+                <span>{t.planTitle(x.downPaymentPercent, x.years)}{x.pricedUnits !== null && <span className="change">{a.pricedUnits(number(x.pricedUnits), number(p.buildings.reduce((sum, b) => sum + b.units, 0)))}</span>}</span>
+                {manage && <button className="link danger" onClick={() => form.open({ title: a.deletePlan, text: x.pricedUnits ? a.deletePlanPrices : undefined, fields: [], submitLabel: a.delete, submit: () => send('DELETE', `${w.api}/payment-plans/${x.id}`) })}>{a.delete}</button>}
               </li>
             ))}
           </ul>

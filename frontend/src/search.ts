@@ -1,9 +1,13 @@
-import type { Unit } from './api/types.ts'
+import type { PlanTerms, Unit } from './api/types.ts'
 
 /** What a buyer is looking for. It lives in the page address, so it can be shared and survives going back. */
-export type Search = { beds: number | null; max: number | null; area: number | null; type: string | null }
+export type Search = {
+  beds: number | null; max: number | null; area: number | null; type: string | null
+  /** The most to pay at once, and then each month. */
+  down: number | null; monthly: number | null
+}
 
-const keys = ['beds', 'max', 'area', 'type'] as const
+const keys = ['beds', 'max', 'area', 'type', 'down', 'monthly'] as const
 
 const numberOf = (value: string | null, least: number) => {
   const n = value ? Number(value) : NaN
@@ -15,16 +19,51 @@ export const readSearch = (params: URLSearchParams): Search => ({
   max: numberOf(params.get('max'), 1),
   area: numberOf(params.get('area'), 1),
   type: params.get('type') || null,
+  down: numberOf(params.get('down'), 0),
+  monthly: numberOf(params.get('monthly'), 1),
 })
 
 export const isSearching = (s: Search) => keys.some((k) => s[k] !== null)
 
+export const hasBudget = (s: Search) => s.down !== null || s.monthly !== null
+
+/** A unit on one payment plan. */
+export type Offer = { plan: PlanTerms; price: number; down: number; quarterly: number }
+
+const cents = (amount: number) => Math.round(amount * 100) / 100
+
+/** The same sums as on the unit's page: PaymentPlan.Quote on the server. */
+export function quote(plan: PlanTerms, price: number): Offer {
+  const down = cents((price * plan.downPaymentPercent) / 100)
+  return { plan, price, down, quarterly: cents((price - down) / plan.installmentCount) }
+}
+
+/** The cheapest way to buy the unit within the budget. Instalments are quarterly, so a month counts as a third. */
+export function offerWithin(u: Unit, s: Search, plans: PlanTerms[]): Offer | null {
+  let own = 0
+  let best: Offer | null = null
+  for (const plan of plans) {
+    const price = plan.ownPrices ? (u.planPrices?.[own++] ?? null) : u.price
+    if (price === null || (s.max !== null && price > s.max)) continue
+    const offer = quote(plan, price)
+    if ((s.down === null || offer.down <= s.down) && (s.monthly === null || offer.quarterly / 3 <= s.monthly) && (!best || price < best.price)) best = offer
+  }
+  return best
+}
+
 /** A type is known by its English name, because positions and order can change after a link was shared. */
-export const fits = (u: Unit, s: Search) =>
+const fits = (u: Unit, s: Search) =>
   (s.beds === null || u.bedrooms === s.beds) &&
-  (s.max === null || (u.price !== null && u.price <= s.max)) &&
   (s.area === null || u.area >= s.area) &&
   (s.type === null || u.type.en === s.type)
+
+/** The units that fit. With a budget, each has the plan that fits it, and that plan's price. */
+export const search = <T extends Unit>(units: T[], s: Search, plans: PlanTerms[]): (T & { offer?: Offer })[] =>
+  units.filter((u) => fits(u, s)).flatMap((u) => {
+    if (!hasBudget(s)) return s.max === null || (u.price !== null && u.price <= s.max) ? [u] : []
+    const offer = offerWithin(u, s, plans)
+    return offer ? [{ ...u, price: offer.price, offer }] : []
+  })
 
 const statusOrder = { available: 0, reserved: 1, sold: 2 }
 

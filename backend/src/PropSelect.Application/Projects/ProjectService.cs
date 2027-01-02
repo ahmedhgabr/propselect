@@ -24,8 +24,9 @@ public sealed record ProjectDetails(
 
 public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone);
 public sealed record PhotoItem(Guid Id, Guid SmallFileId, int Width, int Height);
-public sealed record PaymentPlanItem(Guid Id, decimal DownPaymentPercent, int Years);
-public sealed record PaymentPlanInput(decimal? DownPaymentPercent, int? Years);
+/// <param name="PricedUnits">How many units its own price list covers. Empty for a plan on the main prices.</param>
+public sealed record PaymentPlanItem(Guid Id, decimal DownPaymentPercent, int Years, int? PricedUnits);
+public sealed record PaymentPlanInput(decimal? DownPaymentPercent, int? Years, bool OwnPrices);
 
 public sealed class ProjectService(IAppDb db, ITenantContext context)
 {
@@ -56,7 +57,7 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
                 db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available), b.Zone))
             .ToListAsync(ct);
         var plans = await db.PaymentPlans.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder)
-            .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years)).ToListAsync(ct);
+            .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years, x.HasOwnPrices ? db.PaymentPlanPrices.Count(y => y.PaymentPlanId == x.Id) : null)).ToListAsync(ct);
         var photos = await db.ProjectPhotos.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
             .Select(x => new PhotoItem(x.Id, x.SmallFileId, x.Width, x.Height)).ToListAsync(ct);
         var plan = await db.Masterplans.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
@@ -116,8 +117,10 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
             .That("years", input.Years is >= 1 and <= 30)
             .Throw();
         await FindAsync(projectId, ct);
-        var last = await db.PaymentPlans.Where(p => p.ProjectId == projectId).MaxAsync(p => (int?)p.SortOrder, ct) ?? 0;
-        db.PaymentPlans.Add(new PaymentPlan(tenantId, projectId, input.DownPaymentPercent!.Value, input.Years!.Value, last + 1));
+        var others = await db.PaymentPlans.AsNoTracking().Where(p => p.ProjectId == projectId).ToListAsync(ct);
+        // Buyers, and the columns of an Excel file, tell plans apart by these two.
+        new Check().That("years", !others.Any(p => p.DownPaymentPercent == input.DownPaymentPercent && p.Years == input.Years), "taken").Throw();
+        db.PaymentPlans.Add(new PaymentPlan(tenantId, projectId, input.DownPaymentPercent!.Value, input.Years!.Value, others.Select(p => p.SortOrder).DefaultIfEmpty().Max() + 1, input.OwnPrices));
         await db.SaveAsync(ct);
     }
 

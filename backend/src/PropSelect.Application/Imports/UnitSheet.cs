@@ -1,15 +1,17 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using PropSelect.Application.Common;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Inventory;
+using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Imports;
 
-public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status, Zone }
+public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status, Zone, PlanPrice }
 
 /// <summary>The words and number formats people use in unit lists, in English and Arabic.</summary>
-internal static class UnitSheet
+internal static partial class UnitSheet
 {
     /// <summary>The first name of each pair is written to exported files.</summary>
     private static readonly Dictionary<UnitField, (string[] En, string[] Ar)> Headers = new()
@@ -48,6 +50,30 @@ internal static class UnitSheet
 
     public static string Header(UnitField field, bool arabic) => arabic ? Headers[field].Ar[0] : Headers[field].En[0];
     public static string Status(UnitStatus status, bool arabic) => arabic ? Statuses[status].Ar[0] : Statuses[status].En[0];
+
+    public static string PlanHeader(PaymentPlan plan, bool arabic)
+    {
+        var percent = plan.DownPaymentPercent.ToString("0.##", CultureInfo.InvariantCulture);
+        return arabic ? $"السعر {percent}% مقدم، المدة بالسنوات {plan.Years}" : $"Price {percent}% down, years {plan.Years}";
+    }
+
+    /// <summary>A column belongs to the plan whose two numbers are the only ones in its heading, in either order: "10% DP - 8 years".</summary>
+    private static PaymentPlan? FindPlan(string text, IReadOnlyList<PaymentPlan> plans)
+    {
+        var plain = WesternDigits(text).Replace('٫', '.').Replace('٪', '%');
+        var numbers = NumberPattern().Matches(plain).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).ToList();
+        if (numbers.Count != 2) return null;
+        PaymentPlan? Match(decimal percent, decimal years) => plans.FirstOrDefault(p => p.DownPaymentPercent == percent && p.Years == years);
+        var (usual, swapped) = (Match(numbers[0], numbers[1]), Match(numbers[1], numbers[0]));
+        // "5%, 10 years" and "10%, 5 years" can both exist. Then the percent sign decides.
+        return usual is not null && swapped is not null ? (PercentFirst().IsMatch(plain) ? usual : swapped) : usual ?? swapped;
+    }
+
+    [GeneratedRegex(@"\d+(\.\d+)?")]
+    private static partial Regex NumberPattern();
+
+    [GeneratedRegex(@"^\D*[\d.]+\s*%|^[^\d%]*%\s*\d")]
+    private static partial Regex PercentFirst();
 
     /// <param name="zoneWords">What the project calls its zones. It counts even if it is another name for a building, such as Block.</param>
     public static UnitField? FindHeader(string text, IEnumerable<string> zoneWords)
@@ -117,19 +143,21 @@ internal static class UnitSheet
     }
 
     /// <summary>Finds the header row near the top of the first sheet that has building and unit columns.</summary>
-    public static (IReadOnlyDictionary<UnitField, int> Columns, IReadOnlyList<string> Ignored, IReadOnlyList<SheetRow> Rows) FindTable(IReadOnlyList<IReadOnlyList<SheetRow>> sheets, IReadOnlyList<string> zoneWords)
+    public static (IReadOnlyDictionary<UnitField, int> Columns, IReadOnlyDictionary<Guid, int> PlanColumns, IReadOnlyList<string> Ignored, IReadOnlyList<SheetRow> Rows) FindTable(IReadOnlyList<IReadOnlyList<SheetRow>> sheets, IReadOnlyList<string> zoneWords, IReadOnlyList<PaymentPlan> plans)
     {
         foreach (var sheet in sheets)
         {
             for (var i = 0; i < Math.Min(sheet.Count, 20); i++)
             {
-                var found = sheet[i].Cells.Select((c, column) => (Field: FindHeader(c.Text, zoneWords), Column: column, c.Text)).Where(x => x.Text.Length > 0).ToList();
+                var found = sheet[i].Cells.Select((c, column) => (Plan: FindPlan(c.Text, plans), Column: column, c.Text))
+                    .Select(x => (Field: x.Plan is null ? FindHeader(x.Text, zoneWords) : UnitField.PlanPrice, x.Plan, x.Column, x.Text)).Where(x => x.Text.Length > 0).ToList();
                 if (found.All(x => x.Field != UnitField.Building) || found.All(x => x.Field != UnitField.Number)) continue;
                 var known = found.Where(x => x.Field is not null).ToList();
-                if (known.DistinctBy(x => x.Field).Count() != known.Count) throw new InvalidInputException("file", "duplicateColumn");
-                var columns = known.ToDictionary(x => x.Field!.Value, x => x.Column);
-                var rows = sheet.Skip(i + 1).Where(r => columns.Values.Any(c => c < r.Cells.Count && !r.Cells[c].IsBlank)).ToList();
-                return (columns, [.. found.Where(x => x.Field is null).Select(x => Shorten(x.Text))], rows);
+                if (known.DistinctBy(x => (x.Field, x.Plan?.Id)).Count() != known.Count) throw new InvalidInputException("file", "duplicateColumn");
+                var columns = known.Where(x => x.Plan is null).ToDictionary(x => x.Field!.Value, x => x.Column);
+                var planColumns = known.Where(x => x.Plan is not null).ToDictionary(x => x.Plan!.Id, x => x.Column);
+                var rows = sheet.Skip(i + 1).Where(r => columns.Values.Concat(planColumns.Values).Any(c => c < r.Cells.Count && !r.Cells[c].IsBlank)).ToList();
+                return (columns, planColumns, [.. found.Where(x => x.Field is null).Select(x => Shorten(x.Text))], rows);
             }
         }
         throw new InvalidInputException("file", "noColumns");

@@ -143,8 +143,10 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         var building = await db.AcrossTenants<Building>().AsNoTracking().SingleOrDefaultAsync(b => b.ProjectId == project.Id && b.Code == buildingCode, ct);
         if (building is null) return null;
 
+        var plans = await PlansAsync(project, ct);
+        var planPrices = await PlanPricesAsync(project, plans, building.Id, ct);
         var units = (await PublicUnits().Where(x => x.Unit.BuildingId == building.Id).ToListAsync(ct))
-            .Select(x => Summarize(x, project))
+            .Select(x => Summarize(x, project) with { PlanPrices = planPrices.GetValueOrDefault(x.Unit.Id) })
             .OrderBy(u => u.Floor).ThenBy(u => u.Number, StringComparer.Ordinal).ToList();
 
         return new BuildingView(building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
@@ -154,7 +156,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 var l = g.First().Layout;
                 return new FloorDrawingView(l.Floor, $"/api/v1/public/projects/{project.Slug}/floor-plans/{l.FileId}", l.Width, l.Height,
                     [.. g.Select(x => new UnitShapeView(x.Unit.Number, x.Shape.Points)).OrderBy(s => s.UnitNumber, StringComparer.Ordinal)]);
-            }).OrderBy(d => d.Floor)]);
+            }).OrderBy(d => d.Floor)], Terms(project, plans));
     }
 
     public async Task<UnitListView?> GetUnitsAsync(string slug, CancellationToken ct)
@@ -167,14 +169,16 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             join b in db.AcrossTenants<Building>() on x.Unit.BuildingId equals b.Id
             where x.Unit.ProjectId == project.Id
             orderby b.SortOrder, b.Code, x.Floor, x.Unit.Number
-            select new { b.Code, x.Unit.Number, x.Floor, x.Unit.UnitTypeId, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status, x.Unit.Price }).ToListAsync(ct);
+            select new { x.Unit.Id, b.Code, x.Unit.Number, x.Floor, x.Unit.UnitTypeId, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status, x.Unit.Price }).ToListAsync(ct);
         var names = await db.AcrossTenants<UnitType>().AsNoTracking().Where(t => t.ProjectId == project.Id)
             .Select(t => new { t.Id, t.Name }).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         // Only types in use: the others may belong to units that are not public.
         var types = rows.Select(r => r.UnitTypeId).Distinct().ToList();
         var position = types.Index().ToDictionary(x => x.Item, x => x.Index);
-        return new([.. types.Select(id => names[id])],
-            [.. rows.Select(r => new ListedUnit(r.Code, r.Number, r.Floor, position[r.UnitTypeId], r.Area, r.Bedrooms, r.Bathrooms, r.Status, PublicPrice(project, r.Status, r.Price)))]);
+        var plans = await PlansAsync(project, ct);
+        var planPrices = await PlanPricesAsync(project, plans, null, ct);
+        return new([.. types.Select(id => names[id])], Terms(project, plans),
+            [.. rows.Select(r => new ListedUnit(r.Code, r.Number, r.Floor, position[r.UnitTypeId], r.Area, r.Bedrooms, r.Bathrooms, r.Status, PublicPrice(project, r.Status, r.Price), planPrices.GetValueOrDefault(r.Id)))]);
     }
 
     public async Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct)
@@ -188,14 +192,14 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
 
         var summary = Summarize(row, project);
         IReadOnlyList<PaymentOption> options = [];
-        if (summary.Price is { } price)
+        if (ShowsPrice(project, row.Unit.Status))
         {
-            var plans = await db.AcrossTenants<PaymentPlan>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ToListAsync(ct);
-            options = [.. plans.Select(p =>
-            {
-                var q = p.Quote(price);
-                return new PaymentOption(p.DownPaymentPercent, p.Years, q.DownPayment, q.InstallmentCount, q.Installment);
-            })];
+            var own = await db.AcrossTenants<PaymentPlanPrice>().Where(p => p.UnitId == row.Unit.Id).ToDictionaryAsync(p => p.PaymentPlanId, p => p.Price, ct);
+            options = [.. from p in await PlansAsync(project, ct)
+                          let price = !p.HasOwnPrices ? summary.Price : own.TryGetValue(p.Id, out var found) ? found : null
+                          where price is not null
+                          let q = p.Quote(price.Value)
+                          select new PaymentOption(p.DownPaymentPercent, p.Years, price.Value, q.DownPayment, q.InstallmentCount, q.Installment)];
         }
 
         return new UnitView(summary, building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
@@ -248,8 +252,33 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         x.Unit.Number, x.Floor, x.Type.Name, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status,
         PublicPrice(project, x.Unit.Status, x.Unit.Price));
 
-    private static decimal? PublicPrice(Project project, UnitStatus status, decimal? price) =>
-        project.ShowPrices && status == UnitStatus.Available ? price : null;
+    private static bool ShowsPrice(Project project, UnitStatus status) => project.ShowPrices && status == UnitStatus.Available;
+
+    private static decimal? PublicPrice(Project project, UnitStatus status, decimal? price) => ShowsPrice(project, status) ? price : null;
+
+    private Task<List<PaymentPlan>> PlansAsync(Project project, CancellationToken ct) =>
+        db.AcrossTenants<PaymentPlan>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ToListAsync(ct);
+
+    private static IReadOnlyList<PlanTerms> Terms(Project project, List<PaymentPlan> plans) =>
+        project.ShowPrices ? plans.ConvertAll(p => new PlanTerms(p.DownPaymentPercent, p.Years, p.InstallmentCount, p.HasOwnPrices)) : [];
+
+    /// <summary>Of units whose price buyers may see, in the order of the plans that have their own prices.</summary>
+    private async Task<Dictionary<Guid, IReadOnlyList<decimal?>>> PlanPricesAsync(Project project, List<PaymentPlan> plans, Guid? buildingId, CancellationToken ct)
+    {
+        var position = plans.Where(p => p.HasOwnPrices).Index().ToDictionary(p => p.Item.Id, p => p.Index);
+        if (position.Count == 0 || !project.ShowPrices) return [];
+        var prices = await (
+            from p in db.AcrossTenants<PaymentPlanPrice>()
+            join u in db.AcrossTenants<Unit>() on p.UnitId equals u.Id
+            where p.ProjectId == project.Id && u.Status == UnitStatus.Available && (buildingId == null || u.BuildingId == buildingId)
+            select new { p.UnitId, p.PaymentPlanId, p.Price }).ToListAsync(ct);
+        return prices.GroupBy(p => p.UnitId).ToDictionary(g => g.Key, g =>
+        {
+            var row = new decimal?[position.Count];
+            foreach (var p in g) row[position[p.PaymentPlanId]] = p.Price;
+            return (IReadOnlyList<decimal?>)row;
+        });
+    }
 }
 
 internal static class PublishedProjectFilter

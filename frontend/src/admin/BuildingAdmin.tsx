@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { send, useLoad } from './api.ts'
-import type { Field } from './Form.tsx'
+import type { Field, Values } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
 import { PageHead, Pending } from './Shell.tsx'
@@ -31,6 +31,7 @@ export function BuildingAdmin() {
 
   const offerFields = (u?: UnitItem): Field[] => [
     { name: 'price', label: `${a.price} (${b.currency})`, type: 'number', value: u?.price, min: 0, hint: a.priceHint },
+    ...b.pricedPlans.map((p, i): Field => ({ name: `plan.${p.id}`, label: a.planPrice(t.planTitle(p.downPaymentPercent, p.years)), type: 'number', value: u?.planPrices[p.id], min: 0, hint: i === b.pricedPlans.length - 1 ? a.planPriceHint : undefined })),
     { name: 'status', label: a.status, type: 'select', value: u?.status ?? 'available', options: statuses.map((s) => ({ value: s, label: a.unitStatus[s] })) },
   ]
   const unitFields = (u?: UnitItem): Field[] => [
@@ -46,11 +47,12 @@ export function BuildingAdmin() {
   ]
   // A select gives text, while the server expects the floor as a number.
   const withFloor = (v: Record<string, unknown>) => ({ ...v, floor: v.floor == null ? null : Number(v.floor) })
+  const withPlans = (v: Values) => ({ ...v, planPrices: b.pricedPlans.map((p) => ({ planId: p.id, price: v[`plan.${p.id}`] })) })
 
   const edit = (u: UnitItem) =>
     form.open(manage
-      ? { title: a.editUnit(u.number), fields: unitFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}`, { ...withFloor(v), version: u.version }) }
-      : { title: a.editUnit(u.number), fields: offerFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}/offer`, { ...v, version: u.version }) })
+      ? { title: a.editUnit(u.number), fields: unitFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}`, { ...withFloor(withPlans(v)), version: u.version }) }
+      : { title: a.editUnit(u.number), fields: offerFields(u), submit: (v) => send('PUT', `${w.api}/units/${u.id}/offer`, { ...withPlans(v), version: u.version }) })
 
   const waiting = (u: UnitItem) => (pending[u.id]?.version === u.version ? pending[u.id].status : null)
   async function changeStatus(u: UnitItem, status: Status) {
@@ -76,7 +78,7 @@ export function BuildingAdmin() {
     <>
       <PageHead title={text(b.name)} back={{ to: `${w.home}/projects/${b.projectId}`, label: text(b.projectName) }}>
         {b.floors.length > 0 && b.units.length > 0 && <Link className="button plain" to={`${w.home}/buildings/${b.id}/floors`}>{a.floorDrawings}</Link>}
-        {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(v)) })}>{a.newUnit}</button>}
+        {manage && b.unitTypes.length > 0 && <button className="button" onClick={() => form.open({ title: a.newUnit, fields: unitFields(), submit: (v) => send('POST', `${w.api}/buildings/${b.id}/units`, withFloor(withPlans(v))) })}>{a.newUnit}</button>}
       </PageHead>
       {manage && b.unitTypes.length === 0 && <p className="note">{a.needType} <Link to={`${w.home}/projects/${b.projectId}#unit-types`}>{a.goTypes}</Link></p>}
       {b.units.length > 0 && (

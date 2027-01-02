@@ -942,6 +942,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<bool>("HasOwnPrices")
+                        .HasColumnType("bit");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 
@@ -956,13 +959,48 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "ProjectId");
-
                     b.ToTable("PaymentPlans", t =>
                         {
                             t.HasCheckConstraint("CK_PaymentPlans_DownPayment", "[DownPaymentPercent] >= 0 AND [DownPaymentPercent] < 100");
 
                             t.HasCheckConstraint("CK_PaymentPlans_Years", "[Years] BETWEEN 1 AND 30");
+                        });
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Projects.PaymentPlanPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PaymentPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnitId", "PaymentPlanId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ProjectId", "PaymentPlanId");
+
+                    b.HasIndex("TenantId", "ProjectId", "UnitId");
+
+                    b.ToTable("PaymentPlanPrices", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentPlanPrices_Price", "[Price] > 0");
                         });
                 });
 
@@ -1465,6 +1503,23 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ProjectId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PropSelect.Domain.Projects.PaymentPlanPrice", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Projects.PaymentPlan", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "PaymentPlanId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Inventory.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "UnitId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

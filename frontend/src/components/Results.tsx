@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Building, Unit } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
+import type { Offer } from '../search.ts'
+import { OfferLine } from './OfferLine.tsx'
 import { StatusTag } from './StatusTag.tsx'
 
-export type FoundUnit = Unit & { building: string }
+export type FoundUnit = Unit & { building: string; offer?: Offer }
 
 const pageSize = 30
 
@@ -35,6 +37,7 @@ export function Results({ units, buildings, currency, linkTo, highlight }: {
                 <span>{alone ? text(u.type) : [building, ...(u.floor === null ? [] : [floorName(u.floor)])].join(' · ')}</span>
                 <span>{number(u.area)} {t.sqm}</span>
                 {!alone && <span className="muted">{text(u.type)}</span>}
+                {u.offer && <OfferLine offer={u.offer} currency={currency} />}
               </Link>
             </li>
           )

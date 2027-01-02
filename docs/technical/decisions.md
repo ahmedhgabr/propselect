@@ -75,3 +75,7 @@
 | 69 | A maximum price leaves out units whose price is not shown | Chosen | They may be over the buyer's budget, and a reserved unit's price is not public |
 | 70 | Owners get inquiry emails; others only when chosen | Chosen | Somebody must hear about the first request. An administrator chooses per person on the Team page |
 | 71 | On phones, the contact bar hides while the inquiry form is on screen | Chosen | It would cover the form and repeat its buttons |
+| 72 | A payment plan is for the main prices or has its own price list | Approved | A plan's prices are not always a percentage of each other. Existing plans stay on the main prices |
+| 73 | Two plans of a project can't have the same down payment and years | Chosen | Buyers and Excel headings tell them apart by these two |
+| 74 | A search by budget shows the cheapest plan that fits, at that plan's price | Chosen | One line per unit stays readable. The unit's page has all plans |
+| 75 | A quarterly instalment counts as a third of it each month | Approved | People think in months; the contract is quarterly |

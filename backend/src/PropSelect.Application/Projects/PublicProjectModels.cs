@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using PropSelect.Domain.Common;
 using PropSelect.Domain.Inventory;
 using PropSelect.Domain.Masterplans;
@@ -33,30 +34,36 @@ public sealed record BuildingSummary(string Code, LocalizedText Name, int TotalU
 /// <param name="Zone">With the project's own word, such as "Zone 91".</param>
 public sealed record BuildingView(
     string Code, LocalizedText Name, LocalizedText? Zone, string Currency, bool ShowPrices,
-    IReadOnlyList<int> Floors, IReadOnlyList<UnitSummary> Units, IReadOnlyList<FloorDrawingView> FloorDrawings);
+    IReadOnlyList<int> Floors, IReadOnlyList<UnitSummary> Units, IReadOnlyList<FloorDrawingView> FloorDrawings, IReadOnlyList<PlanTerms> Plans);
 
 /// <summary>A floor where buyers can pick a unit on a drawing. Statuses are in the units, never here.</summary>
 public sealed record FloorDrawingView(int Floor, string ImageUrl, int Width, int Height, IReadOnlyList<UnitShapeView> Shapes);
 public sealed record UnitShapeView(string UnitNumber, IReadOnlyList<PlanPoint> Points);
 
+/// <summary>A payment plan to search by. Without <paramref name="OwnPrices"/> it is for the unit's main price.</summary>
+public sealed record PlanTerms(decimal DownPaymentPercent, int Years, int InstallmentCount, bool OwnPrices);
+
 /// <summary>Price is present only for available units in projects that publish prices.</summary>
+/// <param name="PlanPrices">One for each of the plans with their own prices, in their order. Empty where the unit isn't offered on it. Left out if there are none.</param>
 public sealed record UnitSummary(
-    string Number, int? Floor, LocalizedText Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price);
+    string Number, int? Floor, LocalizedText Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<decimal?>? PlanPrices = null);
 
 /// <summary>All units of a project. Kept small, because a project can have thousands and phones load them all.</summary>
-public sealed record UnitListView(IReadOnlyList<LocalizedText> Types, IReadOnlyList<ListedUnit> Units);
+public sealed record UnitListView(IReadOnlyList<LocalizedText> Types, IReadOnlyList<PlanTerms> Plans, IReadOnlyList<ListedUnit> Units);
 
 /// <param name="Type">Position in <see cref="UnitListView.Types"/>.</param>
-/// <param name="Price">As in <see cref="UnitSummary"/>.</param>
+/// <param name="Price">As in <see cref="UnitSummary"/>, like the plans' prices.</param>
 public sealed record ListedUnit(
-    string Building, string Number, int? Floor, int Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price);
+    string Building, string Number, int? Floor, int Type, decimal Area, int Bedrooms, int Bathrooms, UnitStatus Status, decimal? Price,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<decimal?>? PlanPrices);
 
 public sealed record UnitView(
     UnitSummary Unit, string BuildingCode, LocalizedText BuildingName, LocalizedText? Zone, string Currency, bool ShowPrices,
     string? FloorPlanUrl, IReadOnlyList<Room> Rooms, DateTime UpdatedAt, IReadOnlyList<PaymentOption> PaymentOptions, DeveloperView Developer);
 
 public sealed record PaymentOption(
-    decimal DownPaymentPercent, int Years, decimal DownPayment, int InstallmentCount, decimal Installment);
+    decimal DownPaymentPercent, int Years, decimal Price, decimal DownPayment, int InstallmentCount, decimal Installment);
 
 /// <summary>What a shared link shows.</summary>
 public sealed record PagePreview(
