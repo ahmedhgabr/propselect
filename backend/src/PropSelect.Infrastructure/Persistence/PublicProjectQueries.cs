@@ -20,7 +20,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         var buildings = await db.AcrossTenants<Building>().AsNoTracking()
             .Where(b => b.ProjectId == project.Id)
             .OrderBy(b => b.SortOrder).ThenBy(b => b.Code)
-            .Select(b => new { b.Id, b.Code, b.Name, b.Zone })
+            .Select(b => new { b.Id, b.Code, b.Name, b.Zone, b.DeliveryYear, b.DeliveryQuarter })
             .ToListAsync(ct);
 
         var stats = await (
@@ -60,9 +60,10 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             [.. buildings.Select(b =>
             {
                 var s = stats.GetValueOrDefault(b.Id);
-                return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone);
+                return new BuildingSummary(b.Code, b.Name, s?.Total ?? 0, s?.Available ?? 0, project.ShowPrices ? s?.PriceFrom : null, project.ZoneWordEn is null ? null : b.Zone, Delivery(b.DeliveryYear, b.DeliveryQuarter));
             })], await DeveloperAsync(project, ct), project.WhatsApp,
-            DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project));
+            DescriptionText.Of(project), photos, DescriptionText.ZoneWordOf(project),
+            await PicturesOf(project).Where(p => p.IsProgress).MaxAsync(p => p.TakenOn, ct), await PicturesOf(project).AnyAsync(p => p.SpotId != null, ct));
     }
 
     public async Task<PagePreview?> GetPreviewAsync(string slug, string? buildingCode, string? unitNumber, CancellationToken ct)
@@ -88,13 +89,34 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         return new(project.Slug, project.Name, project.Location, DescriptionText.Of(project), developer, cover is null ? null : View(project, cover), building, unit);
     }
 
-    private IQueryable<ProjectPhoto> PhotosOf(Project project) =>
-        db.AcrossTenants<ProjectPhoto>().AsNoTracking().Where(p => p.ProjectId == project.Id).OrderBy(p => p.SortOrder).ThenBy(p => p.Id);
+    private IQueryable<ProjectPhoto> PicturesOf(Project project) => db.AcrossTenants<ProjectPhoto>().AsNoTracking().Where(p => p.ProjectId == project.Id);
 
-    private static PhotoView View(Project project, ProjectPhoto p)
+    /// <summary>Of the project itself, or of one building or unit type. Construction progress is apart.</summary>
+    private IQueryable<ProjectPhoto> PhotosOf(Project project, Guid? buildingId = null, Guid? unitTypeId = null) =>
+        PicturesOf(project).Where(p => !p.IsProgress && p.BuildingId == buildingId && p.UnitTypeId == unitTypeId).OrderBy(p => p.SortOrder).ThenBy(p => p.Id);
+
+    private static IOrderedQueryable<ProjectPhoto> LatestFirst(IQueryable<ProjectPhoto> photos) => photos.OrderByDescending(p => p.TakenOn).ThenBy(p => p.SortOrder).ThenBy(p => p.Id);
+
+    private static PhotoView View(Project project, ProjectPhoto p, string? buildingCode = null)
     {
         var root = $"/api/v1/public/projects/{project.Slug}/photos/";
-        return new(root + p.SmallFileId, root + p.LargeFileId, p.Width, p.Height);
+        return new(root + p.SmallFileId, root + p.LargeFileId, p.Width, p.Height, p.Kind, p.TakenOn, p is { NoteEn: { } en, NoteAr: { } ar } ? new(en, ar) : null, buildingCode);
+    }
+
+    private static DeliveryView? Delivery(int? year, int? quarter) => year is { } y && quarter is { } q ? new(y, q) : null;
+
+    public async Task<ProgressView?> GetProgressAsync(string slug, CancellationToken ct)
+    {
+        var project = await db.PublishedProjects().SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (project is null) return null;
+        var codes = await db.AcrossTenants<Building>().Where(b => b.ProjectId == project.Id).ToDictionaryAsync(b => b.Id, b => b.Code, ct);
+        var pictures = await LatestFirst(PicturesOf(project).Where(p => p.IsProgress || p.SpotId != null)).ToListAsync(ct);
+        PhotoView Show(ProjectPhoto p) => View(project, p, p.BuildingId is { } b ? codes[b] : null);
+        var spots = await db.AcrossTenants<PhotoSpot>().AsNoTracking().Where(s => s.ProjectId == project.Id).ToListAsync(ct);
+        return new([.. pictures.Where(p => p.IsProgress).Select(Show)],
+            [.. spots.OrderBy(s => s.Name.En, StringComparer.Ordinal).Select(s => new SpotView(s.Name, s.X, s.Y, s.Direction,
+                [.. pictures.Where(p => p.SpotId == s.Id && p.Kind == PhotoKind.Real).OrderBy(p => p.TakenOn).Select(Show)],
+                [.. pictures.Where(p => p.SpotId == s.Id && p.Kind != PhotoKind.Real).OrderBy(p => p.SortOrder).Select(Show)])).Where(s => s.Photos.Count + s.Renders.Count > 0)]);
     }
 
     public async Task<DrawingFile?> GetPhotoFileAsync(string slug, Guid fileId, CancellationToken ct)
@@ -156,7 +178,9 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
                 var l = g.First().Layout;
                 return new FloorDrawingView(l.Floor, $"/api/v1/public/projects/{project.Slug}/floor-plans/{l.FileId}", l.Width, l.Height,
                     [.. g.Select(x => new UnitShapeView(x.Unit.Number, x.Shape.Points)).OrderBy(s => s.UnitNumber, StringComparer.Ordinal)]);
-            }).OrderBy(d => d.Floor)], Terms(project, plans));
+            }).OrderBy(d => d.Floor)], Terms(project, plans), Delivery(building.DeliveryYear, building.DeliveryQuarter),
+            (await PhotosOf(project, building.Id).ToListAsync(ct)).ConvertAll(p => View(project, p)),
+            (await LatestFirst(PicturesOf(project).Where(p => p.IsProgress && p.BuildingId == building.Id)).ToListAsync(ct)).ConvertAll(p => View(project, p)));
     }
 
     public async Task<UnitListView?> GetUnitsAsync(string slug, CancellationToken ct)
@@ -169,7 +193,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
             join b in db.AcrossTenants<Building>() on x.Unit.BuildingId equals b.Id
             where x.Unit.ProjectId == project.Id
             orderby b.SortOrder, b.Code, x.Floor, x.Unit.Number
-            select new { x.Unit.Id, b.Code, x.Unit.Number, x.Floor, x.Unit.UnitTypeId, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status, x.Unit.Price }).ToListAsync(ct);
+            select new { x.Unit.Id, b.Code, x.Unit.Number, x.Floor, x.Unit.UnitTypeId, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status, x.Unit.Price, x.Unit.Finishing }).ToListAsync(ct);
         var names = await db.AcrossTenants<UnitType>().AsNoTracking().Where(t => t.ProjectId == project.Id)
             .Select(t => new { t.Id, t.Name }).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         // Only types in use: the others may belong to units that are not public.
@@ -178,7 +202,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         var plans = await PlansAsync(project, ct);
         var planPrices = await PlanPricesAsync(project, plans, null, ct);
         return new([.. types.Select(id => names[id])], Terms(project, plans),
-            [.. rows.Select(r => new ListedUnit(r.Code, r.Number, r.Floor, position[r.UnitTypeId], r.Area, r.Bedrooms, r.Bathrooms, r.Status, PublicPrice(project, r.Status, r.Price), planPrices.GetValueOrDefault(r.Id)))]);
+            [.. rows.Select(r => new ListedUnit(r.Code, r.Number, r.Floor, position[r.UnitTypeId], r.Area, r.Bedrooms, r.Bathrooms, r.Status, PublicPrice(project, r.Status, r.Price), planPrices.GetValueOrDefault(r.Id), r.Finishing))]);
     }
 
     public async Task<UnitView?> GetUnitAsync(string slug, string buildingCode, string unitNumber, CancellationToken ct)
@@ -203,7 +227,8 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
         }
 
         return new UnitView(summary, building.Code, building.Name, project.ZoneName(building.Zone), project.CurrencyCode, project.ShowPrices,
-            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Type.Rooms, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct));
+            row.Type.FloorPlanFileId is { } plan ? $"/api/v1/public/projects/{project.Slug}/floor-plans/{plan}" : row.Type.FloorPlanUrl, row.Type.Rooms, row.Unit.UpdatedAt, options, await DeveloperAsync(project, ct),
+            Delivery(building.DeliveryYear, building.DeliveryQuarter), (await PhotosOf(project, null, row.Type.Id).ToListAsync(ct)).ConvertAll(p => View(project, p)));
     }
 
     private async Task<DeveloperView> DeveloperAsync(Project project, CancellationToken ct)
@@ -250,7 +275,7 @@ internal sealed class PublicProjectQueries(PropSelectDbContext db) : IPublicProj
 
     private static UnitSummary Summarize(UnitRow x, Project project) => new(
         x.Unit.Number, x.Floor, x.Type.Name, x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Status,
-        PublicPrice(project, x.Unit.Status, x.Unit.Price));
+        PublicPrice(project, x.Unit.Status, x.Unit.Price), Finishing: x.Unit.Finishing);
 
     private static bool ShowsPrice(Project project, UnitStatus status) => project.ShowPrices && status == UnitStatus.Available;
 

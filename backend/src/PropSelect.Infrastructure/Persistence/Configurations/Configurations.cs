@@ -88,10 +88,32 @@ internal sealed class ProjectPhotoConfiguration : IEntityTypeConfiguration<Proje
     {
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.NoteEn).HasMaxLength(ProjectPhoto.MaxNote);
+        b.Property(x => x.NoteAr).HasMaxLength(ProjectPhoto.MaxNote);
+        b.HasOne<Building>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.BuildingId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<UnitType>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.UnitTypeId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PhotoSpot>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId, x.SpotId })
+            .HasPrincipalKey(x => new { x.TenantId, x.ProjectId, x.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("CK_ProjectPhotos_Real", "([Kind] = 'Real' AND [TakenOn] IS NOT NULL) OR (([Kind] IS NULL OR [Kind] = 'Render') AND [TakenOn] IS NULL AND [IsProgress] = 0)"));
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.SmallFileId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PlanFile>().WithMany().HasForeignKey(x => new { x.TenantId, x.LargeFileId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PhotoSpotConfiguration : IEntityTypeConfiguration<PhotoSpot>
+{
+    public void Configure(EntityTypeBuilder<PhotoSpot> b)
+    {
+        b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });
+        b.Localized(x => x.Name, "Name");
+        b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.ToTable(t => t.HasCheckConstraint("CK_PhotoSpots_Point", "([X] IS NULL AND [Y] IS NULL) OR ([X] BETWEEN 0 AND 1 AND [Y] BETWEEN 0 AND 1)"));
     }
 }
 
@@ -137,6 +159,7 @@ internal sealed class BuildingConfiguration : IEntityTypeConfiguration<Building>
         b.Localized(x => x.Name, "Name");
         b.Property(x => x.Zone).HasMaxLength(Building.MaxZone);
         b.HasIndex(x => new { x.ProjectId, x.Code }).IsUnique();
+        b.ToTable(t => t.HasCheckConstraint("CK_Buildings_Delivery", "([DeliveryYear] IS NULL AND [DeliveryQuarter] IS NULL) OR ([DeliveryYear] IS NOT NULL AND [DeliveryQuarter] BETWEEN 1 AND 4)"));
         b.HasOne<Project>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProjectId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
@@ -206,6 +229,7 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         b.Property(x => x.Number).HasMaxLength(40);
         b.Property(x => x.Area).HasPrecision(10, 2);
         b.Property(x => x.Price).HasPrecision(18, 2);
+        b.Property(x => x.Finishing).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.RowVersion).IsRowVersion();
         b.HasIndex(x => new { x.BuildingId, x.Number }).IsUnique();

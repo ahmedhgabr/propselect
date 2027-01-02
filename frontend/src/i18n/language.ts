@@ -10,6 +10,9 @@ export type LanguageTools = {
   number: (value: number) => string
   money: (value: number, currency: string) => string
   dateTime: (iso: string) => string
+  /** A day without a time, such as 2026-12-31. */
+  date: (day: string) => string
+  delivery: (value: { year: number; quarter: number }) => string
   floorName: (floor: number) => string
 }
 

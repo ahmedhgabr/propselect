@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import type { Finishing } from '../api/types.ts'
 import { send, useLoad, type Failure } from './api.ts'
 import { failureText, useAdmin } from './messages.ts'
 import { useWorkspace } from './session.ts'
@@ -91,6 +92,7 @@ export function ImportAdmin() {
   const show = (field: ImportField, value: string | null) => {
     if (value === null) return field === 'price' ? a.onRequest : field === 'planPrice' ? a.notOnPlan : a.emptyValue
     if (field === 'price' || field === 'planPrice') return money(Number(value), p.currency)
+    if (field === 'finishing') return t.finishes[value as Finishing]
     if (field === 'status') return a.unitStatus[value as Status]
     if (field === 'floor') return floorName(Number(value))
     if (field === 'type') {

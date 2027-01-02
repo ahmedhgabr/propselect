@@ -8,7 +8,7 @@ using PropSelect.Domain.Projects;
 
 namespace PropSelect.Application.Imports;
 
-public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status, Zone, PlanPrice }
+public enum UnitField { Building, Number, Floor, Type, Area, Bedrooms, Bathrooms, Price, Status, Zone, PlanPrice, Finishing }
 
 /// <summary>The words and number formats people use in unit lists, in English and Arabic.</summary>
 internal static partial class UnitSheet
@@ -25,6 +25,7 @@ internal static partial class UnitSheet
         [UnitField.Bathrooms] = (["Bathrooms", "Baths", "No of bathrooms", "Number of bathrooms"], ["الحمامات", "عدد الحمامات"]),
         [UnitField.Price] = (["Price", "Unit price", "Total price"], ["السعر", "سعر الوحدة", "السعر الإجمالي", "إجمالي السعر"]),
         [UnitField.Zone] = (["Zone", "Zone no", "Zone number", "Group", "Phase", "Cluster"], ["المنطقة", "منطقة", "رقم المنطقة", "المجموعة", "مجموعة", "المرحلة", "مرحلة"]),
+        [UnitField.Finishing] = (["Finishing", "Finish", "Finishing type", "Delivery condition"], ["التشطيب", "تشطيب", "نوع التشطيب", "حالة التسليم"]),
         [UnitField.Status] = (["Status", "Availability", "Unit status"], ["الحالة", "حالة الوحدة"]),
     };
 
@@ -36,6 +37,14 @@ internal static partial class UnitSheet
         [UnitStatus.NotForSale] = (["Not for sale"], ["غير معروض للبيع", "غير معروضة للبيع"]),
     };
 
+    private static readonly Dictionary<Finishing, (string[] En, string[] Ar)> Finishes = new()
+    {
+        [Finishing.CoreAndShell] = (["Core and shell", "Core & shell", "Core shell", "Shell and core", "Red brick"], ["على الطوب الأحمر", "طوب أحمر", "بدون تشطيب", "عظم"]),
+        [Finishing.SemiFinished] = (["Semi-finished", "Semi finished", "Half finished", "Semi"], ["نصف تشطيب", "نص تشطيب"]),
+        [Finishing.FullyFinished] = (["Fully finished", "Finished", "Full finishing", "Super lux"], ["تشطيب كامل", "كامل التشطيب", "متشطب", "متشطبة", "سوبر لوكس"]),
+    };
+
+    private static readonly Dictionary<string, Finishing> FinishingLookup = Lookup(Finishes);
     private static readonly Dictionary<string, UnitField> HeaderLookup = Lookup(Headers);
     private static readonly Dictionary<string, UnitStatus> StatusLookup = Lookup(Statuses);
 
@@ -49,6 +58,7 @@ internal static partial class UnitSheet
         names.SelectMany(x => x.Value.En.Concat(x.Value.Ar).Select(n => (Name: Normalize(n), x.Key))).DistinctBy(x => x.Name).ToDictionary(x => x.Name, x => x.Key);
 
     public static string Header(UnitField field, bool arabic) => arabic ? Headers[field].Ar[0] : Headers[field].En[0];
+    public static string? FinishingName(Finishing? finishing, bool arabic) => finishing is not { } f ? null : arabic ? Finishes[f].Ar[0] : Finishes[f].En[0];
     public static string Status(UnitStatus status, bool arabic) => arabic ? Statuses[status].Ar[0] : Statuses[status].En[0];
 
     public static string PlanHeader(PaymentPlan plan, bool arabic)
@@ -103,6 +113,9 @@ internal static partial class UnitSheet
 
     public static (UnitStatus? Value, string? Error) ParseStatus(SheetCell cell) =>
         cell.IsBlank ? (null, "required") : StatusLookup.TryGetValue(Normalize(cell.Text), out var status) ? (status, null) : (null, "status");
+
+    public static (Finishing? Value, string? Error) ParseFinishing(SheetCell cell) =>
+        cell.IsBlank ? (null, null) : FinishingLookup.TryGetValue(Normalize(cell.Text), out var finishing) ? (finishing, null) : (null, "finishing");
 
     public static (int? Value, string? Error) ParseFloor(SheetCell cell) =>
         cell.IsBlank ? (null, null) : FloorNames.TryGetValue(Normalize(cell.Text), out var named) ? (named, null) : ParseWhole(cell);

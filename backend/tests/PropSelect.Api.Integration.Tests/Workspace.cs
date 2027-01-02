@@ -104,6 +104,7 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/projects/{Project}/buildings", Workspace.BuildingBody("X9")),
         ("PUT", $"/projects/{Project}/zones", new { buildingIds = new[] { Building }, zone = "X9" }),
         ("POST", $"/projects/{Project}/zones/rename", new { from = "X9", to = "X8" }),
+        ("POST", $"/projects/{Project}/spots", new { nameEn = "X", nameAr = "س" }),
         ("GET", $"/buildings/{Building}", null),
         ("PUT", $"/buildings/{Building}", Workspace.BuildingBody("X9")),
         ("DELETE", $"/buildings/{Building}", null),

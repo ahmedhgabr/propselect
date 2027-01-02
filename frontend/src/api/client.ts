@@ -5,7 +5,7 @@ const root = '/api/v1/public/projects/'
 
 export type Loaded<T> = { state: 'loading' } | { state: 'ready'; data: T } | { state: 'notFound' } | { state: 'error'; retry: () => void }
 
-/** Loads a project path built from the given segments, and reloads when they change. */
+/** Loads a project path built from the given segments, and reloads when they change. Without segments it loads nothing. */
 export function useProjectData<T>(...segments: string[]): Loaded<T> {
   const url = root + segments.map(encodeURIComponent).join('/')
   const [attempt, setAttempt] = useState(0)
@@ -13,6 +13,7 @@ export function useProjectData<T>(...segments: string[]): Loaded<T> {
   const [result, setResult] = useState<{ key: string; value: Loaded<T> } | null>(null)
 
   useEffect(() => {
+    if (url === root) return
     const abort = new AbortController()
     const finish = (value: Loaded<T>) => {
       if (!abort.signal.aborted) setResult({ key, value })

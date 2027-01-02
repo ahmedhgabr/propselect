@@ -1,13 +1,15 @@
-import type { PlanTerms, Unit } from './api/types.ts'
+import type { Finishing, PlanTerms, Unit } from './api/types.ts'
 
 /** What a buyer is looking for. It lives in the page address, so it can be shared and survives going back. */
 export type Search = {
-  beds: number | null; max: number | null; area: number | null; type: string | null
+  beds: number | null; max: number | null; area: number | null; type: string | null; finishing: Finishing | null
   /** The most to pay at once, and then each month. */
   down: number | null; monthly: number | null
 }
 
-const keys = ['beds', 'max', 'area', 'type', 'down', 'monthly'] as const
+const keys = ['beds', 'max', 'area', 'type', 'finishing', 'down', 'monthly'] as const
+
+export const finishes: Finishing[] = ['coreAndShell', 'semiFinished', 'fullyFinished']
 
 const numberOf = (value: string | null, least: number) => {
   const n = value ? Number(value) : NaN
@@ -19,6 +21,7 @@ export const readSearch = (params: URLSearchParams): Search => ({
   max: numberOf(params.get('max'), 1),
   area: numberOf(params.get('area'), 1),
   type: params.get('type') || null,
+  finishing: finishes.find((f) => f === params.get('finishing')) ?? null,
   down: numberOf(params.get('down'), 0),
   monthly: numberOf(params.get('monthly'), 1),
 })
@@ -55,7 +58,8 @@ export function offerWithin(u: Unit, s: Search, plans: PlanTerms[]): Offer | nul
 const fits = (u: Unit, s: Search) =>
   (s.beds === null || u.bedrooms === s.beds) &&
   (s.area === null || u.area >= s.area) &&
-  (s.type === null || u.type.en === s.type)
+  (s.type === null || u.type.en === s.type) &&
+  (s.finishing === null || u.finishing === s.finishing)
 
 /** The units that fit. With a budget, each has the plan that fits it, and that plan's price. */
 export const search = <T extends Unit>(units: T[], s: Search, plans: PlanTerms[]): (T & { offer?: Offer })[] =>

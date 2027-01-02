@@ -79,3 +79,7 @@
 | 73 | Two plans of a project can't have the same down payment and years | Chosen | Buyers and Excel headings tell them apart by these two |
 | 74 | A search by budget shows the cheapest plan that fits, at that plan's price | Chosen | One line per unit stays readable. The unit's page has all plans |
 | 75 | A quarterly instalment counts as a third of it each month | Approved | People think in months; the contract is quarterly |
+| 76 | Every picture says "Real photo" with its date, or "Render" | Approved | A render must never pass for the finished building |
+| 77 | Delivery is a quarter and a year per building, finishing is per unit | Approved | Buildings are handed over as a whole; finishing can differ inside one |
+| 78 | Construction progress has no percentage, only dated photos | Chosen | A photo can be checked by eye, a percentage can't |
+| 79 | Old photos have no label until someone chooses one | Chosen | Guessing could call a render real |

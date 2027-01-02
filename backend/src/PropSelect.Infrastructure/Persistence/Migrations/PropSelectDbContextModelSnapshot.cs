@@ -170,6 +170,12 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<int?>("DeliveryQuarter")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeliveryYear")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 
@@ -205,7 +211,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "Code")
                         .IsUnique();
 
-                    b.ToTable("Buildings");
+                    b.ToTable("Buildings", t =>
+                        {
+                            t.HasCheckConstraint("CK_Buildings_Delivery", "([DeliveryYear] IS NULL AND [DeliveryQuarter] IS NULL) OR ([DeliveryYear] IS NOT NULL AND [DeliveryQuarter] BETWEEN 1 AND 4)");
+                        });
                 });
 
             modelBuilder.Entity("PropSelect.Domain.Buildings.Floor", b =>
@@ -661,6 +670,10 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BuildingId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Finishing")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<Guid?>("FloorId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1004,6 +1017,52 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Projects.PhotoSpot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Direction")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("X")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Y")
+                        .HasColumnType("float");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "PropSelect.Domain.Projects.PhotoSpot.Name#LocalizedText", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Ar")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("NameAr");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("NameEn");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PhotoSpots", t =>
+                        {
+                            t.HasCheckConstraint("CK_PhotoSpots_Point", "([X] IS NULL AND [Y] IS NULL) OR ([X] BETWEEN 0 AND 1 AND [Y] BETWEEN 0 AND 1)");
+                        });
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1116,11 +1175,29 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BuildingId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Height")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsProgress")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<Guid>("LargeFileId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NoteAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NoteEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
@@ -1131,7 +1208,16 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("SpotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("TakenOn")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UnitTypeId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Width")
@@ -1141,11 +1227,18 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "LargeFileId");
 
-                    b.HasIndex("TenantId", "ProjectId");
-
                     b.HasIndex("TenantId", "SmallFileId");
 
-                    b.ToTable("ProjectPhotos");
+                    b.HasIndex("TenantId", "ProjectId", "BuildingId");
+
+                    b.HasIndex("TenantId", "ProjectId", "SpotId");
+
+                    b.HasIndex("TenantId", "ProjectId", "UnitTypeId");
+
+                    b.ToTable("ProjectPhotos", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectPhotos_Real", "([Kind] = 'Real' AND [TakenOn] IS NOT NULL) OR (([Kind] IS NULL OR [Kind] = 'Render') AND [TakenOn] IS NULL AND [IsProgress] = 0)");
+                        });
                 });
 
             modelBuilder.Entity("PropSelect.Infrastructure.Identity.AppUser", b =>
@@ -1523,6 +1616,16 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PropSelect.Domain.Projects.PhotoSpot", b =>
+                {
+                    b.HasOne("PropSelect.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PropSelect.Domain.Projects.Project", b =>
                 {
                     b.HasOne("PropSelect.Domain.Identity.Tenant", null)
@@ -1554,6 +1657,24 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("PropSelect.Domain.Buildings.Building", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "BuildingId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PropSelect.Domain.Projects.PhotoSpot", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "SpotId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PropSelect.Domain.Inventory.UnitType", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProjectId", "UnitTypeId")
+                        .HasPrincipalKey("TenantId", "ProjectId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

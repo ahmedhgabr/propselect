@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { PlanTerms, Unit } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
-import { areaChoices, priceRange, type Search } from '../search.ts'
+import { areaChoices, finishes, priceRange, type Search } from '../search.ts'
 import { AmountInput } from './AmountInput.tsx'
 
 type Props = {
@@ -25,6 +25,7 @@ export function Filters({ units, plans, currency, search, set, children }: Props
   const areas = withChosen(areaChoices(units.map((u) => u.area)), search.area).sort(ascending)
   const names = new Map(units.map((u) => [u.type.en, text(u.type)]))
   const types = withChosen([...names.keys()], search.type)
+  const given = new Set(units.map((u) => u.finishing ?? null))
   const range = priceRange(units.flatMap((u) => (u.price === null ? [] : [u.price])))
 
   return (
@@ -53,6 +54,15 @@ export function Filters({ units, plans, currency, search, set, children }: Props
           <select value={search.type ?? ''} onChange={(e) => set('type', e.target.value || null)}>
             <option value="">{t.any}</option>
             {types.map((en) => <option key={en} value={en}>{names.get(en) ?? en}</option>)}
+          </select>
+        </label>
+      )}
+      {(given.size > 1 || search.finishing !== null) && (
+        <label>
+          {t.finishing}
+          <select value={search.finishing ?? ''} onChange={(e) => set('finishing', e.target.value || null)}>
+            <option value="">{t.any}</option>
+            {finishes.filter((f) => given.has(f) || f === search.finishing).map((f) => <option key={f} value={f}>{t.finishes[f]}</option>)}
           </select>
         </label>
       )}

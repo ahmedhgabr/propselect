@@ -140,4 +140,31 @@ public class PriceListTests(ApiFixture api)
         await PostAsync(file, (await PostAsync(file)).GetProperty("token").GetString());
         Assert.Equal("5:1000000:100000:45000 4:950001:190000:47500", await OptionsAsync(x));
     }
+
+    [Fact]
+    public async Task Buyers_see_delivery_and_finishing_and_Excel_fills_the_finishing()
+    {
+        var (w, x, _) = await NewAsync();
+        var body = new { code = "B1", nameEn = "B", nameAr = "ب", lowestFloor = 0, highestFloor = 2, deliveryYear = 2028, deliveryQuarter = 3 };
+        (await w.SendAsync("PUT", $"/buildings/{x.Building}", body)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, await w.StatusAsync("PUT", $"/buildings/{x.Building}", body with { deliveryQuarter = 5 }));
+
+        using var book = new XLWorkbook();
+        var sheet = book.AddWorksheet("Units");
+        object[][] rows = [["Building", "Unit", "Finishing"], ["B1", "101", "نصف تشطيب"]];
+        for (var r = 0; r < 2; r++) for (var c = 0; c < 3; c++) sheet.Cell(r + 1, c + 1).Value = XLCellValue.FromObject(rows[r][c]);
+        using var stream = new MemoryStream();
+        book.SaveAs(stream);
+        MultipartFormDataContent Form() => new() { { new ByteArrayContent(stream.ToArray()), "file", "units.xlsx" } };
+        var preview = await (await w.Http.PostAsync($"{w.Root}/projects/{x.Project}/import/preview", Form())).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("""[{"field":"finishing","from":null,"to":"semiFinished"}]""", preview.GetProperty("rows")[0].GetProperty("changes").GetRawText());
+        var form = Form();
+        form.Add(new StringContent(preview.GetProperty("token").GetString()!), "token");
+        (await w.Http.PostAsync($"{w.Root}/projects/{x.Project}/import", form)).EnsureSuccessStatusCode();
+
+        var unit = await PublicAsync(x, "/buildings/B1/units/101");
+        Assert.Equal(("semiFinished", """{"year":2028,"quarter":3}"""), (unit.GetProperty("unit").GetProperty("finishing").GetString(), unit.GetProperty("delivery").GetRawText()));
+        Assert.Equal("semiFinished", (await PublicAsync(x, "/units")).GetProperty("units")[0].GetProperty("finishing").GetString());
+        Assert.Equal(2028, (await PublicAsync(x, "")).GetProperty("buildings")[0].GetProperty("delivery").GetProperty("year").GetInt32());
+    }
 }

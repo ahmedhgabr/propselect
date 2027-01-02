@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using PropSelect.Application.Branding;
 using PropSelect.Application.Common;
 using PropSelect.Application.Crm;
@@ -13,6 +15,7 @@ using PropSelect.Domain.Crm;
 using PropSelect.Domain.Identity;
 using PropSelect.Domain.Inquiries;
 using PropSelect.Infrastructure.Identity;
+using JsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace PropSelect.Api.Endpoints;
 
@@ -88,9 +91,14 @@ public static class WorkspaceEndpoints
 
         var photos = w.MapGroup("/projects/{id:guid}/photos");
         photos.MapGet("/{fileId:guid}", async (Guid id, Guid fileId, ProjectPhotoService s, CancellationToken ct) => new DrawingResult(await s.GetFileAsync(id, fileId, ct), isPublic: false));
-        photos.MapPost("/", async (Guid id, IFormFile file, ProjectPhotoService s, CancellationToken ct) => await s.AddAsync(id, await ReadDrawingAsync(file, ct), ct))
+        photos.MapPost("/", async (Guid id, IFormFile file, [FromForm] string details, ProjectPhotoService s, IOptions<JsonOptions> json, CancellationToken ct) =>
+                await s.AddAsync(id, await ReadDrawingAsync(file, ct), Details(details, json.Value), ct))
             .DisableAntiforgery().RequireRateLimiting(ImportLimit).WithMetadata(new RequestSizeLimitAttribute(MaxDrawingBytes + 100_000));
         photos.MapPut("/order", (Guid id, PhotoOrder input, ProjectPhotoService s, CancellationToken ct) => s.ReorderAsync(id, input.Ids, ct));
+        photos.MapPut("/{photoId:guid}", (Guid id, Guid photoId, PhotoInput input, ProjectPhotoService s, CancellationToken ct) => s.DescribeAsync(id, photoId, input, ct));
+        w.MapPost("/projects/{id:guid}/spots", async (Guid id, SpotInput input, ProjectPhotoService s, CancellationToken ct) => new CreatedId(await s.AddSpotAsync(id, input, ct)));
+        w.MapPut("/spots/{id:guid}", (Guid id, SpotInput input, ProjectPhotoService s, CancellationToken ct) => s.ChangeSpotAsync(id, input, ct));
+        w.MapDelete("/spots/{id:guid}", (Guid id, ProjectPhotoService s, CancellationToken ct) => s.DeleteSpotAsync(id, ct));
         photos.MapDelete("/{photoId:guid}", (Guid id, Guid photoId, ProjectPhotoService s, CancellationToken ct) => s.DeleteAsync(id, photoId, ct));
 
         var floors = w.MapGroup("/buildings/{id:guid}/floor-drawings");
@@ -162,6 +170,19 @@ public static class WorkspaceEndpoints
         value is null ? null
         : Enum.TryParse<T>(value, ignoreCase: true, out var status) && Enum.IsDefined(status) ? status
         : throw new InvalidInputException("status", "invalid");
+
+    /// <summary>Sent beside the file, in the same form as when a photo's details are changed later.</summary>
+    private static PhotoInput Details(string json, JsonOptions options)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<PhotoInput>(json, options.SerializerOptions) ?? throw new InvalidInputException("details", "invalid");
+        }
+        catch (JsonException)
+        {
+            throw new InvalidInputException("details", "invalid");
+        }
+    }
 
     private static async Task<byte[]> ReadDrawingAsync(IFormFile file, CancellationToken ct)
     {

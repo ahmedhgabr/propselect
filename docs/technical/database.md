@@ -27,6 +27,10 @@ erDiagram
   PlanFiles |o--o{ UnitTypes : "is floor plan of"
   Projects ||--o{ ProjectPhotos : shows
   PlanFiles ||--o{ ProjectPhotos : "is stored in"
+  Projects ||--o{ PhotoSpots : has
+  PhotoSpots |o--o{ ProjectPhotos : "was the place of"
+  Buildings |o--o{ ProjectPhotos : "is shown in"
+  UnitTypes |o--o{ ProjectPhotos : "is shown in"
   Tenants ||--o| Brands : "looks like"
   PlanFiles |o--o{ Brands : "is logo of"
   Masterplans ||--o{ MasterplanShapes : has
@@ -45,6 +49,7 @@ erDiagram
 | A unit's type is of its project | Keys on `TenantId, ProjectId, …`; a unit stores its building's project |
 | A shape on a floor's drawing is of a unit in that building | Keys on `TenantId, BuildingId, …` |
 | A plan's price is for a unit of the same project, once | Keys on `TenantId, ProjectId, …`, unique `UnitId, PaymentPlanId` |
+| A photo's building, type and place are of its project | Keys on `TenantId, ProjectId, …` |
 | One drawing per floor, one shape per unit on it | Unique `BuildingId, Floor` and `FloorLayoutId, UnitId` |
 | A shape and its building share a project | Keys on `TenantId, ProjectId, …` |
 | Unique codes | Project per tenant, building per project, unit per building |
@@ -59,6 +64,8 @@ erDiagram
 | Invitation secrets cannot be read back | Only a SHA-256 hash is stored |
 
 `FloorId` is empty for villas. An empty price means "on request". Deletes never cascade, except that a plan's prices go with the plan or the unit. `Units.Price` is the main price. A payment plan with `HasOwnPrices` uses `PaymentPlanPrices` instead, and is not offered on a unit without a row there. The rooms of a unit type are JSON in `UnitTypes.Rooms`, because they are only read and replaced as a whole.
+
+`ProjectPhotos.Kind` is empty for photos from before labels existed. Buyers see them without one until the developer chooses it. Deleting a building or a unit type deletes its photos too, in the service.
 
 `UnitTypesPerProject` moves older data: a type used by several projects is copied for each of them, and a type that no unit uses goes to the workspace's oldest project. A workspace without projects loses its types. Back up first.
 

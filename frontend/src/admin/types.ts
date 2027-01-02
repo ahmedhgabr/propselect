@@ -1,4 +1,4 @@
-import type { Room, Text } from '../api/types.ts'
+import type { Finishing, Room, Text } from '../api/types.ts'
 
 export type Role = 'owner' | 'administrator' | 'projectManager' | 'salesManager' | 'viewer'
 export type Permission = 'view' | 'manageProjects' | 'changeOffers' | 'handleInquiries' | 'manageTeam' | 'manageIntegrations' | 'managePrivacy' | 'manageBrand'
@@ -17,10 +17,16 @@ export type Account = { fullName: string; email: string; workspaces: WorkspaceIt
 
 export type ProjectListItem = { id: string; code: string; name: Text; status: 'draft' | 'published'; units: number; available: number; plan: PlanPicture | null }
 export type PlanPicture = { fileId: string; width: number; height: number }
-export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number; zone: string | null }
+export type BuildingItem = { id: string; code: string; name: Text; sortOrder: number; lowestFloor: number | null; highestFloor: number | null; units: number; available: number; zone: string | null; deliveryYear: number | null; deliveryQuarter: number | null }
+export type PhotoItem = {
+  id: string; smallFileId: string; width: number; height: number; kind: 'real' | 'render' | null; takenOn: string | null; isProgress: boolean
+  buildingId: string | null; unitTypeId: string | null; spotId: string | null; noteEn: string | null; noteAr: string | null
+}
+export type SpotItem = { id: string; name: Text; x: number | null; y: number | null; direction: number | null }
 export type ProjectDetails = {
   id: string; code: string; slug: string; name: Text; location: Text; currency: string; showPrices: boolean; whatsApp: string | null; description: Text | null; zoneWord: Text | null
-  photos: { id: string; smallFileId: string; width: number; height: number }[]
+  photos: PhotoItem[]
+  spots: SpotItem[]
   plan: PlanPicture | null
   status: 'draft' | 'published'; version: string; buildings: BuildingItem[]
   /** `pricedUnits` is missing for a plan on the main prices. */
@@ -30,7 +36,7 @@ export type ProjectDetails = {
 export type UnitType = { id: string; name: Text; floorPlanFileId: string | null; floorPlanUrl: string | null; rooms: Room[] }
 export type UnitItem = {
   id: string; number: string; floor: number | null; unitTypeId: string; area: number; bedrooms: number; bathrooms: number
-  price: number | null; status: Status; updatedAt: string; version: string; planPrices: Record<string, number>
+  price: number | null; status: Status; updatedAt: string; version: string; planPrices: Record<string, number>; finishing: Finishing | null
 }
 export type PricedPlan = { id: string; downPaymentPercent: number; years: number }
 export type BuildingInventory = { id: string; projectId: string; code: string; name: Text; projectName: Text; currency: string; floors: number[]; units: UnitItem[]; unitTypes: UnitType[]; pricedPlans: PricedPlan[] }
@@ -50,7 +56,7 @@ export type Team = {
 export type ActivityItem = { id: string; at: string; userName: string; action: 'created' | 'updated' | 'deleted'; entityType: string; label: string; changes: string | null }
 export type ActivityPage = { items: ActivityItem[]; hasMore: boolean }
 
-export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone' | 'planPrice'
+export type ImportField = 'building' | 'number' | 'floor' | 'type' | 'area' | 'bedrooms' | 'bathrooms' | 'price' | 'status' | 'zone' | 'planPrice' | 'finishing'
 export type ImportRow = {
   row: number; kind: 'added' | 'changed' | 'problem'; building: string; number: string
   changes: { field: ImportField; from: string | null; to: string | null; planId?: string }[]

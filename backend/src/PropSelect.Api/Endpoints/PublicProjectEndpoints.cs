@@ -27,6 +27,9 @@ public static class PublicProjectEndpoints
         group.MapGet("/photos/{fileId:guid}", async (string slug, Guid fileId, IPublicProjectQueries queries, CancellationToken ct) =>
             await queries.GetPhotoFileAsync(slug, fileId, ct) is { } file ? new DrawingResult(file, isPublic: true) : Results.Problem(statusCode: StatusCodes.Status404NotFound));
 
+        group.MapGet("/progress", async (string slug, IPublicProjectQueries queries, CancellationToken ct) =>
+            OkOrNotFound(await queries.GetProgressAsync(slug, ct))).Produces<ProgressView>();
+
         group.MapGet("/logo/{fileId:guid}", async (string slug, Guid fileId, IPublicProjectQueries queries, CancellationToken ct) =>
             await queries.GetLogoFileAsync(slug, fileId, ct) is { } file ? new DrawingResult(file, isPublic: true) : Results.Problem(statusCode: StatusCodes.Status404NotFound));
 

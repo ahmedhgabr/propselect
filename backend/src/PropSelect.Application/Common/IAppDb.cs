@@ -17,6 +17,7 @@ public interface IAppDb
 {
     DbSet<Project> Projects { get; }
     DbSet<ProjectPhoto> ProjectPhotos { get; }
+    DbSet<PhotoSpot> PhotoSpots { get; }
     DbSet<PaymentPlan> PaymentPlans { get; }
     DbSet<PaymentPlanPrice> PaymentPlanPrices { get; }
     DbSet<Building> Buildings { get; }

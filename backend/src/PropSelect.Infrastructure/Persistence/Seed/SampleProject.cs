@@ -78,6 +78,7 @@ public static class SampleProject
         Building AddBuilding(string code, string en, string ar, double[] outline, int order)
         {
             var building = new Building(tenant.Id, project.Id, code, new($"{en} {code}", $"{ar} {code}"), order);
+            building.SetDelivery(nowUtc.Year + 1 + order / 40 % 2, order / 20 % 4 + 1);
             db.Add(building);
             db.Add(Shape(plan, building.Id, outline));
             return building;
@@ -98,6 +99,7 @@ public static class SampleProject
                     var price = Math.Round(area * (46_000m + level * 900m + n % 6 * 400m) / 1000m) * 1000m;
                     var unit = new Unit(tenant.Id, project.Id, building.Id, floor.Id, (large ? three : two).Id, $"{level}0{door}",
                         area, large ? 3 : 2, large ? 3 : 2, price, Status(n), nowUtc);
+                    unit.SetFinishing(large ? Finishing.FullyFinished : Finishing.SemiFinished);
                     db.Add(unit);
                     if (level < 3) db.Add(new PaymentPlanPrice(tenant.Id, project.Id, quick.Id, unit.Id, Math.Round(price * 0.94m / 1000m) * 1000m));
                     n++;

@@ -99,11 +99,11 @@ export function TeamAdmin() {
 }
 
 export function ActivityAdmin() {
-  const { a, dateTime, number } = useAdmin()
+  const { a, t, dateTime, number } = useAdmin()
   const w = useWorkspace()
   const [page, setPage] = useState(1)
   const load = useLoad<ActivityPage>(`${w.api}/activity?page=${page}`)
-  const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, draft: a.draft, published: a.published, ...a.importLevels }
+  const names: Record<string, string> = { ...a.roles, ...a.unitStatus, ...a.inquiryStatus, ...t.finishes, real: a.photoReal, render: a.photoRender, true: a.yes, false: a.no, draft: a.draft, published: a.published, ...a.importLevels }
   const importCounts = (changes: string) => {
     const c = JSON.parse(changes) as { Added: [null, string]; Changed: [null, string] }
     return `${a.added}: ${number(Number(c.Added[1]))} · ${a.changedCount}: ${number(Number(c.Changed[1]))}`
@@ -125,7 +125,7 @@ export function ActivityAdmin() {
                 <span>
                   <strong>{x.userName}</strong> · {a.actionNames[x.action]} {a.entities[x.entityType] ?? x.entityType} <bdi>{x.entityType === 'Membership' ? a.roles[(x.label[0].toLowerCase() + x.label.slice(1)) as Role] : x.label}</bdi>
                   {x.changes && x.entityType === 'Import' && <span className="change">{importCounts(x.changes)}</span>}
-                  {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).filter(([field]) => field !== 'Width' && field !== 'Height').map(([field, [from, to]]) => (
+                  {x.changes && x.entityType !== 'Import' && Object.entries(JSON.parse(x.changes) as Record<string, [string | null, string | null]>).filter(([field]) => !['Width', 'Height', 'X', 'Y'].includes(field)).map(([field, [from, to]]) => (
                     // Floor and type are stored as internal IDs, which mean nothing to people. Descriptions are too long.
                     <span className="change" key={field}>{a.fields[field] ?? field}{!field.endsWith('Id') && !field.endsWith('At') && !field.startsWith('Description') && <>: <bdi>{show(field, from)}</bdi> <span aria-hidden="true">{'→'}</span> <bdi>{show(field, to)}</bdi></>}</span>
                   ))}

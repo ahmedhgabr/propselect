@@ -54,11 +54,35 @@ img { display: block; max-width: 100%; }
 .photos ul { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .75rem; }
 .photos li { flex: none; max-width: 88%; scroll-snap-align: start; }
 .photos li button { display: block; max-width: 100%; border: 0; border-radius: var(--radius); padding: 0; background: var(--ground); overflow: hidden; }
+.photos li p { margin-top: .25rem; max-width: 30rem; }
+.photos > p { margin: -.5rem 0 .75rem; }
+.unit .photos { padding-inline: 0; }
+.photo-label { display: inline-block; margin-top: .4rem; padding: 0 .5rem; border: 1px solid currentColor; border-radius: 4px; font-size: .8125rem; font-weight: 600; }
+.photo-label.real { color: var(--available); }
+.photo-label.render { color: var(--muted); border-style: dashed; }
+.spots li { width: min(17rem, 80%); }
+.spots li button { width: 100%; text-align: start; }
+.spots li img { width: 100%; height: 10rem; }
+.spots li strong { display: block; padding: .6rem .75rem; }
 .photos li img { height: clamp(12rem, 34vw, 19rem); width: auto; object-fit: cover; }
 .photos button:focus-visible { outline-offset: -3px; }
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; padding: 0; background: #0d161c; color: #fff; }
 .viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .viewer img { place-self: center; max-width: 100%; max-height: 100%; width: 2400px; object-fit: contain; background-size: contain; background-position: center; background-repeat: no-repeat; }
+.viewer .photo-label { margin: 0; color: #fff; border-color: #fff9; }
+.compare { position: relative; place-self: center; width: min(100vw, (100dvh - 7.5rem) * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; }
+.compare img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; background-size: cover; }
+.compare img + img { clip-path: inset(0 calc(100% - var(--share)) 0 0); }
+.compare .line { position: absolute; inset-block: 0; left: var(--share); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 6px #000a; }
+.compare .line::after { content: '◂ ▸'; position: absolute; top: 50%; left: 50%; translate: -50% -50%; padding: .35rem .55rem; border-radius: 99px; background: #fff; color: #15242e; white-space: nowrap; }
+.compare .photo-label { position: absolute; bottom: .75rem; background: #0d161ccc; }
+.compare .photo-label.render { left: .75rem; }
+.compare .photo-label.real { right: .75rem; }
+/* The whole picture is the slider. */
+.compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.compare:focus-within { outline: 3px solid var(--focus); }
+.viewer-bar p { flex: 1 0 100%; text-align: center; }
+.viewer-bar .days input { display: block; width: min(16rem, 45vw); min-height: 2.75rem; }
 .viewer-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem 1.25rem; padding: .5rem 1rem; }
 .viewer-bar button { min-height: 2.75rem; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
 .viewer-bar button:disabled { opacity: .45; cursor: default; }
@@ -91,6 +115,13 @@ img { display: block; max-width: 100%; }
 .map .border.on { cursor: default; }
 .map .border.on polygon { fill-opacity: 0; }
 .map .zone-label { fill: var(--ink); stroke: #fff; stroke-linejoin: round; paint-order: stroke; cursor: zoom-in; }
+.map .spot { cursor: pointer; outline: none; }
+.map .spot .reach { fill: transparent; }
+.map .spot .lens { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.map .spot .camera { fill: var(--ink); }
+.map .spot .cone { fill: #fff; fill-opacity: .75; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.map .spot:is(:hover, :focus-visible) .lens { fill: var(--ink); stroke: #fff; }
+.map .spot:is(:hover, :focus-visible) .camera { fill: #fff; }
 .map-back { position: absolute; left: .75rem; top: .75rem; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: var(--radius); background: #fff; font-weight: 600; box-shadow: 0 1px 6px #15242e55; }
 .map-tools { position: absolute; right: .75rem; bottom: .75rem; display: grid; border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 6px #15242e55; }
 .map-tools button { width: 2.75rem; height: 2.75rem; border: 0; border-bottom: 1px solid var(--line); background: #fff; font-size: 1.25rem; }

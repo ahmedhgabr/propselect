@@ -5,6 +5,7 @@ import type { ProjectView, UnitView } from '../api/types.ts'
 import { ContactBar } from '../components/ContactBar.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
+import { Photos } from '../components/Photos.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
@@ -12,7 +13,7 @@ import { searchForProject } from '../search.ts'
 
 export function UnitPage() {
   const { slug = '', building = '', unit = '' } = useParams()
-  const { t, text, money, number, dateTime, floorName } = useLanguage()
+  const { t, text, money, number, dateTime, delivery, floorName } = useLanguage()
   // The filters the buyer came with, so the links at the top lead back to them.
   const [params] = useSearchParams()
   const form = useRef<HTMLDivElement>(null)
@@ -43,6 +44,8 @@ export function UnitPage() {
             <div><dt>{t.bedrooms}</dt><dd>{u.bedrooms}</dd></div>
             <div><dt>{t.bathrooms}</dt><dd>{u.bathrooms}</dd></div>
             {u.floor !== null && <div><dt>{t.floor}</dt><dd>{u.floor === 0 ? t.groundFloor : u.floor < 0 ? floorName(u.floor) : u.floor}</dd></div>}
+            {u.finishing && <div><dt>{t.finishing}</dt><dd>{t.finishes[u.finishing]}</dd></div>}
+            {v.delivery && <div><dt>{t.delivery}</dt><dd>{delivery(v.delivery)}</dd></div>}
           </dl>
           <section>
             <h2>{t.floorPlan}</h2>
@@ -54,6 +57,7 @@ export function UnitPage() {
               </figure>
             ) : <p className="muted">{t.noFloorPlan}</p>}
           </section>
+          {v.photos.length > 0 && <Photos photos={v.photos} name={text(u.type)} title={t.typePhotos} />}
           {v.rooms.length > 0 && (
             <section>
               <h2>{t.rooms}</h2>

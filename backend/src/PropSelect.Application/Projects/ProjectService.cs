@@ -20,10 +20,12 @@ public sealed record PlanPicture(Guid FileId, int Width, int Height);
 public sealed record ProjectDetails(
     Guid Id, string Code, string Slug, LocalizedText Name, LocalizedText Location, string Currency,
     bool ShowPrices, string? WhatsApp, DescriptionText? Description, ProjectStatus Status, string Version,
-    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan);
+    IReadOnlyList<BuildingItem> Buildings, IReadOnlyList<PaymentPlanItem> PaymentPlans, IReadOnlyList<PhotoItem> Photos, DescriptionText? ZoneWord, PlanPicture? Plan, IReadOnlyList<SpotItem> Spots);
 
-public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone);
-public sealed record PhotoItem(Guid Id, Guid SmallFileId, int Width, int Height);
+public sealed record BuildingItem(Guid Id, string Code, LocalizedText Name, int SortOrder, int? LowestFloor, int? HighestFloor, int Units, int Available, string? Zone, int? DeliveryYear, int? DeliveryQuarter);
+public sealed record PhotoItem(
+    Guid Id, Guid SmallFileId, int Width, int Height, PhotoKind? Kind, DateOnly? TakenOn, bool IsProgress, Guid? BuildingId, Guid? UnitTypeId, Guid? SpotId, string? NoteEn, string? NoteAr);
+public sealed record SpotItem(Guid Id, LocalizedText Name, double? X, double? Y, int? Direction);
 /// <param name="PricedUnits">How many units its own price list covers. Empty for a plan on the main prices.</param>
 public sealed record PaymentPlanItem(Guid Id, decimal DownPaymentPercent, int Years, int? PricedUnits);
 public sealed record PaymentPlanInput(decimal? DownPaymentPercent, int? Years, bool OwnPrices);
@@ -54,16 +56,18 @@ public sealed class ProjectService(IAppDb db, ITenantContext context)
                 db.Floors.Where(f => f.BuildingId == b.Id).Min(f => (int?)f.Number),
                 db.Floors.Where(f => f.BuildingId == b.Id).Max(f => (int?)f.Number),
                 db.Units.Count(u => u.BuildingId == b.Id),
-                db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available), b.Zone))
+                db.Units.Count(u => u.BuildingId == b.Id && u.Status == UnitStatus.Available), b.Zone, b.DeliveryYear, b.DeliveryQuarter))
             .ToListAsync(ct);
         var plans = await db.PaymentPlans.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder)
             .Select(x => new PaymentPlanItem(x.Id, x.DownPaymentPercent, x.Years, x.HasOwnPrices ? db.PaymentPlanPrices.Count(y => y.PaymentPlanId == x.Id) : null)).ToListAsync(ct);
         var photos = await db.ProjectPhotos.AsNoTracking().Where(x => x.ProjectId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
-            .Select(x => new PhotoItem(x.Id, x.SmallFileId, x.Width, x.Height)).ToListAsync(ct);
+            .Select(x => new PhotoItem(x.Id, x.SmallFileId, x.Width, x.Height, x.Kind, x.TakenOn, x.IsProgress, x.BuildingId, x.UnitTypeId, x.SpotId, x.NoteEn, x.NoteAr)).ToListAsync(ct);
+        var spots = await db.PhotoSpots.AsNoTracking().Where(s => s.ProjectId == id).OrderBy(s => s.Name.En).ThenBy(s => s.Id)
+            .Select(s => new SpotItem(s.Id, s.Name, s.X, s.Y, s.Direction)).ToListAsync(ct);
         var plan = await db.Masterplans.AsNoTracking().Where(m => m.ProjectId == id).OrderBy(m => m.PublishedAt == null).ThenByDescending(m => m.Version)
             .Select(m => new PlanPicture(m.FileId, m.Width, m.Height)).FirstOrDefaultAsync(ct);
         return new(p.Id, p.Code, p.Slug, p.Name, p.Location, p.CurrencyCode, p.ShowPrices, p.WhatsApp, DescriptionText.Of(p), p.Status,
-            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan);
+            Convert.ToBase64String(p.RowVersion), buildings, plans, photos, DescriptionText.ZoneWordOf(p), plan, spots);
     }
 
     public async Task<Guid> CreateAsync(ProjectInput input, CancellationToken ct)

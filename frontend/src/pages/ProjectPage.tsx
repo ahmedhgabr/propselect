@@ -1,12 +1,13 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useProjectData } from '../api/client.ts'
-import type { Building, ProjectView, UnitList } from '../api/types.ts'
+import type { Building, Progress, ProjectView, Spot, UnitList } from '../api/types.ts'
 import { Filters } from '../components/Filters.tsx'
 import { InquiryForm } from '../components/InquiryForm.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { Photos } from '../components/Photos.tsx'
 import { Results, type FoundUnit } from '../components/Results.tsx'
+import { Spots, SpotViewer } from '../components/SpotViewer.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { useLanguage } from '../i18n/language.ts'
 import { sortZones } from '../masterplan/borders.ts'
@@ -15,13 +16,16 @@ import { cheapestFirst, hasBudget, isSearching, readSearch, search as find, sear
 
 export function ProjectPage() {
   const { slug = '' } = useParams()
-  const { t, text, money, dateTime } = useLanguage()
+  const { t, text, money, date, dateTime, delivery } = useLanguage()
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const results = useRef<HTMLElement>(null)
   // In the address, so that going back from a building returns to the same zone and search, and both can be shared.
   const [params, setParams] = useSearchParams()
   const project = useProjectData<ProjectView>(slug)
   const list = useProjectData<UnitList>(slug, 'units')
+  const more = project.state === 'ready' && (project.data.progressAt !== null || project.data.hasSpots)
+  const progress = useProjectData<Progress>(...(more ? [slug, 'progress'] : []))
+  const [spot, setSpot] = useState<Spot | null>(null)
   const units = useMemo<FoundUnit[]>(() => (list.state === 'ready' ? list.data.units.map((u) => ({ ...u, type: list.data.types[u.type] })) : []), [list])
   if (project.state !== 'ready') return <PageStatus result={project} />
   const plans = list.state === 'ready' ? list.data.plans : []
@@ -46,6 +50,11 @@ export function ProjectPage() {
   for (const u of everywhere) matches.set(u.building, (matches.get(u.building) ?? 0) + 1)
   const inZone = new Set(p.buildings.filter((b) => !zone || b.zone === zone).map((b) => b.code))
   const found = cheapestFirst(everywhere.filter((u) => inZone.has(u.building)))
+  const spots = progress.state === 'ready' ? progress.data.spots : []
+  const nameOf = (code: string) => {
+    const b = p.buildings.find((x) => x.code === code)
+    return b ? text(b.name) : code
+  }
   const clear = () => setParams(zone ? { zone } : {}, { replace: true })
 
   const buildingList = (buildings: Building[]) => (
@@ -59,7 +68,7 @@ export function ProjectPage() {
             <span className={b.availableUnits > 0 ? 'count' : 'count none'}>
               {b.availableUnits > 0 ? <>{t.available} <b>{b.availableUnits}</b> / {b.totalUnits}</> : t.noneAvailable}
             </span>
-            {b.priceFrom !== null && <span className="muted">{t.from} {money(b.priceFrom, p.currency)}</span>}
+            {(b.priceFrom !== null || b.delivery) && <span className="muted">{[b.priceFrom !== null && `${t.from} ${money(b.priceFrom, p.currency)}`, b.delivery && `${t.delivery} ${delivery(b.delivery)}`].filter(Boolean).join(' · ')}</span>}
           </Link>
         </li>
       ))}
@@ -98,7 +107,7 @@ export function ProjectPage() {
       <div className="explore">
         {p.masterplan && (
           <section aria-label={t.masterplan}>
-            <MasterplanMap plan={p.masterplan} buildings={p.buildings} linkTo={linkTo} highlighted={highlighted} zoneWord={p.zoneWord} zone={zone} openZone={openZone} matches={searching && list.state === 'ready' ? matches : null} />
+            <MasterplanMap plan={p.masterplan} buildings={p.buildings} linkTo={linkTo} highlighted={highlighted} zoneWord={p.zoneWord} zone={zone} openZone={openZone} spots={spots} openSpot={setSpot} matches={searching && list.state === 'ready' ? matches : null} />
             <p className="muted map-hint">{zones.length > 0 && !zone ? t.mapHintZones : t.mapHint}</p>
           </section>
         )}
@@ -129,7 +138,11 @@ export function ProjectPage() {
           {zone && <button className="button plain" onClick={() => openZone(null)}>{t.allBuildings}</button>}
         </section>}
       </div>
-      {p.photos.length > 0 && <Photos photos={p.photos} name={text(p.name)} />}
+      {p.photos.length > 0 && <Photos photos={p.photos} name={text(p.name)} title={t.photos} />}
+      {progress.state === 'ready' && progress.data.photos.length > 0 && <Photos photos={progress.data.photos} name={text(p.name)} title={t.progress} nameOf={nameOf} about={<p className="muted">{t.progressAt}: {date(progress.data.photos[0].takenOn!)}</p>} />}
+      {progress.state === 'error' && <p className="photos" role="alert">{t.errorTitle} <button className="link" onClick={progress.retry}>{t.retry}</button></p>}
+      {spots.length > 0 && <Spots spots={spots} open={setSpot} />}
+      {spot && <SpotViewer spot={spot} close={() => setSpot(null)} />}
       <div className="narrow">
         <InquiryForm slug={p.slug} title={t.inquireProject} subject={text(p.name)} developer={p.developer} whatsApp={p.whatsApp} />
       </div>

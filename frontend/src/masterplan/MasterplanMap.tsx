@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch'
-import type { Building, Masterplan, Text } from '../api/types.ts'
+import type { Building, Masterplan, Spot, Text } from '../api/types.ts'
 import { useLanguage } from '../i18n/language.ts'
 import { allBorders, largest, sortZones } from './borders.ts'
 import { labelPoint, labelSize, widthOf } from './outline.ts'
@@ -15,10 +15,25 @@ type Props = {
   openZone: (zone: string | null) => void
   /** How many units fit the buyer's search, by building, or null without a search. Buildings that are missing have none. */
   matches?: Map<string, number> | null
+  /** Places that pictures were taken from. */
+  spots?: Spot[]
+  openSpot?: (spot: Spot) => void
+}
+
+/** A camera, and a cone for the way it looks. Keeps its size on the screen as the plan grows. */
+export function SpotMark({ r, direction }: { r: number; direction: number | null }) {
+  return (
+    <g style={{ transform: 'scale(var(--shrink, 1))' }}>
+      <circle className="reach" r={r * 1.7} />
+      {direction !== null && <path className="cone" d={`M0 0 L${-r * 1.3} ${-r * 2.6} A${r * 2.9} ${r * 2.9} 0 0 1 ${r * 1.3} ${-r * 2.6} Z`} transform={`rotate(${direction})`} />}
+      <circle className="lens" r={r} />
+      <path className="camera" d="M-5.5-3h2.6l1.2-1.8h3.4L2.9-3h2.6v7.2h-11z M2.1.5a2.1 2.1 0 1 1-4.2 0a2.1 2.1 0 1 1 4.2 0z" fillRule="evenodd" transform={`scale(${r / 9})`} />
+    </g>
+  )
 }
 
 /** The drawing with one link per building. Availability comes from the data, never from the drawing. */
-export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, zone, openZone, matches }: Props) {
+export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, zone, openZone, matches, spots, openSpot }: Props) {
   const { t, text, lang } = useLanguage()
   const navigate = useNavigate()
   const pressedAt = useRef({ x: 0, y: 0 })
@@ -134,6 +149,21 @@ export function MasterplanMap({ plan, buildings, linkTo, highlighted, zoneWord, 
                     const c = labelPoint(largest(d.parts), ratio)
                     return <text key={d.zone} className="zone-label" aria-hidden="true" direction={lang === 'ar' ? 'rtl' : 'ltr'} x={c.x * plan.width} y={c.y * plan.height} style={{ fontSize: `calc(${plan.width / 36}px * var(--shrink, 1))`, strokeWidth: `calc(${plan.width / 160}px * var(--shrink, 1))` }}
                       onClick={(e) => !wasDragged(e) && chooseZone(d.zone)}>{zoneName(d.zone)}{matches && ` (${zoneMatches(d.zone)})`}</text>
+                  })}
+                  {spots?.map((s, i) => {
+                    if (s.x === null || s.y === null) return null
+                    const r = plan.width / 55
+                    return (
+                      <g key={i} className="spot" role="button" tabIndex={0} aria-label={t.spotOnMap(text(s.name))} transform={`translate(${s.x * plan.width} ${s.y * plan.height})`}
+                        onClick={(e) => !wasDragged(e) && openSpot?.(s)}
+                        onKeyDown={(e: KeyboardEvent) => {
+                          if (e.key !== 'Enter' && e.key !== ' ') return
+                          e.preventDefault()
+                          openSpot?.(s)
+                        }}>
+                        <SpotMark r={r} direction={s.direction} />
+                      </g>
+                    )
                   })}
                 </svg>
               </div>

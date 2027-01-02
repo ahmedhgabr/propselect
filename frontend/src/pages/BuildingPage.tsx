@@ -5,6 +5,7 @@ import type { BuildingView, ProjectView, Unit } from '../api/types.ts'
 import { Filters } from '../components/Filters.tsx'
 import { Layout } from '../components/Layout.tsx'
 import { OfferLine } from '../components/OfferLine.tsx'
+import { Photos } from '../components/Photos.tsx'
 import { PageStatus } from '../components/Status.tsx'
 import { StatusTag } from '../components/StatusTag.tsx'
 import { useLanguage } from '../i18n/language.ts'
@@ -13,7 +14,7 @@ import { readSearch, search as find, searchForProject } from '../search.ts'
 
 export function BuildingPage() {
   const { slug = '', building = '' } = useParams()
-  const { t, text, money, number, floorName } = useLanguage()
+  const { t, text, money, number, date, delivery, floorName } = useLanguage()
   // Filters live in the address, so a filtered view can be shared and survives going back.
   const [params, setParams] = useSearchParams()
   const list = useRef<HTMLElement>(null)
@@ -55,6 +56,7 @@ export function BuildingPage() {
     <Layout title={text(b.name)} developer={project.data.developer} crumbs={[{ label: text(project.data.name), to: `/p/${slug}${searchForProject(params)}` }, ...(b.zone && zone ? [{ label: text(b.zone), to: `/p/${slug}${searchForProject(params, zone)}` }] : [])]}>
       <div className="intro">
         <h1>{text(b.name)}</h1>
+        {b.delivery && <p>{t.delivery}: {delivery(b.delivery)}</p>}
       </div>
       <div className="split">
         <section className="elevation" aria-labelledby="floors">
@@ -118,6 +120,8 @@ export function BuildingPage() {
           )}
         </section>
       </div>
+      {b.photos.length > 0 && <Photos photos={b.photos} name={text(b.name)} title={t.photos} />}
+      {b.progress.length > 0 && <Photos photos={b.progress} name={text(b.name)} title={t.progress} about={<p className="muted">{t.progressAt}: {date(b.progress[0].takenOn!)}</p>} />}
     </Layout>
   )
 }

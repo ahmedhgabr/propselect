@@ -2,13 +2,20 @@ export type Text = { en: string; ar: string }
 export type UnitStatus = 'available' | 'reserved' | 'sold'
 export type InquiryType = 'information' | 'callback' | 'siteVisit'
 
-export type Building = { code: string; name: Text; totalUnits: number; availableUnits: number; priceFrom: number | null; zone: string | null }
+export type Building = { code: string; name: Text; totalUnits: number; availableUnits: number; priceFrom: number | null; zone: string | null; delivery: Delivery | null }
+/** The quarter in which buyers are meant to get their homes. */
+export type Delivery = { year: number; quarter: number }
+export type Finishing = 'coreAndShell' | 'semiFinished' | 'fullyFinished'
 export type Shape = { buildingCode: string; points: { x: number; y: number }[] }
 export type Masterplan = { imageUrl: string; width: number; height: number; shapes: Shape[]; borders: Border[] }
 /** A zone's border that the developer adjusted. The others are drawn around their buildings. */
 export type Border = { zone: string; points: { x: number; y: number }[] }
 
-export type Photo = { smallUrl: string; largeUrl: string; width: number; height: number }
+/** `takenOn` is the day of a real photo. Pictures without a kind aren't labelled yet. */
+export type Photo = { smallUrl: string; largeUrl: string; width: number; height: number; kind: 'real' | 'render' | null; takenOn: string | null; note: Text | null; buildingCode: string | null }
+/** A place pictures are taken from. Its point and direction are on the masterplan, if known. Photos are real, the earliest first. */
+export type Spot = { name: Text; x: number | null; y: number | null; direction: number | null; photos: Photo[]; renders: Photo[] }
+export type Progress = { photos: Photo[]; spots: Spot[] }
 
 export type ProjectView = {
   slug: string
@@ -26,6 +33,9 @@ export type ProjectView = {
   photos: Photo[]
   /** What this project calls its zones, such as Zone or Phase. Empty if it has none. */
   zoneWord: Text | null
+  /** The day of the latest construction photo. */
+  progressAt: string | null
+  hasSpots: boolean
 }
 
 /** Who receives a buyer's details, and how their pages look. */
@@ -42,6 +52,7 @@ export type Unit = {
   price: number | null
   /** One for each plan with its own prices, in their order. Missing if there are none. */
   planPrices?: (number | null)[]
+  finishing?: Finishing | null
 }
 
 /** Without its own prices, a plan is for the unit's main price. */
@@ -65,6 +76,9 @@ export type BuildingView = {
   units: Unit[]
   /** Floors where buyers can pick a unit on a drawing. */
   floorDrawings: FloorDrawing[]
+  delivery: Delivery | null
+  photos: Photo[]
+  progress: Photo[]
   plans: PlanTerms[]
 }
 
@@ -94,4 +108,7 @@ export type UnitView = {
   updatedAt: string
   paymentOptions: PaymentOption[]
   developer: Developer
+  delivery: Delivery | null
+  /** Of homes of this type. */
+  photos: Photo[]
 }

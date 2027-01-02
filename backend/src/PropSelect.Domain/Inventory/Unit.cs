@@ -5,6 +5,9 @@ namespace PropSelect.Domain.Inventory;
 /// <summary>Reserved is shown to buyers but does not lock anything. NotForSale is never public.</summary>
 public enum UnitStatus { Available, Reserved, Sold, NotForSale }
 
+/// <summary>How complete the home is when it is handed over.</summary>
+public enum Finishing { CoreAndShell, SemiFinished, FullyFinished }
+
 public sealed class Unit : IAudited
 {
     private Unit() { }
@@ -34,6 +37,8 @@ public sealed class Unit : IAudited
     /// <summary>Empty means the price is given on request.</summary>
     public decimal? Price { get; private set; }
     public UnitStatus Status { get; private set; }
+    /// <summary>Empty hides it from buyers.</summary>
+    public Finishing? Finishing { get; private set; }
     public DateTime UpdatedAt { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
 
@@ -51,6 +56,8 @@ public sealed class Unit : IAudited
         Bathrooms = bathrooms;
         UpdatedAt = updatedAtUtc;
     }
+
+    public void SetFinishing(Finishing? finishing) => Finishing = finishing;
 
     /// <summary>The part of a unit that sales staff change day to day.</summary>
     public void ChangeOffer(decimal? price, UnitStatus status, DateTime updatedAtUtc)

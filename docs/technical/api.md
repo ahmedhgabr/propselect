@@ -55,9 +55,16 @@ Base: `/api/v1/workspaces/{workspace}/projects/{id}/photos`. Reading needs any r
 | Request | Does |
 |---|---|
 | `GET /{fileId}` | A photo |
-| `POST /` with form field `file` | Adds one at the end. `notImage`, `tooLarge`, `tooManyPixels` or `tooNarrow` if it cannot be used, `409` with `tooManyPhotos` after 12 |
-| `PUT /order` with `ids` | Sets the order. Needs every photo once, or returns `409` with `changed` |
+| `POST /` with form fields `file` and `details` | Adds one at the end. `notImage`, `tooLarge`, `tooManyPixels` or `tooNarrow` if it cannot be used, `409` with `tooManyPhotos` after 12 in one place or 500 of progress |
+| `PUT /{photoId}` with the details | Changes where it is shown and what it says |
+| `PUT /order` with `ids` | Sets the order of the photos in one place. Needs each of them once, or returns `409` with `changed` |
 | `DELETE /{photoId}` | Removes one |
+
+`details` is JSON: `{ "kind": "real | render", "takenOn": "2026-11-05", "isProgress": false, "buildingId": null, "unitTypeId": null, "spotId": null, "noteEn": null, "noteAr": null }`. A real photo needs its date. Progress needs real photos (`progressReal`). A photo with neither a building nor a type belongs to the project.
+
+Photo places: `POST /projects/{id}/spots`, `PUT` and `DELETE /spots/{id}`, with `nameEn`, `nameAr`, and `x`, `y` (0 to 1) and `direction` (degrees clockwise from the top), all optional. Deleting one keeps its photos.
+
+Buildings take `deliveryYear` with `deliveryQuarter` (1 to 4), units take `finishing` (`coreAndShell`, `semiFinished` or `fullyFinished`). Both can be empty.
 
 A project's `descriptionEn` and `descriptionAr` hold up to 1,000 characters each, and need each other.
 
@@ -114,6 +121,7 @@ Base: `/api/v1/public/projects/{slug}`.
 | `GET /photos/{fileId}`, `GET /logo/{fileId}` | Photos of the project and the developer's current logo |
 | `GET /masterplan/{fileId}` | The drawing of the published plan. Older drawings and drafts return `404` |
 | `GET /floor-plans/{fileId}` | The floor plan of a unit in this project. `404` if no unit that buyers can see uses it |
+| `GET /progress` | Every progress photo, newest first, and the photo places that have pictures |
 | `GET /units` | Every unit buyers can see, in all buildings. `type` is a position in `types`. `planPrices` has one entry for each plan in `plans` with `ownPrices`, empty where the unit isn't offered on it |
 | `GET /buildings/{code}` | Floors and units |
 | `GET /buildings/{code}/units/{number}` | Unit, floor plan, payment options |

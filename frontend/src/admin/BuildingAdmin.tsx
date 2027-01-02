@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { finishes } from '../search.ts'
 import { send, useLoad } from './api.ts'
 import type { Field, Values } from './Form.tsx'
 import { failureText, useAdmin } from './messages.ts'
@@ -43,6 +44,7 @@ export function BuildingAdmin() {
     { name: 'area', label: a.area, type: 'number', value: u?.area, min: 0 },
     { name: 'bedrooms', label: a.bedrooms, type: 'number', value: u?.bedrooms, min: 0 },
     { name: 'bathrooms', label: a.bathrooms, type: 'number', value: u?.bathrooms, min: 0 },
+    { name: 'finishing', label: a.finishing, type: 'select', value: u?.finishing, options: [{ value: '', label: a.notSaid }, ...finishes.map((f) => ({ value: f, label: t.finishes[f] }))] },
     ...offerFields(u),
   ]
   // A select gives text, while the server expects the floor as a number.

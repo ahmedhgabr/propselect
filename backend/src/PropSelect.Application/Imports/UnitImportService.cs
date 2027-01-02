@@ -94,15 +94,16 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
         foreach (var b in buildings)
             rows.AddRange(units[b.Id].Select(u => (Floor: u.FloorId is { } f ? floors[f] : (int?)null, Unit: u))
                 .OrderBy(x => x.Floor).ThenBy(x => x.Unit.Number, StringComparer.Ordinal)
-                .Select(x => WithZone(b.Code, b.Zone, [x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic),
+                .Select(x => WithZone(b.Code, b.Zone, [x.Unit.Number, x.Floor, typeNames[x.Unit.UnitTypeId], x.Unit.Area, x.Unit.Bedrooms, x.Unit.Bathrooms, x.Unit.Price, UnitSheet.Status(x.Unit.Status, arabic), UnitSheet.FinishingName(x.Unit.Finishing, arabic),
                     .. plans.Select(p => planPrices.GetValueOrDefault((x.Unit.Id, p.Id)))])));
 
         // A second sheet lists the accepted values, which is most of what someone filling an empty file needs.
         var statuses = Enum.GetValues<UnitStatus>().Select(s => UnitSheet.Status(s, arabic)).ToList();
         var names = typeNames.Values.Order().ToList();
-        List<IReadOnlyList<object?>> lists = [[UnitSheet.Header(UnitField.Building, arabic), UnitSheet.Header(UnitField.Type, arabic), UnitSheet.Header(UnitField.Status, arabic)]];
+        var finishes = Enum.GetValues<Finishing>().Select(f => UnitSheet.FinishingName(f, arabic)).ToList();
+        List<IReadOnlyList<object?>> lists = [[.. new[] { UnitField.Building, UnitField.Type, UnitField.Status, UnitField.Finishing }.Select(f => UnitSheet.Header(f, arabic))]];
         for (var i = 0; i < Math.Max(buildings.Count, Math.Max(names.Count, statuses.Count)); i++)
-            lists.Add([buildings.ElementAtOrDefault(i)?.Code, names.ElementAtOrDefault(i), statuses.ElementAtOrDefault(i)]);
+            lists.Add([buildings.ElementAtOrDefault(i)?.Code, names.ElementAtOrDefault(i), statuses.ElementAtOrDefault(i), finishes.ElementAtOrDefault(i)]);
 
         return new($"{project.Code}-units.xlsx", spreadsheets.Write([new(arabic ? "الوحدات" : "Units", rows), new(arabic ? "القيم المقبولة" : "Accepted values", lists)], arabic));
     }
@@ -204,6 +205,9 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
             var status = unit?.Status;
             if (Given(UnitField.Status)) status = Take(UnitField.Status, UnitSheet.ParseStatus(Cell(UnitField.Status)));
 
+            var finishing = unit?.Finishing;
+            if (columns.ContainsKey(UnitField.Finishing)) finishing = Take(UnitField.Finishing, UnitSheet.ParseFinishing(Cell(UnitField.Finishing)));
+
             var ownPrices = new Dictionary<Guid, decimal?>();
             foreach (var (plan, column) in planColumns)
             {
@@ -251,6 +255,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 new(UnitField.Bathrooms, Text(unit?.Bathrooms), Text(bathrooms)),
                 new(UnitField.Price, Text(unit?.Price), Text(price)),
                 new(UnitField.Status, Text(unit?.Status), Text(status)),
+                new(UnitField.Finishing, Text(unit?.Finishing), Text(finishing)),
                 .. ownPrices.Select(p => new FieldChange(UnitField.PlanPrice, unit is null ? null : Text(planPrices.GetValueOrDefault((unit.Id, p.Key))?.Price), Text(p.Value), p.Key)),
             ];
             var changes = all.Where(c => c.From != c.To).ToList();
@@ -274,6 +279,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 apply.Add(now =>
                 {
                     var added = new Unit(tenantId, projectId, buildingId, floorId, typeId!.Value, number, area!.Value, bedrooms!.Value, bathrooms!.Value, price, status!.Value, now);
+                    added.SetFinishing(finishing);
                     db.Units.Add(added);
                     foreach (var plan in changedPlans) db.SetPlanPrice(added, plan, null, ownPrices[plan.Id]);
                 });
@@ -281,6 +287,7 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
                 apply.Add(now =>
                 {
                     unit.Update(floorId, typeId!.Value, unit.Number, area!.Value, bedrooms!.Value, bathrooms!.Value, now);
+                    unit.SetFinishing(finishing);
                     unit.ChangeOffer(price, status!.Value, now);
                     foreach (var plan in changedPlans) db.SetPlanPrice(unit, plan, planPrices.GetValueOrDefault((unit.Id, plan.Id)), ownPrices[plan.Id]);
                 });
@@ -302,5 +309,5 @@ public sealed class UnitImportService(IAppDb db, ITenantContext context, ISpread
 
     private static string? Text(decimal? value) => value?.ToString("0.##", CultureInfo.InvariantCulture);
     private static string? Text(int? value) => value?.ToString(CultureInfo.InvariantCulture);
-    private static string? Text(UnitStatus? value) => value is { } status ? JsonNamingPolicy.CamelCase.ConvertName(status.ToString()) : null;
+    private static string? Text<T>(T? value) where T : struct, Enum => value is { } x ? JsonNamingPolicy.CamelCase.ConvertName(x.ToString()) : null;
 }
