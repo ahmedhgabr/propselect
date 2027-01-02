@@ -25,6 +25,8 @@ Buyers can also search the whole project by bedrooms, price, area and type, see 
 - **One place for availability.** Mark a unit as reserved or sold, and buyers see it.
 - **Quick updates from Excel.** Upload your price list and check every change before it goes live. Your own column names work.
 - **Requests that say what the buyer wants.** Each one names the project, building or unit the buyer was looking at.
+- **Nobody is forgotten.** Give each request to a colleague, with a note and a day to call back.
+- **An overview of sales**: what is available, reserved and sold, where requests come from, and which units buyers ask for most.
 - **WhatsApp.** Buyers can start a chat with your sales number, with the unit already mentioned.
 - **Brokers, on your terms.** Each broker sees only the projects you open to them, and you choose what they may do there. Their link starts a chat with them.
 - **Your own look**, with your logo and main colour.

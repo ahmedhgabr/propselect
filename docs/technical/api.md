@@ -144,7 +144,9 @@ While Odoo is in charge, other ways of changing a price or status it holds get `
 | `POST …/reservations/asks/{id}/decline` | To approve, send the ask's id as `askId` when reserving the unit |
 | `GET …/broker` | For brokers only: their number, projects, links and asks. `…/broker/projects/{id}` has the units, with `null` for what they may not see, and `…/broker/buyers` the buyers who were told |
 | `POST …/broker/units/{id}/ask` | Asks the team to reserve it. `DELETE …/broker/asks/{id}` withdraws a waiting one. `PUT …/broker/whatsapp` sets their number |
-| `GET …/inquiries` | Newest first. `status` filters; `released=true` gives buyers still waiting for a unit that is available now, and `unit={id}` those waiting for one unit. `GET …/inquiries/new-count` has the numbers |
+| `GET …/inquiries` | Newest first. `status` filters; `released=true` gives buyers still waiting for a unit that is available now, and `unit={id}` those waiting for one unit. `mine=true`, `due=true` (open, with a follow-up today or earlier) and `find=` narrow it. `GET …/inquiries/new-count` has the numbers |
+| `PUT …/inquiries/{id}/follow-up` | `ownerId`, `note`, `followUpOn` and the `version` you read. `GET …/inquiries/people` lists who can answer |
+| `GET …/overview` | Units and list value per building, type and status. `requests` has the last 12 weeks by source and the most asked units, and is `null` for roles without inquiries |
 | `DELETE …/inquiries/{id}` | Owners and administrators. Not sent to Odoo if still waiting. A lead already there stays |
 | `GET /health` | `200` or `503`, with a state for the database, the Odoo sender and the backup |
 

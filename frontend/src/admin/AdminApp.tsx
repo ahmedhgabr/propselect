@@ -19,6 +19,7 @@ import { MasterplanAdmin } from './MasterplanAdmin.tsx'
 import { useAdmin } from './messages.ts'
 import { OdooAdmin } from './OdooAdmin.tsx'
 import { OdooUnitsAdmin } from './OdooUnitsAdmin.tsx'
+import { OverviewAdmin } from './OverviewAdmin.tsx'
 import { PricesAdmin } from './PricesAdmin.tsx'
 import { PrivacyAdmin } from './PrivacyAdmin.tsx'
 import { ProjectAdmin, ProjectsAdmin } from './ProjectsAdmin.tsx'
@@ -136,6 +137,7 @@ function WorkspaceRoutes() {
           <Route path="buildings/:id/floors" element={<FloorDrawings />} />
           {/* Unit types used to have a page for the whole company. They are on each project's page now. */}
           <Route path="unit-types" element={<Navigate to="../projects" replace />} />
+          <Route path="overview" element={<OverviewAdmin />} />
           <Route path="reservations" element={<ReservationsAdmin />} />
           <Route path="inquiries" element={<InquiriesAdmin />} />
           <Route path="odoo" element={<OdooAdmin />} />

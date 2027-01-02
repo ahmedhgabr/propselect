@@ -46,7 +46,7 @@ public sealed class BrokerTests(ApiFixture api)
         await s.Owner.CreateAsync($"/buildings/{s.X.Building}/units", Workspace.UnitBody(s.X.Type, "HIDDEN", status: "notForSale"));
         await InviteAsync(s.Owner, s.X, Switches(plan: true), "Another Broker");
 
-        foreach (var path in new[] { "/projects", $"/projects/{s.X.Project}", $"/buildings/{s.X.Building}", "/inquiries", "/inquiries/new-count", "/reservations", "/team", "/brokers", "/activity", "/brand", $"/projects/{s.X.Project}/links", $"/projects/{s.X.Project}/units.xlsx" })
+        foreach (var path in new[] { "/projects", $"/projects/{s.X.Project}", $"/buildings/{s.X.Building}", "/inquiries", "/inquiries/new-count", "/inquiries/people", "/overview", "/reservations", "/team", "/brokers", "/activity", "/brand", $"/projects/{s.X.Project}/links", $"/projects/{s.X.Project}/units.xlsx" })
             Assert.True(await s.Broker.StatusAsync("GET", path) == HttpStatusCode.Forbidden, path);
         foreach (var (method, path, body) in s.X.Requests(s.X.Type))
             Assert.True(await s.Broker.StatusAsync(method, path, body) == HttpStatusCode.Forbidden, $"{method} {path}");

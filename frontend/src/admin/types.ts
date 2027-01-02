@@ -66,8 +66,22 @@ export type InquiryItem = {
   /** The name of the link the buyer came through. */
   source: string | null
   byBroker: boolean
+  ownerId: string | null; ownerName: string | null; ownerLeft: boolean; note: string | null; followUpOn: string | null; version: string
 }
-export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number }
+export type InquiryPage = { items: InquiryItem[]; total: number; page: number; pageSize: number; today: string }
+
+export type Overview = {
+  projects: { id: string; name: Text; currency: string }[]; buildings: { id: string; projectId: string; code: string; name: Text }[]; types: { id: string; name: Text }[]
+  stock: StockGroup[]
+  /** Empty for people who can't open requests. */
+  requests: {
+    /** The Sundays on which the weeks start. */
+    weeks: string[]
+    sources: { projectId: string; source: string | null; byBroker: boolean; weeks: number[] }[]
+    mostAsked: { unitId: string; projectId: string; buildingId: string; buildingCode: string; number: string; status: Status; requests: number }[]
+  } | null
+}
+export type StockGroup = { projectId: string; buildingId: string; unitTypeId: string; status: Status; units: number; value: number; unpriced: number }
 
 export type Team = {
   members: { id: string; fullName: string; email: string; role: Role; importAccess: ImportAccess; inquiryAlerts: boolean; joinedAt: string; isYou: boolean }[]

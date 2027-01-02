@@ -139,5 +139,6 @@ public sealed record Inventory(Guid Project, string Slug, Guid Building, Guid Ty
         ("POST", $"/projects/{Project}/price-changes", new { mainPrice = true, percent = 5, token = "x" }),
         ("DELETE", $"/units/{Unit}", null),
         ("PUT", $"/inquiries/{Inquiry}/status", new { status = "closed" }),
+        ("PUT", $"/inquiries/{Inquiry}/follow-up", new { note = "stolen", version = "AAAAAAAAAAE=" }),
     ];
 }

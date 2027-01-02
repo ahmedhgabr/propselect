@@ -42,6 +42,12 @@ Code that must look across workspaces calls `AcrossTenants<T>()`. Only public pa
 
 Import access is stored on the membership, apart from the role: `None`, `Offers` (price and status of existing units) or `Everything`. Project managers start with `Everything`, sales managers and viewers with `None`. Every import, of any kind, starts with `context.DemandImport()` and must keep to the level it returns.
 
+## Overview and follow-up
+
+`OverviewService` adds up units in the database and requests in memory, without reading any buyer's details. Weeks start on Sunday in Cairo time. Values are list prices, because the price a unit was finally sold for isn't recorded.
+
+A request has one owner, one note and one day to follow up. The note stays out of the change history, and brokers never get it. For a request that reached Odoo the page offers no follow-up, so that it happens in one place.
+
 ## Brokers
 
 A broker is a membership with the role `Broker` and the single permission `WorkAsBroker`, so every page of the team refuses them. What they may do is in `BrokerAccess`, one row for each project opened to them, with five separate switches: see the plan and availability, see prices, share their own link, ask for reservations, see buyers from their link.

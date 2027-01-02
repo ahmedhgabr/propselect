@@ -7,6 +7,7 @@ What the software does with personal details, for you, your customers and a lawy
 | Whose | What | Where | How long |
 |---|---|---|---|
 | Buyer | Name, phone, message, language, what they asked about, when | Database, and the developer's Odoo if connected | Until the developer deletes it, or the period they set has passed |
+| Buyer | A note the team wrote about the request | Database | Goes with the request |
 | Developer's staff | Name, email, hashed password | Database | No automatic end. No screen to delete an account yet |
 | Developer's staff | Which units they hold, until when, and a note the team wrote | Database | Until the unit is released or sold |
 | Broker | Name, email, hashed password, WhatsApp number, and which units they asked for | Database | Number and asks until they are removed |
@@ -34,7 +35,7 @@ Uploaded photos lose their hidden data, such as the place where a phone took the
 
 ## When a buyer asks
 
-- **What do you have about me?** The developer finds it under Inquiries.
+- **What do you have about me?** The developer finds it under Inquiries, by name or phone number. That includes the team's own notes.
 - **Delete it.** An owner or administrator deletes the inquiry. It disappears from backups after 14 days. A lead in Odoo must be deleted there.
 
 ## Questions for a lawyer

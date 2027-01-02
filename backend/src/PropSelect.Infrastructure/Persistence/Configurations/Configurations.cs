@@ -416,6 +416,9 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
         b.Property(x => x.FullName).HasMaxLength(150);
         b.Property(x => x.Phone).HasMaxLength(16).IsUnicode(false);
         b.Property(x => x.Message).HasMaxLength(1000);
+        b.Property(x => x.Note).HasMaxLength(Inquiry.MaxNote);
+        b.Property(x => x.RowVersion).IsRowVersion();
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.Language).HasMaxLength(2).IsUnicode(false);
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.HasAlternateKey(x => new { x.TenantId, x.ProjectId, x.Id });

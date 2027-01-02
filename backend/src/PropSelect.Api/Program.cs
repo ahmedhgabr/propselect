@@ -49,6 +49,7 @@ builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<ProjectPhotoService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<OverviewService>();
 builder.Services.AddScoped<LinkService>();
 builder.Services.AddScoped<BrokerAdminService>();
 builder.Services.AddScoped<BrokerService>();

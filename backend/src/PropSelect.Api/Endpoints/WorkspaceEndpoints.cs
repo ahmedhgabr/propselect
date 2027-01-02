@@ -139,6 +139,7 @@ public static class WorkspaceEndpoints
         w.MapPut("/units/{id:guid}/offer", (Guid id, OfferInput input, InventoryService s, CancellationToken ct) => s.ChangeOfferAsync(id, input, ct));
         w.MapPut("/units/{id:guid}/reservation", (Guid id, ReservationInput input, ReservationService s, CancellationToken ct) => s.SetAsync(id, input, ct));
         w.MapPost("/units/{id:guid}/release", (Guid id, ReleaseInput input, ReservationService s, CancellationToken ct) => s.ReleaseAsync(id, input.Version, ct));
+        w.MapGet("/overview", (OverviewService s, CancellationToken ct) => s.GetAsync(ct));
         w.MapGet("/reservations", (ReservationService s, CancellationToken ct) => s.ListAsync(ct));
         w.MapPost("/reservations/asks/{id:guid}/decline", (Guid id, ReservationService s, CancellationToken ct) => s.DeclineAsync(id, ct));
         w.MapGet("/reservations/people", (ReservationService s, CancellationToken ct) => s.PeopleAsync(ct));
@@ -150,7 +151,10 @@ public static class WorkspaceEndpoints
         w.MapPut("/links/{id:guid}", (Guid id, LinkInput input, LinkService s, CancellationToken ct) => s.ChangeAsync(id, input, ct));
         w.MapDelete("/links/{id:guid}", (Guid id, LinkService s, CancellationToken ct) => s.DeleteAsync(id, ct));
 
-        w.MapGet("/inquiries", (string? status, bool? released, Guid? unit, int? page, InquiryInbox s, CancellationToken ct) => s.ListAsync(new(Status<InquiryStatus>(status), released ?? false, unit), page ?? 1, ct));
+        w.MapGet("/inquiries", (string? status, bool? released, Guid? unit, bool? mine, bool? due, string? find, int? page, InquiryInbox s, CancellationToken ct) =>
+            s.ListAsync(new(Status<InquiryStatus>(status), released ?? false, unit, mine ?? false, due ?? false, find), page ?? 1, ct));
+        w.MapGet("/inquiries/people", (InquiryInbox s, CancellationToken ct) => s.PeopleAsync(ct));
+        w.MapPut("/inquiries/{id:guid}/follow-up", (Guid id, FollowUpInput input, InquiryInbox s, CancellationToken ct) => s.FollowUpAsync(id, input, ct));
         w.MapGet("/inquiries/new-count", (InquiryInbox s, CancellationToken ct) => s.CountNewAsync(ct));
         w.MapPut("/inquiries/{id:guid}/status", (Guid id, StatusInput input, InquiryInbox s, CancellationToken ct) => s.ChangeStatusAsync(id, input.Status, ct));
 

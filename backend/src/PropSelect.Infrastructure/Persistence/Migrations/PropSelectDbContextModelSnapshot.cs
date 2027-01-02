@@ -763,6 +763,9 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateOnly?>("FollowUpOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -778,6 +781,13 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -786,6 +796,12 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<bool>("SharedWithBroker")
                         .HasColumnType("bit");
@@ -820,6 +836,8 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.HasIndex("ProjectId", "SubmissionId")
                         .IsUnique();
@@ -1899,6 +1917,11 @@ namespace PropSelect.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PropSelect.Domain.Inquiries.Inquiry", b =>
                 {
+                    b.HasOne("PropSelect.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PropSelect.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProjectId")

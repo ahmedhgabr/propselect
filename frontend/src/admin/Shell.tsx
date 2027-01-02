@@ -25,7 +25,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
 function Waiting({ path, label }: { path: string; label: (n: string) => string }) {
   const { number } = useAdmin()
   const { pathname } = useLocation()
-  const { data, reload } = useLoad<{ count: number }>(`${useWorkspace().api}/${path}`)
+  const { data, reload } = useLoad<{ count: number; attention?: number }>(`${useWorkspace().api}/${path}`)
   useEffect(reload, [pathname, reload])
   useEffect(() => {
     window.addEventListener('focus', reload)
@@ -35,9 +35,10 @@ function Waiting({ path, label }: { path: string; label: (n: string) => string }
       window.removeEventListener(waitingChangedEvent, reload)
     }
   }, [reload])
-  if (!data?.count) return null
-  const shown = data.count > 99 ? `${number(99)}+` : number(data.count)
-  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {label(number(data.count))}</span></span>
+  const count = data?.attention ?? data?.count
+  if (!count) return null
+  const shown = count > 99 ? `${number(99)}+` : number(count)
+  return <span className="badge"><span aria-hidden="true">{shown}</span><span className="hidden"> {label(number(count))}</span></span>
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -47,7 +48,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   type Page = [path: string, label: string, permission: Permission]
   const allowed = (pages: Page[]) => pages.filter(([, , p]) => w.can(p))
-  const daily = allowed([['broker', a.myProjects, 'workAsBroker'], ['projects', a.projects, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
+  const daily = allowed([['broker', a.myProjects, 'workAsBroker'], ['projects', a.projects, 'view'], ['overview', a.overview, 'view'], ['reservations', a.reservations, 'changeOffers'], ['inquiries', a.inquiries, 'handleInquiries']])
   const settings = allowed([
     ['brand', a.brand, 'manageBrand'], ['odoo', 'Odoo', 'manageIntegrations'], ['team', a.team, 'manageTeam'], ['brokers', a.brokers, 'manageTeam'], ['privacy', a.privacy, 'managePrivacy'], ['activity', a.activity, 'manageTeam'],
   ])

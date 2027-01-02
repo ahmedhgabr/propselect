@@ -103,3 +103,6 @@
 | 97 | Odoo records with a problem are skipped, while Excel refuses the whole file | Chosen | A file can be corrected and chosen again. One odd record in Odoo would stop every reading |
 | 98 | Price changes leave reserved and sold units alone | Chosen | Their price was already agreed with a buyer |
 | 99 | A planned price change uses the prices of its day | Chosen | Prices may be edited in between, and those edits must count |
+| 100 | The overview uses list prices | Approved | Final sale prices aren't recorded |
+| 101 | Requests that reached Odoo are followed up there | Approved | Two places for the same work would disagree |
+| 102 | The team's notes on requests stay out of the change history | Chosen | They may describe a buyer, and must disappear with the request |

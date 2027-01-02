@@ -43,6 +43,7 @@ erDiagram
   SourceLinks |o--o{ Inquiries : brought
   Memberships ||--o{ BrokerAccess : "works as broker in"
   Projects ||--o{ BrokerAccess : "is open to"
+  AspNetUsers |o--o{ Inquiries : answers
   AspNetUsers |o--o{ SourceLinks : "shares as broker"
   Units ||--o{ ReservationAsks : "is asked for in"
   Memberships ||--o{ ReservationAsks : asks
@@ -71,7 +72,7 @@ erDiagram
 | One masterplan draft per project | Filtered unique index. A draft has no `PublishedAt` |
 | One shape per building in a masterplan version | Unique `MasterplanId, BuildingId` |
 | A repeated submission is stored once | Unique `ProjectId, SubmissionId` |
-| Concurrent unit, project, masterplan and floor drawing edits are detected | `rowversion` |
+| Concurrent unit, project, masterplan and floor drawing edits are detected, and edits of a request's note | `rowversion` |
 | One membership per person and workspace | Unique `TenantId, UserId` |
 | One CRM connection per workspace, one delivery per inquiry | Unique `TenantId`, unique `TenantId, InquiryId` |
 | One source of units in Odoo per project | Unique `ProjectId` in `UnitFeeds` |
